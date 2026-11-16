@@ -18,6 +18,12 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
         sys.path.insert(0, _p)
 
 from analysis.fib_extension_scan import WATCHLIST
+from analysis.service import is_trading_day, get_trading_days  # 交易日 SSOT（2026-11-16 sim_state 口径对齐）
+
+_SCRIPTS = os.path.join(WORKSPACE, "scripts")
+if _SCRIPTS not in sys.path:
+    sys.path.insert(0, _SCRIPTS)
+from data_source_sentry import _sim_state_stale  # 复用同一交易日滞后判据（单一实现，2026-11-16）
 
 # 配置项
 DATA_DIR = os.path.join(WORKSPACE, "data", "stock_data")
@@ -65,14 +71,13 @@ def check_csv_freshness():
     return stale_stocks
 
 def check_state_freshness():
-    """检查模拟盘状态文件更新时间"""
+    """检查模拟盘状态文件更新时间（2026-11-16：滞后按交易日计，复用 data_source_sentry._sim_state_stale；
+    原 24h 自然钟阈值每周一/节后上午误报——写入方只在交易日 15:40 写）"""
     if not os.path.exists(STATE_FILE):
         return ["模拟盘状态文件 (portfolio_sim_state.json) 缺失"]
-    
-    mtime = datetime.fromtimestamp(os.path.getmtime(STATE_FILE))
-    diff = datetime.now() - mtime
-    if diff.total_seconds() > ALERT_THRESHOLD_HOURS * 3600:
-        return [f"模拟盘状态滞后 {diff.days}d {diff.seconds//3600}h"]
+    stale, msg = _sim_state_stale(os.path.getmtime(STATE_FILE), datetime.now())
+    if stale:
+        return [f"模拟盘状态滞后: {msg}"]
     return []
 
 def main():

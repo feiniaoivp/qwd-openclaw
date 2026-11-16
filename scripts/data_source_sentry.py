@@ -8,7 +8,8 @@
 探测对象（轻量、秒级、零副作用）:
 - baostock: 登录态 + 单票日线查询
 - sina_hq:  实时行情 HTTP 探测（带 Referer）
-- sim_state: 模拟盘状态文件新鲜度（>48h 告警，不参与连续计数——非交易日本来就不更新）
+- sim_state: 模拟盘状态文件新鲜度（滞后按交易日计，不参与连续计数——非交易日本来就不更新；
+  2026-11-16 修正：原自然小时>24h 口径每周一/节后上午必误报，见 check_sim_state）
 
 状态: data/runtime/sentry_state.json（连续失败计数 + 告警幂等标记）
 面板: analysis/dashboards/heartbeat_dashboard.md
@@ -29,8 +30,8 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "scripts"), os.path.join(WORKSPACE
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-# 交易日判定 SSOT（2026-10-01 立项，单一事实来源）
-from analysis.service import is_trading_day
+# 交易日判定 SSOT（2026-10-01 立项，单一事实来源；日历序列 2026-10-22 第五轮）
+from analysis.service import is_trading_day, get_trading_days
 
 SENTRY_STATE = os.path.join(WORKSPACE, "data", "sentry_state.json")
 DASHBOARD_MD = os.path.join(WORKSPACE, "analysis", "dashboards", "heartbeat_dashboard.md")
@@ -173,26 +174,66 @@ def probe_baostock_concurrent(workers: int = 6, symbols: int = 6):
         return False, f"{type(e).__name__}: {str(e)[:100]}"
 
 
+WRITER_CUTOFF = datetime.strptime("15:45", "%H:%M").time()  # 写入方 portfolio-sim-daily 15:40 跑，留 5min 余量
+
+
+def _sim_state_expected_date(today_str, now_dt, tdays):
+    """按交易日历推算 sim_state 的『应有日期』：
+    - 交易日 15:45 之后：应来自今天（当日 15:40 写入应已完成）
+    - 交易日 15:45 之前：应来自前一交易日（当日写入尚未发生）
+    - 非交易日：应来自最近一个交易日
+    日历为空时返回 None（调用方走兜底口径）。"""
+    upto = [d for d in tdays if d <= today_str]
+    if not upto:
+        return None
+    if is_trading_day(today_str):
+        if now_dt.time() >= WRITER_CUTOFF:
+            return today_str
+        return upto[-2] if len(upto) >= 2 else upto[-1]
+    return upto[-1]
+
+
+def _sim_state_stale(mtime_ts, now_dt, tdays=None):
+    """纯函数：按『交易日滞后』判定 sim_state 是否过期，返回 (stale, msg)。
+
+    2026-11-16 修复根因：原实现交易日用自然小时 age>24h 判定，但写入方
+    portfolio-sim-daily 只在交易日 15:40 写 state —— 周五 15:40 → 周一 15:31
+    自然钟 71.8h、实际交易日滞后 0 天，原口径每周一/节后上午必误报 ⚠️。
+    改按交易日历 SSOT 计滞后（AGENTS.md 铁律：滞后按交易日计，复用 analysis/service）。
+    日历不可得时退化为吸收周末的 72h 自然钟兜底阈值。
+    """
+    age_h = (now_dt.timestamp() - mtime_ts) / 3600
+    mtime_date = datetime.fromtimestamp(mtime_ts).strftime("%Y-%m-%d")
+    today_str = now_dt.strftime("%Y-%m-%d")
+    if tdays is None:
+        tdays = get_trading_days()
+    if not tdays:
+        stale = age_h > 72
+        if stale:
+            return True, f"⚠️ sim_state 滞后 {age_h:.1f}h (>72h 兜底阈值，交易日历不可用)"
+        return False, f"新鲜 ({age_h:.1f}h 前，日历兜底口径)"
+    expected = _sim_state_expected_date(today_str, now_dt, tdays)
+    if expected is None:
+        return False, f"新鲜 ({age_h:.1f}h 前)"
+    lag_tdays = sum(1 for d in tdays if mtime_date < d <= expected)
+    if mtime_date < expected:
+        tag = "[交易日]" if is_trading_day(today_str) else "[非交易日]"
+        return True, (f"⚠️ {tag} sim_state 滞后 {lag_tdays} 个交易日 "
+                      f"(state={mtime_date}, 应≥{expected}, 自然钟 {age_h:.1f}h)")
+    return False, f"新鲜 (state={mtime_date}, 自然钟 {age_h:.1f}h)"
+
+
 def check_sim_state():
-    """模拟盘状态新鲜度（软检查，不参与连续失败计数）
-    
-    告警分级（2026-11-05 新增）：
-    - 交易日 + age > 24h：升级为 Warning 级推送（模拟盘在交易日应每日更新）
-    - 非交易日 + age > 48h：仅面板黄标，不推送（非交易日本来就不更新）
+    """模拟盘状态新鲜度（软检查，不参与连续失败计数）。
+
+    2026-11-16 口径修正：滞后按交易日计（analysis.service 日历 SSOT），不再用
+    自然小时>24h —— 写入方只在交易日 15:40 写，周末/节后自然钟必然>24h，
+    原口径每周一上午误报（71.8h 假告警实录）。交易日 15:45 后应来自当天，
+    之前应来自前一交易日；缺席任一交易日即告警。非交易日与旧版一致为软黄标。
     """
     if not os.path.exists(SIM_STATE):
         return False, "state 文件缺失"
-    age_h = (time.time() - os.path.getmtime(SIM_STATE)) / 3600
-    today = datetime.now().strftime("%Y-%m-%d")
-    is_tday = is_trading_day(today)
-    if is_tday:
-        if age_h > 24:
-            return False, f"⚠️ [交易日] state 滞后 {age_h:.1f}h (>24h 阈值)"
-        return True, f"新鲜 ({age_h:.1f}h 前)"
-    else:
-        if age_h > 48:
-            return False, f"state 滞后 {age_h:.0f}h（非交易日，阈值 48h）"
-        return True, f"新鲜 ({age_h:.1f}h 前，非交易日)"
+    return _sim_state_stale(os.path.getmtime(SIM_STATE), datetime.now())
 
 
 PROBES = {"baostock": probe_baostock, "sina_hq": probe_sina}
