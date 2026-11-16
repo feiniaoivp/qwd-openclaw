@@ -7,10 +7,12 @@ watch10 盯盘推送 — 宇宙筛选 Top10 专项盘中监控（command cron �
 被 90 地板咔嚓但人工要求盯盘）做盘中推送，通道 = 新 bot @qiu88888_bot。
 与既有 push_intraday_alerts.py（36 关注池、策略价位触发）职责不同，不互替。
 
-触发规则（v1）：
-  1. 每日首轮 → 推「开盘快照」（全部 10 只现价/涨跌幅，必推）
-  2. 涨跌幅每穿越一个 ±2% 档（相对昨收）→ 推一条（per-level 去重，同日同档不重复）
+触发规则（v2，2026-11-16 加方向性评语）：
+  1. 每日首轮 → 推「开盘快照」（全部 10 只现价/涨跌幅+方向评语，必推）
+  2. 涨跌幅每穿越一个 ±2% 档（相对昨收）→ 推一条（per-level 去重，含评语）
   3. 涨跌幅 |x| ≥ 9%（涨停/跌停逼近）→ 推（独立去重）
+评语口径（规则化标签，非投资建议）：短线趋势（价 vs MA5 + MA5 斜率，日K 每日缓存一次）
+  × 日内强弱（对开盘 + 日内区间位置）；数据拉不到时显式「趋势未知」，不用默认值充数。
 用法:
   python3 scripts/push_watch10_intraday.py           # 正常（cron 调用，含时段守卫）
   python3 scripts/push_watch10_intraday.py --test    # 忽略时段守卫，立即推快照（验证用）
@@ -112,6 +114,75 @@ def fetch_quotes(stocks):
     return {}
 
 
+def fetch_daily_context(stocks, state, today):
+    """拉日K算 MA5/斜率，每日缓存一次（kline_date）。失败 → 置 None，评语显式降级。"""
+    if state.get("kline_date") == today and isinstance(state.get("kline"), dict):
+        return state["kline"]
+    import requests
+    ctx = {}
+    for s in stocks:
+        sym = s["sina"]
+        url = ("https://quotes.sina.cn/cn/api/jsonp_v2.php/var%20_t=/"
+               f"CN_MarketDataService.getKLineData?symbol={sym}&scale=240&ma=no&datalen=12")
+        bars = None
+        for attempt in range(2):
+            proxies = None if attempt == 0 else {"http": PROXY, "https": PROXY}
+            try:
+                r = requests.get(url, headers=SINA_HEADERS, proxies=proxies, timeout=8)
+                import re
+                m = re.search(r'\[.*\]', r.text, re.S)
+                if m:
+                    bars = json.loads(m.group(0))
+                if bars:
+                    break
+            except Exception:
+                bars = None
+            time.sleep(1)
+        if not bars or len(bars) < 6:
+            ctx[sym] = None  # 显式未知，不充数
+            continue
+        closes = [float(b["close"]) for b in bars]
+        # 今日为实时 bar（含今日），MA5 = 最近5根收盘
+        ma5 = sum(closes[-5:]) / 5
+        ma5_prev = sum(closes[-8:-3]) / 5
+        ctx[sym] = {"ma5": round(ma5, 3), "ma5_up": ma5 > ma5_prev}
+    state["kline"] = ctx
+    state["kline_date"] = today
+    return ctx
+
+
+def verdict(q, prev_close_fallback, ctx_entry):
+    """方向性评语（规则化标签，非投资建议）。数据缺失 → 显式未知。"""
+    parts = []
+    # 短线趋势
+    if ctx_entry and ctx_entry.get("ma5"):
+        above = q["price"] > ctx_entry["ma5"]
+        if above and ctx_entry["ma5_up"]:
+            parts.append("短线偏多(价上MA5·MA5上行)")
+        elif (not above) and (not ctx_entry["ma5_up"]):
+            parts.append("短线偏空(价下MA5·MA5下行)")
+        else:
+            parts.append("短线纠结(价与MA5背离)")
+    else:
+        parts.append("趋势未知(日K未取到)")
+    # 日内强弱（对开盘）
+    if q["open"] and q["price"]:
+        if q["price"] > q["open"]:
+            parts.append("日内走强")
+        elif q["price"] < q["open"]:
+            parts.append("日内走弱")
+        else:
+            parts.append("日内平走")
+    # 日内区间位置
+    if q["high"] > q["low"]:
+        pos = (q["price"] - q["low"]) / (q["high"] - q["low"])
+        if pos >= 0.75:
+            parts.append("近日内高点")
+        elif pos <= 0.25:
+            parts.append("近日内低点")
+    return "▶" + "·".join(parts)
+
+
 def tg_send(text):
     """新 bot 推送：token 从 credentials 读，直连失败走 7890 代理重试。"""
     import requests
@@ -145,8 +216,9 @@ def in_trading_window(now=None):
     return (925 <= t <= 1135) or (1255 <= t <= 1505)
 
 
-def snapshot_lines(quotes, cfg):
-    lines = ["【Watch10 盘中快照】" + datetime.now().strftime("%H:%M")]
+def snapshot_lines(quotes, cfg, kline_ctx=None):
+    lines = ["【Watch10 盘中快照】" + datetime.now().strftime("%H:%M")
+             + "（评语=规则化标签，非投资建议）"]
     for s in cfg["stocks"]:
         q = quotes.get(s["sina"])
         if not q:
@@ -154,7 +226,8 @@ def snapshot_lines(quotes, cfg):
             continue
         pc = q["prev_close"] or s.get("prev_close") or 0
         pct = (q["price"] / pc - 1) * 100 if pc else 0
-        lines.append(f"{s['name']} {q['price']:.2f} {pct:+.2f}%  (昨收{pc:.2f})")
+        v = verdict(q, pc, (kline_ctx or {}).get(s["sina"]))
+        lines.append(f"{s['name']} {q['price']:.2f} {pct:+.2f}%  {v}")
     return "\n".join(lines)
 
 
@@ -177,11 +250,12 @@ def main():
     quotes = fetch_quotes(cfg["stocks"])
     if not quotes:
         return 1
+    kline_ctx = fetch_daily_context(cfg["stocks"], state, today)
 
     pushes = []
     # 1) 每日首轮开盘快照
     if test_mode or not day_state.get("snapshot_done"):
-        pushes.append(snapshot_lines(quotes, cfg))
+        pushes.append(snapshot_lines(quotes, cfg, kline_ctx))
         day_state["snapshot_done"] = True
 
     # 2) ±2% 档穿越 + 3) 涨停/跌停逼近
@@ -201,18 +275,21 @@ def main():
         if prev is None or cur_level != prev:
             if prev is not None:
                 emoji = "🟢" if pct > 0 else "🔴"
+                v = verdict(q, pc, kline_ctx.get(s["sina"]))
                 pushes.append(f"{emoji} {s['name']} {s['code']} {q['price']:.2f} "
-                              f"{pct:+.2f}%（穿越 {step:g}% 档）")
+                              f"{pct:+.2f}%（穿越 {step:g}% 档）{v}")
             levels_hit[s["code"]] = cur_level
         if abs(pct) >= limit_warn and not day_state.get(f"limitwarn_{s['code']}"):
             emoji = "🚀" if pct > 0 else "🩸"
+            v = verdict(q, pc, kline_ctx.get(s["sina"]))
             pushes.append(f"{emoji} {s['name']} {s['code']} {pct:+.2f}% "
-                          f"接近{'涨停' if pct > 0 else '跌停'}！现价 {q['price']:.2f}")
+                          f"接近{'涨停' if pct > 0 else '跌停'}！现价 {q['price']:.2f} {v}")
             day_state[f"limitwarn_{s['code']}"] = True
 
+    # kline 缓存键不在 day_state 里（跨日独立），随 state 一起持久化
     state[today] = day_state
-    # 只保留最近 5 天状态
-    keys = sorted(state.keys())
+    # 只保留最近 5 天状态（kline/kline_date 顶层键不受影响）
+    keys = sorted(k for k in state.keys() if k not in ("kline", "kline_date"))
     for k in keys[:-5]:
         state.pop(k, None)
     save_state(state)
