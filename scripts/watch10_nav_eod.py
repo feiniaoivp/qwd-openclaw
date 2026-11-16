@@ -237,12 +237,29 @@ def main():
     write_nav_csv(state)
     hist = state.get("nav_history") or []
     last = hist[-1] if hist else {}
-    ret = (last.get("nav", NOTIONAL) / NOTIONAL - 1) * 100
-    print(f"📈 [watch10-NAV] {today} NAV {last.get('nav'):,.0f} ({ret:+.2f}%) | 持仓 {last.get('n_positions')}/10")
+    nav = last.get("nav")
+    ret = ((nav if nav is not None else NOTIONAL) / NOTIONAL - 1) * 100
+    nav_s = f"{nav:,.0f}" if nav is not None else "N/A"
+    ret_s = f"{ret:+.2f}" if nav is not None else "N/A"
+    print(f"📈 [watch10-NAV] {today} NAV {nav_s} ({ret_s}%) | 持仓 {last.get('n_positions')}/10")
     for n in notes:
         print("  ", n)
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # 2026-11-17: 11-16 15:50 首跑崩隔（code 1）但 stderr 被 cron 吞掉无迹可查 → 落盘 traceback
+    import traceback
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs", "watch10_nav_eod_error.log"), "a", encoding="utf-8") as _f:
+                import datetime as _dt
+                _f.write(f"\n===== {_dt.datetime.now().isoformat()} =====\n")
+                traceback.print_exc(file=_f)
+        except Exception:
+            pass
+        raise
