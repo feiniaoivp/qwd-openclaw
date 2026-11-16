@@ -31,6 +31,14 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **2026-06-29:** Utilized parallel processing via sessions_spawn to efficiently analyze multiple stocks, significantly reducing total computation time.
 
 ### Lessons Learned
+- [2026-11-14] 🔴 升级 2026.11.3 后「重启前创建的 cron agentTurn 记录」报 MCP_AUTHORIZATION_RETIRED = 授权绑定被状态迁移置 retired，`mcp reload`/摘 MCP server/清 toolsAllow/显式模型全部无效，**唯一修复 = 删除重建 job**；command 型（纯 shell）结构性免疫。规则「报 MCP_ERR 才重建」，不盲扫健康旧记录；重启后新建记录全正常。判断「run 是否被接单」用 `cron get` 的 state，`cron runs` 只记完成的 run + 列表缓存滞后。源: memory/2026-11-13.md + memory/2026-11-14.md。
+- [2026-11-16] 🔴 监控「每日更新产物」的新鲜度必须用**交易日滞后**（`analysis.service.get_trading_days`）而非自然小时——state 唯一写入方只在交易日跑，周末空档用自然钟阈值会误报「滞后 71.8h」（实际 0 交易日滞后）。改阈值要带契约测试覆盖周末/节后边界（`scripts/test_sim_state_tday.py`）。源: memory/2026-11-16.md。
+- [2026-11-15] 外部评审自称「完整核查」仍可能有日期级事实错误（thinkingFormat 修复日期记错）——引用前自行复核的纪律继续有效。源: memory/2026-11-15.md。
+- [2026-11-14] 长任务（memory-maintenance 类实测 ~190s）禁止跑在免费快速模型上——amd-radeon 免费端点偶发吐畸形 tool call（47.8s malformed tool call），同模型长任务却正常。长任务 cron 显式 pin 稳定模型（`cron edit --model deepseek/deepseek-chat`）。源: memory/2026-11-16.md。
+- [2026-11-14] 🔴 改 launchd 服务文件前先确认没有挂起的 `openclaw update` 交接在飞（托管交接会滞后完成并重写 plist，覆盖你的修复）；涉及网关服务自身重启的操作一律走 launchd 一次性任务（exec 子进程会被网关死亡连带杀死，nohup 也不够）。源: memory/2026-11-14.md。
+- [2026-11-15] 执行管道 e2e 的契约错配：`consume_pending_for_symbol` 用 `df.index[-1].strftime` 取数据日期，生产 df=整数索引+date 列（baostock 原始格式）→ int.strftime AttributeError 静默早退——合成 DatetimeIndex df 掩盖契约错配（回测验的≠生产跑的，再犯）。修法镜像 portfolio_core 同款「date 列优先、DatetimeIndex 兜底」；探针式隔离复测（真实 fetch_data + BACKTEST_MODE + 三文件隔离）应为 executor 类 e2e 标准验收层。源: memory/2026-11-15.md。
+- [2026-11-14] `/chat/<agentId>/<parts>` 短 URL 反查依赖浏览器 IndexedDB 快照（换浏览器/清缓存即 404）——不可收藏/跨浏览器复用，稳定入口只有 `/sessions` 列表。源: memory/2026-11-16.md。
+- [2026-11-14] 多会话并行写同一 memory 文件时 append 可能被覆盖（重要结论落盘后应在后续轮读回验证）。源: memory/2026-11-16.md。
 - [2026-11-04] 🔴 完工断言必须以文件读回验证为准，不能以上一轮回复声称的完成状态为准（假 ok 第 5 变体）。T1-2 审计日志「已完成」但落盘 write 代码根本不存在，e2e 测试才暴露。配套：改生产链路必须跑零污染 e2e（本轮同场拦下误删 data_date 幽灵回填守卫输入的 NameError）。源: memory/2026-11-04.md。
 - [2026-11-02] 🔴 next_day_sim 独立入口的输入是死引用（`{date}_dual.json`/`adaptive.json` 全仓无任何脚本写入），生产走 adaptive_dual 内存直传——手动重跑独立入口时 scan_results={} → 方向 13→9 静默消失。已加空输入护栏（commit b3a6a9d）。规约：模块有「生产路径/独立入口」双路径时，独立入口的输入假设必须逐一验证存在写入方。源: memory/2026-11-02.md。
 - [2026-11-01] 跨日对比指标 × 回退取数 = 自比假信号（首次 RC=1）。晋级率（T vs T−1 涨停池）在非交易日因 fallback 双双回退最近交易日 → 自比假 100%（47/47）；量能同病（spot=周五数据 vs 含周五的 5 日均值）。规约：跨日对比前先 `is_trading_day(now)` 校验「今日数据真实属于今日」，非交易日一律显式中性拦截/降级，禁止静默沿用回退数据参与差分。同日两枚小坑：①`pgrep -f <脚本名>` 匹配轮询 shell 自身命令行 → [running] 假象，真伪判定用 `ps -p <真pid>` + 日志标记块；②改前快照路径写死 /tmp 被改后重跑覆盖基准 → 改前快照与改后验证必须用不同文件名，恒等式基准视同产物保护。
@@ -243,3 +251,29 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **架构**：`analysis/auto_executor.py`（PENDING 意向队列+T+1 开盘消费，状态机 FILLED/BLOCKED/CANCELLED/EXPIRED/SUPERSEDED）+ portfolio_core 6 处接线；`AUTO_EXECUTOR=0` 一键回退 legacy。空仓卖不入队（修 P2#5 噪声源）。
 *   **关键修复**：portfolio_core WORKSPACE 硬编码 → getenv 模板化——凌晨 e2e 直写生产的机制根因：env 沙箱对硬编码路径失效。
 *   **纪律**：零污染 e2e 必须用 value-level（sha256）对照，size 比对对同长度值变更/同行替换失明；e2e 资产固化在 `analysis/test_auto_executor_e2e.py` 可重复跑。
+
+### 2026-11-13/14 MCP_AUTHORIZATION_RETIRED 全量根治（重大事故·永久记忆）
+*   **根因终版（gateway.log 取证）**：升级 OpenClaw 2026.11.3 的状态迁移把「重启前创建的 cron agentTurn 记录」的 MCP 授权绑定置 retired；跨 gateway 重启、跨 config 编辑存活（configRevision 刷新无效），**重启后新建的同构记录完全正常**。会话 bootstrap 引用即秒败（124~723ms，脚本未跑）。11-13 首例 07:37:27（距 07:35:36 重启 51s）；11-12 0 例 / 11-13 96 例。
+*   **修复唯一路径**：删除重建 job（授权随创建重新绑定）。`mcp reload`/摘 MCP server/清 toolsAllow/显式模型**全部无效**（逐一实验证伪）。
+*   **规则**：「报 MCP_ERR 才重建」，不盲扫健康旧记录；重启后新建记录全正常。command 型 job（纯 shell）结构性免疫。
+*   **执行**：11-13 重建 15 个（command 型用 `--command` 载荷，绕 LLM；agentTurn 重建 3 次重试 add + 落地核对后删旧）。11-14 再重建 16 个累计。终态 74~76 job、重复名 0、残留 MCP_ERR 0。
+*   **关键教训**：①gateway 在线时 `models auth` 变更全被拒，系统级凭据在线删除只能直写 state sqlite（先 cp 备份 .sqlite + -wal，见 11-16 stale OpenAI key）；②`cron add` 后必须复核 delivery.mode（11-14 第 4 次被回写 announce，复核铁律当场抓获）；③短 id 只在 list 认、get/edit/rm 须完整 UUID；④`cron add` 的 timeout 落 payload.timeoutSeconds 需 `edit --timeout-seconds` 补（`--script-timeout-seconds` 只适用 script 型）；⑤`cron runs` 只记完成的 run（in-flight 不出现）+ 列表缓存滞后，判断「接单」用 cron get 的 state。
+
+### 2026-11-14 Node.js 安全升级 + 网关 node 路径持久化（永久记忆）
+*   **环境事实（重要）**：Homebrew 自 2026-09 起对 Intel x86_64 不再提供 bottle（Tier 3）→ 本机 brew 一切源码编译；node/llvm 级升级要预留半天。
+*   **事故链**：26.3.1 → 26.13.1 升级中途机器重启（brew 被杀、/tmp 日志被清）→ 依赖错位（ada-url 已升 4.0.0 而 node keg 还是旧版）→ `/usr/local/bin/node` dyld 崩。
+*   **应急/终态**：v26.13.1 源码编译落地（BREW_EXIT=0），node@24 临时 symlink 被 brew link 自动覆盖自愈。网关 node 路径已从 /tmp 改 `/usr/local/bin/node` 持久化（plist + env PATH），`openclaw gateway install --force --runtime-path /usr/local/bin/node --port 18789` 修 runtime pin 失配。
+*   **关键教训**：①长任务日志禁止放 /tmp（重启即丢，第二次实证）；②`| tail` 管道掩盖 brew 失败退出码（假 ok 变体）→ 用纯重定向 + BREW_EXIT 落日志；③**改 launchd 服务文件前先确认没有挂起的 openclaw update 交接在飞**（否则被覆盖回滚，RC=1）；④涉及网关服务自身重启的操作一律走 launchd 一次性任务（exec 子进程会被网关死亡连带杀死，nohup 也不够）；⑤bootstrap 后轮询 `launchctl print` 确认 job 真正卸载再下一动作。
+
+### 2026-11-16 本地 Whisper 转录 + memory-maintenance-check pin 稳定模型（永久记忆）
+*   **Whisper 本地化**（用户拍板方案A，绕过 OpenAI API）：brew 版 whisper 因 abseil soname 升级损坏 → 独立 venv `~/.openclaw/tools/whisper-venv`（faster-whisper 1.2.1），shim `/usr/local/bin/whisper`（whisper CLI 兼容参数 + PyAV≥15 补丁）。用法：`whisper /path/audio --model small --output_format txt --output_dir .`。小/中模型够用；turbo=large-v3。
+*   **stale OpenAI key 删除**：openclaw models status 显示 openai api-key 存于 `~/.openclaw/state/openclaw.sqlite` 表 `config_machine_state` 的 authProfiles.store。gateway 在线删除被拒 → 外科手术：备份 .sqlite + wal → sqlite3 单事务摘除 profiles["openai:api-key"] → wal_checkpoint → 复核 7 个 profile 完好。
+*   **memory-maintenance-check 偶发 malformed tool call（47.8s error）**：定性为 amd-radeon 免费端点偶发畸形 tool call，非任务超长（同模型当天 monday 版跑 189.6s ok）。长任务跑在免费快速模型上违背铁律 → `openclaw cron edit 98ca6a34… --model deepseek/deepseek-chat` pin 稳定模型。
+*   **sim_state 滞后告警修复**：data_source_sentry 用自然小时 age>24h 判滞后，但 state 唯一写入方只在交易日 15:40 跑 → 周五写周一报「滞后 71.8h」假阳性。改按交易日历 SSOT（`analysis.service.get_trading_days`）计滞后，抽出纯函数 `_sim_state_stale`，lake guard 复用。`scripts/test_sim_state_tday.py` 9/9 PASS。
+
+### 2026-11-14 Watch10 盯盘推送上线（永久记忆）
+*   **名单**：2026-11-13 宇宙筛选 Top10（floor_shadow_ledger 被 90 地板咔嚓但用户要求盯盘）：芒果超媒300413/中航成飞302132/中国电影600977/三美股份603379/东阿阿胶000423/汉威科技300007/华策影视300133/无线传媒301551/伯特利603596/沪光股份605333（config=data/watch10/config.json）。
+*   **新通道**：@qiu88888_bot（"交易推送"），token=credentials/telegram_bot_qiu.token。
+*   **脚本**：scripts/push_watch10_intraday.py（新浪批量行情→每日首轮开盘快照必推 + ±2% 档穿越去重 + ±9% 涨跌停逼近；is_trading_day SSOT + 时段守卫）。
+*   **cron**：watch10-intraday-push(1d88d51b) `*/10 9-14 * * 1-5` command+isolated 240s；add 后 delivery 被回写 announce（RC=3 老坑第 4 次）→ --no-deliver 修正复核 mode=none。
+*   **11-16 加方向性评语（v2）**：快照+档穿越+涨跌停逼近每行附「▶短线偏多/偏空/纠结·日内走强/走弱·近日内高/低点」；日K(sina jsonp datalen=12) 每日拉一次缓存于 state；拉不到显式「趋势未知」不充数。
