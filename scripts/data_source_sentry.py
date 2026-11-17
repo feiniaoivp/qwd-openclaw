@@ -281,11 +281,25 @@ def run_tick():
         prev = rec.get("last_detail", "")
         rec["last_detail"] = detail
         rec["last_probe_ts"] = datetime.now().isoformat(timespec="seconds")
-        if not ok and detail != prev:
-            # 交易日 + 含 ⚠️ 标记 = 升级为 Warning 推送
+        # 2026-11-17 修复：软检查告警必须按「状态」判重，不能按 detail 字面判重。
+        # 原因：_sim_state_stale 的文案里带「自然钟 {age_h:.1f}h」，每 30min tick 必然漂移，
+        # detail != prev 恒真 → 同一 NOT-STALE 状态每轮推送一次（13:07 tick 实际推送
+        # 「🟡 sim_state: 新鲜 (...)」= 自相矛盾的假告警，且对外推送不可撤回）。
+        # 判据改为：新鲜度翻转（ok False→True / True→False）才算状态变化。
+        state_key = f"soft_ok_{name}"
+        prev_ok = rec.get(state_key)
+        rec[state_key] = ok
+        flipped = (prev_ok is not None) and (prev_ok != ok)
+        # 推送判据（2026-11-17 修复，事故：13:07 tick 推了「🟡 sim_state: 新鲜 (…)」）：
+        #  · ⚠️ 类（未过新鲜度判定的真滞后）：detail 变化即推（含自然钟漂移），保持可观测；
+        #  · 其余文案：只在状态翻转 / 首次见到时才推 —— 文案里带会漂移的数字（自然钟 X.Xh），
+        #    detail != prev 恒真，若一并按 detail 判重，同一个「未过判定但文案看似正常」的状态
+        #    每 30min 推一条自相矛盾的假告警。
+        if not ok:
             if "⚠️" in detail:
-                alerts.append(f"⚠️ {name}: {detail}")
-            else:
+                if detail != prev or flipped or prev_ok is None:
+                    alerts.append(f"⚠️ {name}: {detail}")
+            elif flipped or prev_ok is None:
                 alerts.append(f"🟡 {name}: {detail}")
 
     _save_state(state)
