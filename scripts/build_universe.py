@@ -90,10 +90,18 @@ def fetch_members(bs, universe: str):
                 out.append((code, name, source))
         return out
 
-    rs = bs.query_hs300_stocks()
-    members += _from(rs, "hs300")
-    rs = bs.query_zz500_stocks()
-    members += _from(rs, "zz500")
+    # 2026-11-18: 成分查询同样走带护栏入口（裸 bs.* 调用绕过超时钉住）
+    from analysis.bs_session import query_history_k_data_plus as _bsq  # noqa: F401（保证登录态+护栏已装）
+    from analysis import bs_session as _bss2
+    _bss2.ensure_login()
+    _bss2._harden_socket()
+    with _bss2._bs_lock:
+        from analysis.net_guard import network_timeout_guard as _ntg
+        with _ntg(30.0):
+            rs = bs.query_hs300_stocks()
+            members += _from(rs, "hs300")
+            rs = bs.query_zz500_stocks()
+            members += _from(rs, "zz500")
 
     if universe == "all":
         # v1 预留：全市场 = query_stock_basic(type=1, status=1) 去掉 ST/上市<1y
@@ -103,7 +111,13 @@ def fetch_members(bs, universe: str):
 
 
 def pull_one(bs, code: str, start: str, end: str, out_path: str, full_refresh: bool):
-    """单票增量拉取。返回 (ok, rows, msg)。CSV 已新鲜时跳过（增量）。"""
+    """单票增量拉取。返回 (ok, rows, msg)。CSV 已新鲜时跳过（增量）。
+
+    2026-11-18 修复：直调裸 bs.query_history_k_data_plus 绕过了 bs_session 的
+    network_timeout_guard + _harden_socket，常驻连接 recv 无限挂死
+    （sample 坐实 sock_recv → internal_select 永久等待，CPU≈0）。
+    改走 bs_session.query_history_k_data_plus（带 30s guard + 20s socket 钉住）。
+    """
     # 增量：已有且末行 date >= end（或 >= 最近已收盘交易日）→ 跳过
     if not full_refresh and os.path.exists(out_path):
         try:
@@ -113,10 +127,11 @@ def pull_one(bs, code: str, start: str, end: str, out_path: str, full_refresh: b
                 return True, -1, "skip-fresh"
         except (IndexError, OSError):
             pass
+    from analysis.bs_session import query_history_k_data_plus as _bsq  # 带超时护栏的查询入口（2026-11-18）
     for attempt in range(1, RETRY_PER_STOCK + 1):
         try:
-            rs = bs.query_history_k_data_plus(code, FIELDS, start_date=start,
-                                              end_date=end, frequency="d", adjustflag="2")
+            rs = _bsq(code, FIELDS, start_date=start,
+                      end_date=end, frequency="d", adjustflag="2")
             if rs is None or rs.error_code != "0":
                 return False, 0, f"query_err: {getattr(rs, 'error_msg', 'None') if rs else 'rs=None'}"
             n = _rows_to_csv(rs, out_path)

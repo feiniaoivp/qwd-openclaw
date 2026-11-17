@@ -56,7 +56,10 @@ MONITORED_JOBS = {
     "3950d3cc-0230-4241-a8ff-c0fdea3b33f2": {"name": "每日收盘推送", "min_success_rate": 0.9, "max_consecutive_failures": 2},
     "b954c808-fde1-46de-b2b4-8f83bb59d07d": {"name": "全组合模拟盘", "min_success_rate": 0.8, "max_consecutive_failures": 3},
     "ff8df2a8-6ee4-422a-b286-d88c16841bc1": {"name": "中联重科盯盘(收盘)", "min_success_rate": 0.8, "max_consecutive_failures": 3},
-    "8da42083-63d4-4884-9909-938a3f5c5d12": {"name": "中联重科盯盘(午)", "min_success_rate": 0.8, "max_consecutive_failures": 3},
+    # 2026-11-18: 旧 id 8da42083 因 MCP_AUTHORIZATION_RETIRED 已于 11-13 删除重建为
+    # zhonglian-monitor-noon(45643490-...)。name_hint 供 job 再次重建后按 name 自动重映射，
+    # 避免监控死盯已删除的旧 id 而产生「gateway status=null」假 degraded 告警。
+    "8da42083-63d4-4884-9909-938a3f5c5d12": {"name": "中联重科盯盘(午)", "min_success_rate": 0.8, "max_consecutive_failures": 3, "name_hint": "zhonglian-monitor-noon"},
 }
 
 # 告警阈值
@@ -520,7 +523,19 @@ def main():
     log.info(f"gateway 任务清单: {len(gw_jobs_index)} 个")
     
     for job_id, config in MONITORED_JOBS.items():
-        result = analyze_job_health(job_id, config, gw_jobs_index.get(job_id))
+        # 2026-11-18: job 重建后 id 会变——配置 id 不在 gateway 清单时，按 name_hint 重映射
+        # （MCP_AUTHORIZATION_RETIRED 的唯一修复是删旧建新，监控侧必须跟随新 id，否则拿旧 runs
+        #  历史 + gw_job=None 持续报 degraded 假告警）
+        eff_id = job_id
+        gw_job = gw_jobs_index.get(job_id)
+        if gw_job is None and config.get("name_hint"):
+            for cand in gw_jobs_index.values():
+                if config["name_hint"] in (cand.get("name"), cand.get("displayName")):
+                    eff_id, gw_job = cand.get("id"), cand
+                    log.info(f"  {config['name']}: 配置 id {job_id[:8]} 已不存在，按 name_hint 重映射到 {eff_id[:8]} ({cand.get('name')})")
+                    break
+        result = analyze_job_health(eff_id, config, gw_job)
+        result["job_id"] = job_id  # 键与告警冷却键保持用配置 id，重建后不漂移
         job_results[job_id] = result
         
         log.info(f"  {config['name']}: {result['status']} "
