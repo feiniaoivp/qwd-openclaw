@@ -391,7 +391,11 @@ def floor_shadow_update(scored, snaps, regime_name, eff_top_k, floor_note, data,
 
     # 交易日轴 + 收盘宽表（池中位数结算用）
     close_pivot = pd.DataFrame({s: d["close"] for s, d in data.items()}).sort_index()
-    tdates = [str(x) for x in close_pivot.index]
+    # 🔴 2026-11-19 修复：main() 用 parse_dates 加载 CSV 时索引是 Timestamp，
+    #    str(x) 变 'YYYY-MM-DD 00:00:00'，与台账 date（'YYYY-MM-DD'）永不匹配 →
+    #    tdates.index(d0) ValueError（11-19 结算日实证）。统一截取日期前缀。
+    close_pivot.index = [str(x)[:10] for x in close_pivot.index]
+    tdates = list(close_pivot.index)
     pos0 = None
     for i, dt in enumerate(tdates):
         if dt <= today:
