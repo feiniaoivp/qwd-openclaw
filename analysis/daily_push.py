@@ -156,15 +156,26 @@ def _bak(path):
 
 def run_and_push():
     # 运行 close_scan_v2 并捕获 JSON 输出
-    result = subprocess.run(
-        [sys.executable, "analysis/close_scan_v2.py"],
-        cwd=WORKSPACE,
-        capture_output=True,
-        text=True,
-        # 2026-10-06: 实测 close_scan_v2 全池扫描 363.7s（资金流占 2m18s），
-        # 原写死 120s 导致 command cron 必超时。720s 留足余量且低于 job 级 900s。
-        timeout=720
-    )
+    # 2026-11-23: TimeoutExpired 原先未被捕获 → 裸 traceback 退出（无 TG 告警、无降级）。
+    # 实证：11-23 18:30 close_scan_v2 晚间数据源慢耗尽 720s → exit 1。现捕获后显式告警。
+    try:
+        result = subprocess.run(
+            [sys.executable, "analysis/close_scan_v2.py"],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            # 2026-10-06: 实测 close_scan_v2 全池扫描 363.7s（资金流占 2m18s），
+            # 原写死 120s 导致 command cron 必超时。720s 留足余量且低于 job 级 900s。
+            timeout=720
+        )
+    except subprocess.TimeoutExpired:
+        error_msg = f"❌ close_scan_v2 超时(>720s)，晚间数据源慢（{datetime.date.today()}）。今日收盘扫描未完成，请人工补跑。"
+        print(error_msg)
+        try:
+            send_with_retry(error_msg, parse_mode='')
+        except Exception:
+            pass
+        return False
     
     if result.returncode != 0:
         error_msg = f"❌ close_scan_v2 执行失败:\n{result.stderr}"
