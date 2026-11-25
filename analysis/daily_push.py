@@ -169,7 +169,7 @@ def run_and_push():
             timeout=720
         )
     except subprocess.TimeoutExpired:
-        error_msg = f"❌ close_scan_v2 超时(>720s)，晚间数据源慢（{datetime.date.today()}）。今日收盘扫描未完成，请人工补跑。"
+        error_msg = f"❌ close_scan_v2 超时(>720s)，晚间数据源慢（{datetime.now().strftime('%Y-%m-%d')}）。今日收盘扫描未完成，请人工补跑。"
         print(error_msg)
         try:
             send_with_retry(error_msg, parse_mode='')
