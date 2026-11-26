@@ -1,78 +1,78 @@
 {
- "built_at": "2026-11-18",
- "source": "11-18 realtime scan + score calculation",
+ "built_at": "2026-11-26",
+ "source": "candidates_daily as_of 2026-11-26 (宇宙筛选1771只 Top10)",
  "level_step_pct": 2.0,
  "limit_warn_pct": 9.0,
  "stocks": [
   {
-   "code": "600406",
-   "name": "国电南瑞",
-   "sina": "sh600406",
-   "score": 92.14,
-   "prev_close": 24.19
+   "code": "002563",
+   "name": "森马服饰",
+   "sina": "sz002563",
+   "score": 86.79,
+   "prev_close": 6.11
   },
   {
-   "code": "600312",
-   "name": "平高电气",
-   "sina": "sh600312",
-   "score": 89.83,
-   "prev_close": 22.03
+   "code": "601965",
+   "name": "中国汽研",
+   "sina": "sh601965",
+   "score": 86.79,
+   "prev_close": 15.1
   },
   {
-   "code": "000400",
-   "name": "许继电气",
-   "sina": "sz000400",
-   "score": 95.28,
-   "prev_close": 26.37
+   "code": "003816",
+   "name": "中国广核",
+   "sina": "sz003816",
+   "score": 83.93,
+   "prev_close": 4.8
   },
   {
-   "code": "000708",
-   "name": "中信特钢",
-   "sina": "sz000708",
-   "score": 87.45,
-   "prev_close": 12.69
+   "code": "000895",
+   "name": "双汇发展",
+   "sina": "sz000895",
+   "score": 82.5,
+   "prev_close": 25.35
   },
   {
-   "code": "600036",
-   "name": "招商银行",
-   "sina": "sh600036",
-   "score": 85.12,
-   "prev_close": 43.35
+   "code": "000902",
+   "name": "新洋丰",
+   "sina": "sz000902",
+   "score": 81.43,
+   "prev_close": 14.73
   },
   {
-   "code": "002466",
-   "name": "天齐锂能",
-   "sina": "sz002466",
-   "score": 83.45,
-   "prev_close": 33.97
+   "code": "601939",
+   "name": "建设银行",
+   "sina": "sh601939",
+   "score": 81.43,
+   "prev_close": 12.59
   },
   {
-   "code": "300285",
-   "name": "国瓷材料",
-   "sina": "sz300285",
-   "score": 81.8,
-   "prev_close": 36.96
+   "code": "301421",
+   "name": "波长光电",
+   "sina": "sz301421",
+   "score": 80.36,
+   "prev_close": 64.16
   },
   {
-   "code": "603308",
-   "name": "应流股份",
-   "sina": "sh603308",
-   "score": 80.55,
-   "prev_close": 29.49
+   "code": "688629",
+   "name": "华丰科技",
+   "sina": "sh688629",
+   "score": 80.36,
+   "prev_close": 86.04
   },
   {
-   "code": "600030",
-   "name": "中信证券",
-   "sina": "sh600030",
-   "score": 79.6,
-   "prev_close": 26.29
+   "code": "000690",
+   "name": "宝新能源",
+   "sina": "sz000690",
+   "score": 79.64,
+   "prev_close": 5.63
   },
   {
-   "code": "000987",
-   "name": "越秀资本",
-   "sina": "sz000987",
-   "score": 78.3,
-   "prev_close": 6.64
+   "code": "603486",
+   "name": "科沃斯",
+   "sina": "sh603486",
+   "score": 79.29,
+   "prev_close": 49.0
   }
  ]
 }
