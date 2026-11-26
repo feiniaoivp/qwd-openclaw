@@ -4,3 +4,24 @@
 - 🟢 周一开盘链实证：09:25 auction-feed / 09:26 auction-analyze / 09:27 auction-signal-push / 09:35 breadth / 11:00+11:30 intraday-alert-watch 全部 ok（周五存量三连已自然清零，产物落盘 11:30）。
 - 今日剩余验证点：13:00 intraday-alert-watch-pm / 15:10 legu（站点 403 观察）/ 18:30 daily push / 19:35 c768b322 治本验证。
 - 更新时间: 2026-11-09 11:3x
+
+## 2026-11-17 04:39 心跳
+- state-bookkeeping ✓ / cron-health-scan ✓ / memory-vector-guard ✓（vectorScore=0.57>0）/ proactivity-review ✓ / self-improving-scan ✓（零新变更，无 RC≥3）。
+- cron 76 job：4 error——blogwatcher-health-check ce=8 + Dreaming Daily Report ce=1 均「no recorded inference account」系统级 infra 签名（02:3x 已定性待晨报转达）；watch10-nav-eod 11-16 开盘价缺失瞬态（已自愈）；memory-maintenance-check 07:00 malformed tool call 瞬时（next 11-19 无逾期）。零 nextRun 逾期、零新 ce>0 复现。
+- 静默窗口，blogwatcher infra 问题已在 self-improving heartbeat-state 挂号待晨报转达，无紧急对外推送。
+- 更新时间: 2026-11-17 04:39
+
+## 2026-11-17 10:39 心跳
+- state-bookkeeping ✓ / cron-health-scan ✓（76 job；watch10-nav-eod 已自愈，commit 3dacc46 None 守卫落盘，next 11-17 15:50）/ memory-vector-guard ✓（vectorScore=0.57>0）/ proactivity-review ✓ / self-improving-scan ✓。
+- Dreaming Daily Report 04:00 仍 error：「Automation has no recorded inference account. Explicitly select its account with a model@profile update」系统级 infra，非瞬态，待 operator 为 automation 指定 model@profile。04:39 已挂号「待晨报转达」，10:39 复核未清除 → 对外告警。
+- 更新时间: 2026-11-17 10:39
+
+## 2026-11-23 19:2x 心跳 — 续跑收尾
+- state-bookkeeping ✓（heartbeat ts 已回写 1795433232）/ cron-health-scan ✓（76 job，8 error：6×NoRecordedInferenceAccount 已全部 `cron edit --model deepseek/deepseek-chat@deepseek:default` pin 落库复核 6/6 ✓；daily-a-share-telegram-push 18:30 close_scan 超时 + heartbeat-main 自指误报，均已知签名，nextRun 无逾期）/ memory-vector-guard ✓（本地 embedding 服务 /v1/embeddings 实测返回 1024 维向量，服务健康）/ proactivity-review ✓（无活跃 blocker；session-state 遗留项仍为 11-08 watchdog 观察）/ self-improving-scan ✓（窗口内仅 heartbeat-state 自身变更；ERRORS.md grep pending 均历史记述，无新 RC≥3）。
+- 🔴 敏感文件绊线告警复核：openclaw.json mtime 11-16 08:22（11-14 node 升级后配置写入，有 guard/20261114 快照在册）；ai.openclaw.node-server.plist 11-22 11:45 新增但为系统/其他流程创建（非本会话改动，无 /approve 记录对应——属外部变更，已记录待用户确认，未擅自 --baseline 重建）。
+- 今日为交易日，盘后产物齐全（challenge_review/signal_audit 19:03、portfolio_sim 15:42、trade_plan 07:02）。无新告警。
+- 更新时间: 2026-11-23 19:2x
+
+## 2026-11-24 04:1x 心跳
+- state-bookkeeping ✓ / cron-health-scan ⚠️ / memory-vector-guard ✓（vectorScore=0.58>0）/ proactivity-review ✓ / self-improving-scan ✓。
+- ⚠️ cron 76 job：9 error，其中 **8×「NoRecordedInferenceAccount」**（gate-runner-daily / zhonglian-monitor-noon / research-report-daily-extract / state-db-sync-daily / failure-attribution-daily / evening-dual-refresh-and-shadow / daily-news-reading-push / obsidian-notes-to-investment-philosophy，lastRunAge 8.7-15.2h，ce=0）+ daily-a-share-telegram-push exit 1。与 11-23 已 pin 的 6 个不同名，属新一批未指定 model@profile 的 automation，系统级 infra 复发，待 operator `cron edit --model` 补 pin。已对外告警。

@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-11-23T08:30:22.229705",
+  "mirror_stats": {
+    "days": 18,
+    "start_date": "2026-11-05",
+    "end_date": "2026-11-22",
+    "total_return_pct": 2.95,
+    "daily_vol_pct": 0.433,
+    "max_daily_swing_pct": 1.44,
+    "worst_day_pct": -1.44,
+    "max_drawdown_pct": -1.516
+  },
+  "audit_stats": {
+    "entries": 351,
+    "status_dist": {
+      "HOLD": 312,
+      "QUEUED": 15,
+      "SKIP(空仓卖出不入队)": 24
+    },
+    "block_by_guard": {
+      "tier": 86,
+      "risk_override": 26,
+      "dedup": 8,
+      "stale_data": 1,
+      "strat_switch": 1
+    },
+    "exec_rate": 0.0
+  },
+  "sample_guard": "通过",
+  "recommendations": [
+    {
+      "key": "gate:tier",
+      "current": "n/a",
+      "suggest_direction": "review",
+      "reason": "成交率仅 0%，主拦截门控=tier(86次)，建议人工复核该门控阈值"
+    },
+    {
+      "key": "overall",
+      "current": "n/a",
+      "suggest_direction": "review",
+      "reason": "连续 10+ 票零成交：激进模式形同虚设，需人工复盘门控链"
+    }
+  ],
+  "note": "建议仅供参考；任何系数变更必须走风控变更流程（用户 /approve 后人工落盘）"
+}

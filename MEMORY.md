@@ -31,7 +31,9 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **2026-06-29:** Utilized parallel processing via sessions_spawn to efficiently analyze multiple stocks, significantly reducing total computation time.
 
 ### Lessons Learned
-- [2026-11-14] 🔴 升级 2026.11.3 后「重启前创建的 cron agentTurn 记录」报 MCP_AUTHORIZATION_RETIRED = 授权绑定被状态迁移置 retired，`mcp reload`/摘 MCP server/清 toolsAllow/显式模型全部无效，**唯一修复 = 删除重建 job**；command 型（纯 shell）结构性免疫。规则「报 MCP_ERR 才重建」，不盲扫健康旧记录；重启后新建记录全正常。判断「run 是否被接单」用 `cron get` 的 state，`cron runs` 只记完成的 run + 列表缓存滞后。源: memory/2026-11-13.md + memory/2026-11-14.md。
+- [2026-11-18] 🔴 外部 API 常驻连接可能发生「静默挂死」(sock_recv/internal_select 永久阻塞) 导致长任务进程僵死且 CPU≈0。根因是第三方库内部建连早于全局超时设置或绕过了超时护栏。**规约：所有被循环/回测反复调用的「刷新/取数」函数，必须在函数体内自带 `with network_timeout_guard(<sec>)`，不能只靠进程级默认值；诊断挂死用 `/usr/bin/sample <pid> 5` 看真实栈。** 源: memory/2026-11-18.md。
+- [2026-11-17] 🔴 监控推送判重必须区分「状态翻转」与「文案抖动」。文案中包含动态时间戳（如「滞后 21.4h」）会导致 `detail != prev` 恒真，从而在状态未变更时触发重复推送。**规约：非致命告警（Warning 及以下）应引入「软状态」记忆，仅在状态等级翻转或首次出现时推送；仅对 Critical 类真滞后保持「变化即推」。** 源: memory/2026-11-17.md。
+
 - [2026-11-16] 🔴 监控「每日更新产物」的新鲜度必须用**交易日滞后**（`analysis.service.get_trading_days`）而非自然小时——state 唯一写入方只在交易日跑，周末空档用自然钟阈值会误报「滞后 71.8h」（实际 0 交易日滞后）。改阈值要带契约测试覆盖周末/节后边界（`scripts/test_sim_state_tday.py`）。源: memory/2026-11-16.md。
 - [2026-11-15] 外部评审自称「完整核查」仍可能有日期级事实错误（thinkingFormat 修复日期记错）——引用前自行复核的纪律继续有效。源: memory/2026-11-15.md。
 - [2026-11-14] 长任务（memory-maintenance 类实测 ~190s）禁止跑在免费快速模型上——amd-radeon 免费端点偶发吐畸形 tool call（47.8s malformed tool call），同模型长任务却正常。长任务 cron 显式 pin 稳定模型（`cron edit --model deepseek/deepseek-chat`）。源: memory/2026-11-16.md。
@@ -43,6 +45,11 @@ This file serves as your curated long-term memory, storing significant events, d
 - [2026-11-02] 🔴 next_day_sim 独立入口的输入是死引用（`{date}_dual.json`/`adaptive.json` 全仓无任何脚本写入），生产走 adaptive_dual 内存直传——手动重跑独立入口时 scan_results={} → 方向 13→9 静默消失。已加空输入护栏（commit b3a6a9d）。规约：模块有「生产路径/独立入口」双路径时，独立入口的输入假设必须逐一验证存在写入方。源: memory/2026-11-02.md。
 - [2026-11-01] 跨日对比指标 × 回退取数 = 自比假信号（首次 RC=1）。晋级率（T vs T−1 涨停池）在非交易日因 fallback 双双回退最近交易日 → 自比假 100%（47/47）；量能同病（spot=周五数据 vs 含周五的 5 日均值）。规约：跨日对比前先 `is_trading_day(now)` 校验「今日数据真实属于今日」，非交易日一律显式中性拦截/降级，禁止静默沿用回退数据参与差分。同日两枚小坑：①`pgrep -f <脚本名>` 匹配轮询 shell 自身命令行 → [running] 假象，真伪判定用 `ps -p <真pid>` + 日志标记块；②改前快照路径写死 /tmp 被改后重跑覆盖基准 → 改前快照与改后验证必须用不同文件名，恒等式基准视同产物保护。
 - [2026-10-31] 批量 codemod/代码插入：文本正则定位插入点 = 必被击穿（第 4 次同族实证）。from-import 续行块截断、helper 误插 f-string 三引号字符串内（compile 竟能过——「语法止但语义已错」新成员）、with 逗号续行双 open、json.dump 内联 open。正解 = AST 语义定位（最内层语句）+ 顶层结构保序对照 + 行数算术验证（吸收类损伤高性价比探测器）；函数级 helper 一律锚定模块级 def 行插入，写后 AST 验证 helper 在 top-level。py_compile 通过 ≠ 语义正确。
+- [2026-11-25] 🔴 修复告警/降级路径的代码只有真异常才执行， import 冒烟验证无法覆盖。`daily_push` 捕获超时后在告警路径触发 `AttributeError`（datetime 遮蔽），导致告警未发出且裸退出。**规约：修复告警/降级路径时，必须在本地人为触发一次该异常路径（如 mock 超时）验证 except 块真的能跑通，不能只验证 happy path import。** 源: memory/2026-11-25.md
+- [2026-11-24] 🔴 exec 会话内运行长跑任务禁止使用 `nohup ... &` 简单脱离，会被会话回收导致 0 字节日志。**正解：在 exec 调用时设置足够大的 `timeoutSeconds` (如 1500) + `yieldMs` 轮询，或使用 `/bin/bash -c "nohup ... &"` 双重脱离。** 此外，exec 的 node 参数只能省略或传真实节点名，禁填 "DISABLED" 等占位符。源: memory/2026-11-24.md
+- [2026-11-23] 🔴 运行长任务时「CPU 0% + 无日志」不等于已死亡，stdout 缓冲会掩盖进度。**判定基准：以产出文件 (如 CSV/JSON) 的 mtime 是否在更新为准。** 源: memory/2026-11-23.md
+- [2026-11-23] 🔴 影子台账结算方向反转实证：动量票在急跌窗口（11-13 批）跌幅远超池中位，支持「地板保护」在下行期的防御价值。结论：维持 90 地板封案，暂不下调至 85。源: memory/2026-11-23.md
+- [2026-11-26] 🔴 外部数据源「晚间窗口劣化、白天恢复」系统性模式（第 3 个数据点坐实）：baostock（11-20 起/11-26 凌晨超时，白天单票 2.6-2.7s 恢复）与 akshare/东财（晚间 18:30 close_scan 连续 2 晚 720s 超时、11-25 晚 push2his ProxyError）都在 20:30/18:30 时段系统性变慢。降级链（新浪不复权逐票拉）自愈未崩、数据未丢，但产物停留 T-1。**规约：对关键晚间 cron（quant-push 20:30、daily_push 18:30）评估把重取数挪到白天或提高 timeout（quant-push 1800s→2700s），并在超过 2 个数据点后做预案，不预改。** 另：universe_core 的 `count` 字段是 dict 不是数字，`n_members` 读取方式需改。源: memory/2026-11-26.md + memory/2026-11-25.md + memory/2026-11-24.md
 - [2026-10-30] 🔴 「未披露」结论不能由单轮新闻检索推出（假 ok 第五变体：以核对动作完成替代事实确认）。覆盖板兜底核对报「7 只全部未披露」，实为特变 10-29 20:03 已披露（特钢漏采后 24h 内同族复发，RC=2）。规约：①披露收官周逐只用公告口径直查（「{名称} 三季度报告」），新闻流检索只作补充；②落地前预锚（2025 双源基数+算术自检公式）使漏采在落地日必被暴露（恒力/特变两轮实证）。源: .learnings/ERRORS.md#ERR-20261030-CoverageBoardDisclosureFalseNegative
 - [2026-10-21] 防线层数体检：门禁全绿不等于铁律已落实。6 个门禁 exit 0 的同时，「重写型脚本必须有 .bak + 行数防倒退」这条铁律在全仓 60 个含 json.dump 的脚本里落实数为 0。规约：定期对每条已固化的铁律做三问——①文档写了没 ②有可执行门禁没 ③接入流水线没；缺任一层即为待办。源: memory/2026-10-21.md#深究第四轮
 - [2026-10-21] 共用字段=静默失效 第四次显形：portfolio_core 的 pos["bucket"] 三层语义共用（信号 tier / 仓位 core-satellite / trade 审计日志），ExecuteTrade 写入的仓位分类被下一轮 init_position 的 tier1 默认值覆盖。修法方向：结构拆分（signal_tier / pos_bucket 独立字段），而不是继续改判据。
@@ -270,6 +277,12 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **stale OpenAI key 删除**：openclaw models status 显示 openai api-key 存于 `~/.openclaw/state/openclaw.sqlite` 表 `config_machine_state` 的 authProfiles.store。gateway 在线删除被拒 → 外科手术：备份 .sqlite + wal → sqlite3 单事务摘除 profiles["openai:api-key"] → wal_checkpoint → 复核 7 个 profile 完好。
 *   **memory-maintenance-check 偶发 malformed tool call（47.8s error）**：定性为 amd-radeon 免费端点偶发畸形 tool call，非任务超长（同模型当天 monday 版跑 189.6s ok）。长任务跑在免费快速模型上违背铁律 → `openclaw cron edit 98ca6a34… --model deepseek/deepseek-chat` pin 稳定模型。
 *   **sim_state 滞后告警修复**：data_source_sentry 用自然小时 age>24h 判滞后，但 state 唯一写入方只在交易日 15:40 跑 → 周五写周一报「滞后 71.8h」假阳性。改按交易日历 SSOT（`analysis.service.get_trading_days`）计滞后，抽出纯函数 `_sim_state_stale`，lake guard 复用。`scripts/test_sim_state_tday.py` 9/9 PASS。
+
+### 2026-11-17/18 监控告警治理 + universe-build 挂死修复（永久记忆）
+*   **data-source-sentry 假告警根治（11-17）**：文案含动态时间戳（「滞后 21.4h」）→ `detail != prev` 恒真 → 状态未变每轮推一条。修法：软检查引入 `soft_ok_<name>` 状态记忆，非 ⚠️ 文案只在 ok 翻转/首次出现时推送；⚠️ 类真滞后保持「变化即推」。commit d3ef350。
+*   **Dreaming Daily Report 模型 pin（11-17）**：04:00 run 报 `Automation has no recorded inference account`（ce=1）→ `cron edit 442c2bcd… --model deepseek/deepseek-chat@deepseek:default`（长任务 pin 稳定模型，同 data-source-sentry 修复模式）。
+*   **MCP_AUTHORIZATION_RETIRED 监控假告警根治（11-18）**：cron_health_check 的 `MONITORED_JOBS` 硬编码旧 job id（中联重科盯盘午 8da42083…，11-13 已重建为 45643490-…）→ 监控持续报 degraded。修法：MONITORED_JOBS 加 `name_hint` 字段，配置 id 不存在时按 name/name_hint 在 gateway job 清单自动重映射（告警冷却键仍用配置 id 不漂移）。selftest 17 例 PASS。
+*   **universe-build-daily 05:10 挂死根治（11-18）**：sample 坐实主线程等 lock、worker `sock_recv→internal_select→poll` 永久阻塞（CPU≈0）= baostock 常驻连接 recv 无限挂死。根因：`scripts/build_universe.py::pull_one` 直调裸 `bs.query_history_k_data_plus`，绕过 `analysis/bs_session` 的 `network_timeout_guard(30s)` + `_harden_socket()`。修复：pull_one 改走 bs_session 封装（带 guard+锁），fetch_members 查询也包进 `_bs_lock + guard(30)`。
 
 ### 2026-11-14 Watch10 盯盘推送上线（永久记忆）
 *   **名单**：2026-11-13 宇宙筛选 Top10（floor_shadow_ledger 被 90 地板咔嚓但用户要求盯盘）：芒果超媒300413/中航成飞302132/中国电影600977/三美股份603379/东阿阿胶000423/汉威科技300007/华策影视300133/无线传媒301551/伯特利603596/沪光股份605333（config=data/watch10/config.json）。

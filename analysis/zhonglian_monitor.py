@@ -532,7 +532,8 @@ def main():
         brief_text = "\n".join(brief_lines)
         resp = send_message(brief_text, parse_mode="")
         if isinstance(resp, dict) and resp.get("ok"):
-            print(f"✅ Telegram 推送成功: message_id={resp['result']['message_id']}")
+            _mid = (resp.get('result') or {}).get('message_id', '?') if isinstance(resp.get('result'), dict) else '?'
+            print(f"✅ Telegram 推送成功: message_id={_mid}")
         else:
             print(f"❌ Telegram 推送失败: {resp}", file=sys.stderr)
     except Exception as e:

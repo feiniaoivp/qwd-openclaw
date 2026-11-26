@@ -11,5 +11,19 @@
     "shares": 15700,
     "capital_after": 499.09,
     "note": "台账建立前的建仓补记（非当日成交）。成本口径：state 记入价 6.08 与资金占用反推(~6.33)存在差异，缺口为台账缺失的此前已实现盈亏，不可回溯。台账 2026-10-31 起逐笔记录。"
+  },
+  {
+    "ts": "2026-11-23 18:30:09",
+    "data_date": "2026-11-23",
+    "strategy": "strategy1",
+    "strategy_name": "MACD+RSI<50",
+    "action": "BUY",
+    "fill_price": 5.94,
+    "shares": 16800,
+    "capital_before": 100000,
+    "cost_total": 99921.76,
+    "fee1": 30.0,
+    "fee2": 29.97,
+    "capital_after": 78.24
   }
 ]

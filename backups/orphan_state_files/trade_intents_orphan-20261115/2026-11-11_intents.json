@@ -1,0 +1,146 @@
+{
+  "601100": {
+    "name": "恒立液压",
+    "action": "买入",
+    "reason": "EMA12(89.07)金叉EMA26(88.69) 止损¥80.11",
+    "price": 93.21,
+    "bucket": "core",
+    "strategy": "ema_cross",
+    "atr": 4.366207419022079,
+    "atr_stop": 80.11137774293375,
+    "fib_tp": {
+      "targets": {
+        "1.0": 82.51,
+        "1.272": 84.2,
+        "1.618": 86.35,
+        "2.618": 92.58
+      }
+    },
+    "created_at": "2026-11-11T15:40:57.196908",
+    "status": "PENDING",
+    "regime": {
+      "name": "sideways",
+      "signal_date": "2026-11-11",
+      "max_position_pct": 0.08,
+      "stop_loss_pct": 0.03,
+      "take_profit_pct": 0.08,
+      "position_sizing": "vol_target",
+      "factor_weights": {
+        "BB_pos_20": 0.3,
+        "RSI_14": -0.25,
+        "KDJ_K": 0.2,
+        "CCI_20": 0.15,
+        "volume_ratio_5_20": 0.1,
+        "MACD_hist": 0.0
+      }
+    }
+  },
+  "002318": {
+    "name": "久立特材",
+    "action": "买入",
+    "reason": "EMA12(17.71)金叉EMA26(17.70) 止损¥15.64",
+    "price": 18.12,
+    "bucket": "core",
+    "strategy": "ema_cross",
+    "atr": 0.8281389268123345,
+    "atr_stop": 15.635583219562998,
+    "fib_tp": {
+      "targets": {
+        "1.0": 21.9,
+        "1.272": 22.98,
+        "1.618": 24.36,
+        "2.618": 28.34
+      }
+    },
+    "created_at": "2026-11-11T15:41:00.362717",
+    "status": "PENDING",
+    "regime": {
+      "name": "sideways",
+      "signal_date": "2026-11-11",
+      "max_position_pct": 0.08,
+      "stop_loss_pct": 0.03,
+      "take_profit_pct": 0.08,
+      "position_sizing": "vol_target",
+      "factor_weights": {
+        "BB_pos_20": 0.3,
+        "RSI_14": -0.25,
+        "KDJ_K": 0.2,
+        "CCI_20": 0.15,
+        "volume_ratio_5_20": 0.1,
+        "MACD_hist": 0.0
+      }
+    }
+  },
+  "600660": {
+    "name": "福耀玻璃",
+    "action": "卖出",
+    "reason": "🔄 策略切换强制平仓: ema_adaptive_vol -> macd",
+    "price": 55.75,
+    "bucket": "core",
+    "strategy": "macd",
+    "atr": 1.3136908823989433,
+    "atr_stop": 51.80892735280317,
+    "fib_tp": {
+      "targets": {
+        "1.0": 61.84,
+        "1.272": 63.54,
+        "1.618": 65.7,
+        "2.618": 71.95
+      }
+    },
+    "created_at": "2026-11-11T15:41:00.436176",
+    "status": "PENDING",
+    "regime": {
+      "name": "sideways",
+      "signal_date": "2026-11-11",
+      "max_position_pct": 0.08,
+      "stop_loss_pct": 0.03,
+      "take_profit_pct": 0.08,
+      "position_sizing": "vol_target",
+      "factor_weights": {
+        "BB_pos_20": 0.3,
+        "RSI_14": -0.25,
+        "KDJ_K": 0.2,
+        "CCI_20": 0.15,
+        "volume_ratio_5_20": 0.1,
+        "MACD_hist": 0.0
+      }
+    }
+  },
+  "605566": {
+    "name": "福莱蒽特",
+    "action": "买入",
+    "reason": "MACD金叉(-0.7173/-0.9244) 止损¥22.64",
+    "price": 28.29,
+    "bucket": "satellite",
+    "strategy": "macd",
+    "atr": 1.8846959479326229,
+    "atr_stop": 22.63591215620213,
+    "fib_tp": {
+      "targets": {
+        "1.0": 28.97,
+        "1.272": 30.72,
+        "1.618": 32.94,
+        "2.618": 39.36
+      }
+    },
+    "created_at": "2026-11-11T15:41:03.973533",
+    "status": "PENDING",
+    "regime": {
+      "name": "sideways",
+      "signal_date": "2026-11-11",
+      "max_position_pct": 0.08,
+      "stop_loss_pct": 0.03,
+      "take_profit_pct": 0.08,
+      "position_sizing": "vol_target",
+      "factor_weights": {
+        "BB_pos_20": 0.3,
+        "RSI_14": -0.25,
+        "KDJ_K": 0.2,
+        "CCI_20": 0.15,
+        "volume_ratio_5_20": 0.1,
+        "MACD_hist": 0.0
+      }
+    }
+  }
+}

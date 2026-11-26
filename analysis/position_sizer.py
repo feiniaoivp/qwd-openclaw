@@ -103,7 +103,7 @@ POSITION_MATRIX_ADJUSTABLE = {
 
 # 健康度乘数微调范围
 HEALTH_MULTIPLIER_ADJUSTABLE = {
-    (8, 10): {"current": 1.0, "min": 0.9, "max": 1.0, "step": 0.05},
+    (8, 10): {"current": 0.95, "min": 0.9, "max": 1.0, "step": 0.05},
     (6, 7): {"current": 0.8, "min": 0.7, "max": 0.9, "step": 0.05},
     (4, 5): {"current": 0.5, "min": 0.4, "max": 0.6, "step": 0.05},
     (1, 3): {"current": 0.2, "min": 0.1, "max": 0.3, "step": 0.05},

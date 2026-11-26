@@ -1118,7 +1118,16 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - First-Seen: 2026-11-04
 - Last-Seen: 2026-11-04
 
-## [ERR-20261104-DuplicateGuardName] 重名 Guard 脚本导致潜在双跑\n- **日期**: 2026-11-04\n- **Status**: promoted [Promoted] (2026-11-05 → AGENTS.md「立项前先盘点存量」)\n- **现象**: 新建 `scripts/guards/data_freshness_guard.py` 时未发现根目录下已有同名脚本，导致职责重叠。\n- **Metadata**: \n- Pattern-Key: plan.duplicate-detector-creation\n- Recurrence-Count: 3\n- First-Seen: 2026-10-06\n- Last-Seen: 2026-11-04\n- Promoted: AGENTS.md (2026-11-05)
+## [ERR-20261104-DuplicateGuardName] 重名 Guard 脚本导致潜在双跑
+- **日期**: 2026-11-04
+- **Status**: promoted [Promoted] (2026-11-05 → AGENTS.md「立项前先盘点存量」)
+- **现象**: 新建 `scripts/guards/data_freshness_guard.py` 时未发现根目录下已有同名脚本，导致职责重叠。
+- **Metadata**: 
+- Pattern-Key: plan.duplicate-detector-creation
+- Recurrence-Count: 3
+- First-Seen: 2026-10-06
+- Last-Seen: 2026-11-04
+- Promoted: AGENTS.md (2026-11-05)
   同名不同职 → 若上线必致消费方混淆/双跑。
 - **拦截**: 晚间做治理清单盘点 manifest 时发现，git mv 改名 data_lake_freshness_guard + cron 改指向。
 - **规约**: 新建任何 *guard*/*checker*/*monitor* 脚本前，第一动作 `ls scripts/ | grep -i <关键词>`
@@ -1239,3 +1248,10 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **根因**: consume_pending_for_symbol 的数据新鲜度闸 `df.index[-1].strftime("%Y-%m-%d")` 对生产 df（整数索引+date 列，baostock 原始格式）必抛 AttributeError → 静默早退（print 只进 cron stdout 无人消费）。e2e 用合成 DatetimeIndex df 掩盖契约错配。
 - **修法**: 镜像 portfolio_core:1748「date 列优先、DatetimeIndex 兜底」，fail-closed；commit 8ac008b。
 - **教训**: ①executor 类 e2e 必须加「真实 fetch_data + BACKTEST_MODE + 三文件隔离」探针层——合成数据测逻辑，真实数据测契约（09-15「回测复刻≠生产」同族第 2 犯，本次变体=e2e 合成输入掩盖生产数据契约）；②「打印到 stdout 的失败」在 command 型 cron 里等于静默——关键失败路径要么写审计字段（guards.auto_exec）要么落日志文件；③执行审计雏形连日报警 6 天无人处置 = 观察层有洞，周一审计挂钩判决日历后此类告警应有开庭出口。
+
+## ERR-20261117-NoRecordedInferenceAccount.cron
+- **日期**: 2026-11-17 | **RC**: 1 | **状态**: resolved
+- **签名**: 自动化 `data-source-sentry` 连续 10 次失败被自动禁用，run 历史报 `Automation has no recorded inference account`。
+- **根因**: 作业在账户绑定强制生效前创建（模型已设 `deepseek/deepseek-chat`），但作业元数据未记录所选推理账户；doctor 修复被「agent 主库仍被另一进程打开」(DB lease) 阻断。
+- **修法**: 走针对性 `cron edit <jobId> --model "<provider/model>@<profileId>"` 显式收养账户。profile ID 在 openclaw.json `auth.profiles` 里是带 provider 前缀的完整键（`deepseek:default`），`@default` 会被拒为 unavailable；须用 `@deepseek:default`。改后 `cron run` 验证 ok，`cron enable` 恢复启用，consecutiveErrors 归零。
+- **教训**: ①账户绑定错误优先用针对性 `cron edit --model ...@<profileId>` 修复，比停网关跑 `doctor --fix` 更轻；②`@profile` 用 `auth.profiles` 的**完整键**（provider:profile），不是裸 profile 名；③凭证文件位于 `credentials/<provider>-<profile>.json`，可用于反查合法 profile。

@@ -154,6 +154,50 @@ def _bak(path):
         print(f"⚠️ 写前备份失败(不阻断): {path}: {_e}", file=sys.stderr)
 
 
+def _fallback_brief_from_universe(expected_date: str) -> str | None:
+    """晚间降级简报（方案 B，2026-11-26 用户批准）：close_scan 超时/失败时，
+    用当日 15:35 universe-daily-l1l3 班的落盘产物拼半口径简报。
+    返回 None = 无可用降级产物（调用方保持原失败告警路径）。
+    来源均为落盘文件，零网络调用（晚间数据源劣化窗口不添堵）。"""
+    import glob as _glob
+    uni_dir = os.path.join(WORKSPACE, "data", "universe")
+    # ① 当日 universe summary（L1/L2/L3 全链统计）
+    sum_path = os.path.join(uni_dir, f"daily_summary_{expected_date}.json")
+    # ② 当日候选（candidates_daily.json 单文件覆盖写，靠 as_of 校验归属日）
+    cand_path = os.path.join(uni_dir, "candidates_daily.json")
+    if not os.path.exists(sum_path):
+        return None
+    try:
+        s = json.load(open(sum_path, encoding="utf-8"))
+        if s.get("date") != expected_date:
+            return None
+        l1 = (s.get("steps") or {}).get("l1") or {}
+        l3 = (s.get("steps") or {}).get("l3") or {}
+        lines = [
+            f"⚠️ 降级口径（晚间 close_scan 超时，主报告缺失）",
+            f"📅 {expected_date} 全池筛选（15:35 班产物）:",
+            f"  L1 池 {l1.get('count', '?')} 只 | L3 打分 {l3.get('n_scored', '?')} 只 | 候选 {l3.get('candidates', '?')} 只",
+        ]
+        if os.path.exists(cand_path):
+            try:
+                c = json.load(open(cand_path, encoding="utf-8"))
+                if c.get("as_of") == expected_date:
+                    cands = c.get("candidates") or []
+                    sd = c.get("score_distribution") or {}
+                    rg = (c.get("regime") or {}).get("regime", "?")
+                    lines.append(f"  政权 {rg} | top1 {sd.get('top1_score', '?')}")
+                    for x in cands[:5]:
+                        lines.append(f"    {x.get('symbol')} {x.get('name')} {x.get('total_score')}")
+                    if len(cands) > 5:
+                        lines.append(f"    …共 {len(cands)} 只")
+            except Exception:
+                pass
+        lines.append("[来源: universe_daily_runner, data/universe/daily_summary_*.json | 半口径: 无 close_scan 全池信号]")
+        return "\n".join(lines)
+    except Exception:
+        return None
+
+
 def run_and_push():
     # 运行 close_scan_v2 并捕获 JSON 输出
     # 2026-11-23: TimeoutExpired 原先未被捕获 → 裸 traceback 退出（无 TG 告警、无降级）。
@@ -175,12 +219,24 @@ def run_and_push():
             send_with_retry(error_msg, parse_mode='')
         except Exception:
             pass
+        # 2026-11-26 方案 B 降级：晚间数据源连续劣化（11-25/26 实证），改推 15:35
+        # universe 班落盘产物的半口径简报，保证当晚有可用口径（标注降级，不冒充全池）。
+        fb = _fallback_brief_from_universe(_expected_latest_trading_date())
+        if fb:
+            fb_result = send_with_retry(fb, parse_mode='')
+            print(f"降级简报推送: {fb_result.get('ok')}")
+        else:
+            print("⚠️ 无可用 universe 降级产物，仅发失败告警")
         return False
     
     if result.returncode != 0:
         error_msg = f"❌ close_scan_v2 执行失败:\n{result.stderr}"
         print(error_msg)
         send_with_retry(error_msg, parse_mode='')
+        fb = _fallback_brief_from_universe(_expected_latest_trading_date())
+        if fb:
+            fb_result = send_with_retry(fb, parse_mode='')
+            print(f"降级简报推送: {fb_result.get('ok')}")
         return False
     
     # 提取 JSON：close_scan_v2 在 =====CLOSE_SCAN_RESULT===== 与 =====CLOSE_SCAN_END===== 之间输出主体 JSON，

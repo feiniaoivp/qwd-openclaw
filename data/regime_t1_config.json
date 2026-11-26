@@ -1,42 +1,29 @@
 {
-  "date": "2026-11-13",
-  "regime": "sideways",
-  "regime_probability": 0.4282051282051282,
+  "date": "2026-11-26",
+  "regime": "trend_down",
+  "regime_probability": 0.20300751879699247,
   "regime_duration": 1,
   "factor_weights": {
-    "BB_pos_20": 0.3,
-    "RSI_14": -0.25,
-    "KDJ_K": 0.2,
-    "CCI_20": 0.15,
-    "volume_ratio_5_20": 0.1,
-    "MACD_hist": 0.0
+    "EMA_cross_12_26": -0.25,
+    "MACD_hist": -0.20833333333333334,
+    "RSI_14": -0.16666666666666669,
+    "BB_pos_20": -0.08333333333333334,
+    "ATR_14": 0.08333333333333334,
+    "KDJ_K": 0.125,
+    "CCI_20": 0.08333333333333334
   },
-  "max_position_pct": 0.08,
-  "position_sizing": "vol_target",
-  "stop_loss_pct": 0.03,
-  "take_profit_pct": 0.08,
+  "max_position_pct": 0.05,
+  "position_sizing": "equal",
+  "stop_loss_pct": 0.04,
+  "take_profit_pct": 0.1,
   "rebalance_freq": "D",
   "gate_adjustments": {
-    "bb_squeeze": {
-      "threshold": 0.1,
-      "action": "warn"
-    },
-    "rsi_range": {
-      "low": 30.0,
-      "high": 70.0,
+    "oversold_bounce": {
+      "threshold": 30.0,
       "action": "pass"
     }
   },
   "regime_history": {
-    "2026-10-19 00:00:00": "trend_down",
-    "2026-10-20 00:00:00": "trend_down",
-    "2026-10-21 00:00:00": "trend_down",
-    "2026-10-22 00:00:00": "trend_down",
-    "2026-10-23 00:00:00": "trend_down",
-    "2026-10-26 00:00:00": "trend_down",
-    "2026-10-27 00:00:00": "trend_down",
-    "2026-10-28 00:00:00": "trend_down",
-    "2026-10-29 00:00:00": "trend_down",
     "2026-10-30 00:00:00": "trend_down",
     "2026-11-02 00:00:00": "trend_down",
     "2026-11-03 00:00:00": "trend_down",
@@ -47,9 +34,18 @@
     "2026-11-10 00:00:00": "sideways",
     "2026-11-11 00:00:00": "sideways",
     "2026-11-12 00:00:00": "sideways",
-    "2026-11-13 00:00:00": "sideways"
+    "2026-11-13 00:00:00": "sideways",
+    "2026-11-16 00:00:00": "sideways",
+    "2026-11-17 00:00:00": "sideways",
+    "2026-11-18 00:00:00": "trend_down",
+    "2026-11-19 00:00:00": "trend_down",
+    "2026-11-20 00:00:00": "trend_down",
+    "2026-11-23 00:00:00": "trend_down",
+    "2026-11-24 00:00:00": "trend_down",
+    "2026-11-25 00:00:00": "trend_down",
+    "2026-11-26 00:00:00": "trend_down"
   },
-  "signal_date": "2026-11-13",
-  "generated_at": "2026-11-13T15:40:36.222382",
+  "signal_date": "2026-11-26",
+  "generated_at": "2026-11-26T15:42:09.440560",
   "n_symbols": 27
 }

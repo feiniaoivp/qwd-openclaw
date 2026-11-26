@@ -56,16 +56,51 @@ def bs_connect():
 
 
 def _rows_to_csv(rs, out_path):
-    """rs → CSV（流式，防大结果集驻留内存）"""
+    """rs → CSV（流式，防大结果集驻留内存）
+
+    2026-11-26 写前校验（「禁止缓存空值」铁律写侧变体）：
+    数据损坏实证 5 只（601699/001309/688981/000975/688111）——baostock 凌晨劣化窗口
+    返回截断数据（末行比既有文件倒退 1~3 年），旧逻辑直接覆盖写毁原完好文件。
+    现写前先落临时文件并核对末行日期：新末行 < 旧末行 → 拒写保旧，返回 negative n
+    供调用方计入失败重试（不静默）。
+    """
     import csv
-    header = rs.fields
+    tmp_path = out_path + ".tmp"
     n = 0
-    with open(out_path, "w", newline="", encoding="utf-8") as f:
+    last_new = None
+    with open(tmp_path, "w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
-        w.writerow(header)
+        w.writerow(rs.fields)
         while rs.next():
-            w.writerow(rs.get_row_data())
+            row = rs.get_row_data()
+            w.writerow(row)
+            last_new = row[0]
             n += 1
+    if n == 0:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        return 0
+    # 写前校验：旧文件末行日期 >= 新末行 → 新数据是截断/倒退，拒写保旧
+    old_last = None
+    if os.path.exists(out_path):
+        try:
+            with open(out_path, encoding="utf-8") as f:
+                lines = f.readlines()
+            if len(lines) >= 2:
+                old_last = lines[-1].split(",")[0].strip()
+        except OSError:
+            old_last = None
+    if old_last and last_new and last_new < old_last:
+        try:
+            os.remove(tmp_path)
+        except OSError:
+            pass
+        print(f"  🔴 [write-guard] {os.path.basename(out_path)} 拒写: 新末行 {last_new} < 旧末行 "
+              f"{old_last}（上游返回截断数据，保留旧文件）", flush=True)
+        return -1
+    os.replace(tmp_path, out_path)
     return n
 
 
@@ -135,6 +170,9 @@ def pull_one(bs, code: str, start: str, end: str, out_path: str, full_refresh: b
             if rs is None or rs.error_code != "0":
                 return False, 0, f"query_err: {getattr(rs, 'error_msg', 'None') if rs else 'rs=None'}"
             n = _rows_to_csv(rs, out_path)
+            if n < 0:
+                # 写守卫拒写（截断数据）→ 计为失败，进入重试/报告，不静默当成功
+                return False, 0, "write_guard_rejected_truncated_data"
             return True, n, "ok" if n > 0 else "empty"
         except Exception as e:
             if attempt >= RETRY_PER_STOCK:

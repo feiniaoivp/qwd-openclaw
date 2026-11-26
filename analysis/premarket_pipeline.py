@@ -36,6 +36,11 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+# 2026-11-26 幂等守卫（用户批准）：当日报告已产出且为交易日重复触发时直接退出。
+# 背景：11-26 早班 06:30 产物 06:29 已落盘，runner 06:30/07:00/07:31 三班重试各跑满 1800s
+# 全量重扫被杀（浪费 3×30min）→ 健康台账 3 次 error。早班产物已出时重跑无增量价值。
+# 注意：产物存在但当日首次触发（mtime 早于今日）或 force 环境变量强制时不拦截。
+
 WORKSPACE = Path(_WORKSPACE)
 
 # 网络兜底
@@ -575,6 +580,15 @@ def build_report(date: str, results: dict) -> str:
 
 def main():
     date = datetime.now().strftime("%Y-%m-%d")
+
+    # 2026-11-26 幂等守卫：当日报告已产出（今晨早班完成）且非强制时，直接退出不重跑。
+    # 防三班重复全量重扫（11-26 实证：每班 scan 阶段 30min+，1800s 耗尽被杀）。
+    report_file = WORKSPACE / "analysis" / "daily" / f"{date}_premarket_report.md"
+    if os.path.exists(report_file) and os.environ.get("PREMARKET_FORCE") != "1":
+        mt = datetime.fromtimestamp(report_file.stat().st_mtime)
+        print(f"⏭️ 幂等守卫: {report_file.name} 已存在（产出 {mt:%H:%M:%S}），"
+              f"跳过重跑。强制重跑设 PREMARKET_FORCE=1")
+        return 0
 
     # 1. 交易日判断：非交易日跳过 agent 阶段（避免 LLM 调用超时）
     is_trade_day = is_trading_day()
