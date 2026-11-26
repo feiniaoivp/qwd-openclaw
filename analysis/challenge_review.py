@@ -627,18 +627,35 @@ def check_portfolio_vs_advice(state):
         if pos.get("position"):  # 有持仓
             adv = advice_map.get(sym)
             if adv and adv.get("action") == "SELL":
+                # 字段名兼容：生产 state 用 entry_price/_last_close/total_pl，
+                # 旧口径为 cost/current_price/return_pct；两者取其一，缺失则 None 不崩溃
+                cost = pos.get("cost")
+                if cost is None:
+                    cost = pos.get("entry_price")
+                cur = pos.get("current_price")
+                if cur is None:
+                    cur = pos.get("_last_close")
+                pct = pos.get("return_pct")
+                if pct is None and cost and cur:
+                    try:
+                        pct = (float(cur) / float(cost) - 1.0) * 100.0
+                    except Exception:
+                        pct = None
                 findings.append({
                     "type": "portfolio_hold_but_sell",
                     "symbol": sym,
+                    "name": pos.get("name", ""),
                     "shares": pos.get("shares"),
-                    "cost": pos.get("cost"),
-                    "current_price": pos.get("current_price"),
-                    "pct": pos.get("return_pct"),
+                    "cost": cost,
+                    "current_price": cur,
+                    "pct": pct,
                     "advice_reason": adv.get("reason"),
                 })
     return findings
 def describe_portfolio(f):
-    return (f"为什么模拟盘持仓 {f['symbol']}({f['shares']}股,成本¥{f['cost']},盈亏{f['pct']:+.2f}%) "
+    cost = f"¥{f['cost']}" if f.get("cost") is not None else "未知"
+    pct = f"{f['pct']:+.2f}%" if f.get("pct") is not None else "未知"
+    return (f"为什么模拟盘持仓 {f.get('name') or ''}{f['symbol']}({f['shares']}股,成本{cost},盈亏{pct}) "
             f"却给出 SELL 建议？理由：{f['advice_reason']} — 是否应先核对止损位？")
 
 
