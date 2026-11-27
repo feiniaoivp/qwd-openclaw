@@ -1,171 +1,171 @@
 {
  "date": "2026-10-20",
- "n_panel": 19723,
+ "n_panel": 20321,
  "winsor": 15.0,
  "note": "4维近似；topK均值ex5(winsor±15%)；Δ=配对日度差分；drop_X增量=full4−drop_X",
  "levels": {
   "full4": {
-   "top5": 0.2043,
-   "top10": 0.0491
+   "top5": 0.2359,
+   "top10": 0.0803
   },
   "drop_tech": {
-   "top5": -0.0587,
-   "top10": 0.0097
+   "top5": -0.0334,
+   "top10": 0.0401
   },
   "drop_vp": {
-   "top5": 0.0392,
-   "top10": -0.0061
+   "top5": 0.0443,
+   "top10": 0.0125
   },
   "drop_fund": {
-   "top5": 0.1156,
-   "top10": 0.0096
+   "top5": 0.1427,
+   "top10": 0.0286
   },
   "drop_chip": {
-   "top5": 0.0633,
-   "top10": -0.0313
+   "top5": 0.0813,
+   "top10": -0.0064
   },
   "single_tech": {
-   "top5": 0.1638,
-   "top10": 0.0885
+   "top5": 0.1628,
+   "top10": 0.0908
   },
   "single_vp": {
-   "top5": -0.1244,
-   "top10": -0.0855
+   "top5": -0.1425,
+   "top10": -0.0826
   },
   "single_fund": {
    "top5": -0.2926,
-   "top10": -0.0614
+   "top10": -0.0608
   },
   "single_chip": {
-   "top5": -0.0319,
-   "top10": 0.1807
+   "top5": -0.0271,
+   "top10": 0.1798
   },
   "random": {
-   "top5": -0.128,
-   "top10": -0.0789
+   "top5": 0.0396,
+   "top10": -0.0665
   }
  },
  "deltas": {
   "incr_tech_top5": {
    "n_dates": 598,
-   "mean": 0.263,
+   "mean": 0.2694,
    "ci95": [
-    0.0922,
-    0.4371
+    0.0951,
+    0.4499
    ],
-   "better_pct": 0.498
+   "better_pct": 0.495
   },
   "incr_tech_top10": {
    "n_dates": 598,
-   "mean": 0.0395,
+   "mean": 0.0403,
    "ci95": [
-    -0.0773,
-    0.1594
+    -0.0758,
+    0.1598
    ],
-   "better_pct": 0.497
+   "better_pct": 0.482
   },
   "incr_vp_top5": {
    "n_dates": 598,
-   "mean": 0.1651,
+   "mean": 0.1917,
    "ci95": [
-    0.0315,
-    0.3
+    0.0444,
+    0.342
    ],
-   "better_pct": 0.48
+   "better_pct": 0.49
   },
   "incr_vp_top10": {
    "n_dates": 598,
-   "mean": 0.0552,
+   "mean": 0.0678,
    "ci95": [
-    -0.037,
-    0.1464
+    -0.0271,
+    0.1648
    ],
-   "better_pct": 0.488
+   "better_pct": 0.465
   },
   "incr_fund_top5": {
    "n_dates": 598,
-   "mean": 0.0888,
+   "mean": 0.0932,
    "ci95": [
-    -0.1759,
-    0.3529
+    -0.1632,
+    0.3551
    ],
-   "better_pct": 0.522
+   "better_pct": 0.513
   },
   "incr_fund_top10": {
    "n_dates": 598,
-   "mean": 0.0396,
+   "mean": 0.0517,
    "ci95": [
-    -0.1189,
-    0.1991
+    -0.1049,
+    0.2097
    ],
-   "better_pct": 0.507
+   "better_pct": 0.533
   },
   "incr_chip_top5": {
    "n_dates": 598,
-   "mean": 0.141,
+   "mean": 0.1546,
    "ci95": [
-    0.0623,
-    0.227
+    0.0737,
+    0.2423
    ],
-   "better_pct": 0.159
+   "better_pct": 0.164
   },
   "incr_chip_top10": {
    "n_dates": 598,
-   "mean": 0.0805,
+   "mean": 0.0867,
    "ci95": [
-    0.0358,
-    0.129
+    0.0414,
+    0.1353
    ],
-   "better_pct": 0.154
+   "better_pct": 0.156
   },
   "full4_minus_random_top5": {
    "n_dates": 598,
-   "mean": 0.3323,
+   "mean": 0.1963,
    "ci95": [
-    0.0852,
-    0.5845
+    -0.0658,
+    0.4415
    ],
-   "better_pct": 0.53
+   "better_pct": 0.517
   },
   "full4_minus_single_tech_top5": {
    "n_dates": 598,
-   "mean": 0.0405,
+   "mean": 0.0731,
    "ci95": [
-    -0.203,
-    0.2949
+    -0.1768,
+    0.3313
    ],
-   "better_pct": 0.487
+   "better_pct": 0.495
   },
   "full4_minus_single_vp_top5": {
    "n_dates": 598,
-   "mean": 0.3287,
+   "mean": 0.3785,
    "ci95": [
-    -0.0156,
-    0.6912
+    0.0459,
+    0.735
    ],
-   "better_pct": 0.54
+   "better_pct": 0.53
   },
   "full4_minus_single_fund_top5": {
    "n_dates": 598,
-   "mean": 0.4969,
+   "mean": 0.5286,
    "ci95": [
-    0.283,
-    0.7133
+    0.31,
+    0.7554
    ],
-   "better_pct": 0.538
+   "better_pct": 0.537
   },
   "full4_minus_single_chip_top5": {
    "n_dates": 598,
-   "mean": 0.2362,
+   "mean": 0.263,
    "ci95": [
-    -0.0107,
-    0.4783
+    0.0197,
+    0.511
    ],
-   "better_pct": 0.535
+   "better_pct": 0.527
   }
  },
  "churn": {
-  "top5_daily_turnover": 0.415,
-  "n_transitions": 597
+  "top5_daily_turnover": 0.423,
+  "n_transitions": 596
  }
 }

@@ -1123,8 +1123,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **Status**: promoted [Promoted] (2026-11-05 → AGENTS.md「立项前先盘点存量」)
 - **现象**: 新建 `scripts/guards/data_freshness_guard.py` 时未发现根目录下已有同名脚本，导致职责重叠。
 - **Metadata**: 
-- Pattern-Key: plan.duplicate-detector-creation
-- Recurrence-Count: 3
+- Pattern-Key: plan.duplicate-detector-creation [Promoted]
+- Recurrence-Count: 3 [Promoted] (2026-11-05 → AGENTS.md「立项前先盘点存量」)
 - First-Seen: 2026-10-06
 - Last-Seen: 2026-11-04
 - Promoted: AGENTS.md (2026-11-05)

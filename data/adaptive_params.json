@@ -1,5 +1,5 @@
 {
-  "date": "2026-11-14",
+  "date": "2026-11-28",
   "mode": "快速",
   "fast": true,
   "incremental": false,
@@ -10,97 +10,189 @@
     },
     "600036": {
       "name": "招商银行",
-      "strategy": "ema_cross",
+      "strategy": "kdj_cci",
       "params": {
-        "fast": 12,
-        "slow": 26
+        "length": 9,
+        "rsi_threshold": 40
       },
-      "score": 0.95,
-      "avg_return": 3.14,
-      "avg_sharpe": 0.008,
-      "avg_dd": -12.06,
+      "score": -0.26,
+      "avg_return": 2.72,
+      "avg_sharpe": -0.038,
+      "avg_dd": -4.68,
       "avg_trades": 5.0,
       "windows": 1,
       "details": {
         "bollinger": {
           "pruned": true,
-          "default_score": -6.25,
-          "default_sharpe": -0.648
+          "default_score": -11.18,
+          "default_sharpe": -1.112
         },
         "kdj_cci": {
           "best_params": {
             "length": 9,
             "rsi_threshold": 40
           },
-          "best_score": -13.94,
+          "best_score": -0.26,
           "best_agg": {
-            "score": -13.94,
-            "avg_return": 0.62,
-            "avg_sharpe": -0.316,
-            "avg_dd": -6.51,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
+            "score": -0.26,
+            "avg_return": 2.72,
+            "avg_sharpe": -0.038,
+            "avg_dd": -4.68,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 0.62,
-          "avg_sharpe": -0.316,
-          "avg_trades": 6.0
+          "avg_return": 2.72,
+          "avg_sharpe": -0.038,
+          "avg_trades": 5.0
         },
         "ema_obv": {
           "pruned": true,
-          "default_score": -14.09,
-          "default_sharpe": -1.633
+          "default_score": -14.97,
+          "default_sharpe": -1.597
         },
         "ema_cross": {
           "best_params": {
             "fast": 12,
             "slow": 26
           },
-          "best_score": 0.95,
+          "best_score": -0.43,
           "best_agg": {
-            "score": 0.95,
-            "avg_return": 3.14,
-            "avg_sharpe": 0.008,
+            "score": -0.43,
+            "avg_return": 2.3,
+            "avg_sharpe": -0.041,
             "avg_dd": -12.06,
             "avg_trades": 5.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 3.14,
-          "avg_sharpe": 0.008,
+          "avg_return": 2.3,
+          "avg_sharpe": -0.041,
           "avg_trades": 5.0
         },
         "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "best_score": -31.73,
-          "best_agg": {
-            "score": -31.73,
-            "avg_return": -4.68,
-            "avg_sharpe": -0.482,
-            "avg_dd": -8.87,
-            "avg_trades": 13.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": -4.68,
-          "avg_sharpe": -0.482,
-          "avg_trades": 13.0
+          "pruned": true,
+          "default_score": -5.1,
+          "default_sharpe": -0.513
         }
       },
       "top_k": [
         {
-          "strategy": "ema_cross",
+          "strategy": "kdj_cci",
           "params": {
-            "fast": 12,
+            "length": 9,
+            "rsi_threshold": 40
+          },
+          "score": -0.26,
+          "avg_return": 2.72,
+          "avg_sharpe": -0.038
+        }
+      ]
+    },
+    "601066": {
+      "name": "中信建投",
+      "strategy": "bollinger",
+      "params": {
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 2.0
+      },
+      "score": 5.01,
+      "avg_return": 6.97,
+      "avg_sharpe": 0.139,
+      "avg_dd": -9.94,
+      "avg_trades": 5.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "best_params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 2.0
+          },
+          "best_score": 5.01,
+          "best_agg": {
+            "score": 5.01,
+            "avg_return": 6.97,
+            "avg_sharpe": 0.139,
+            "avg_dd": -9.94,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 6.97,
+          "avg_sharpe": 0.139,
+          "avg_trades": 5.0,
+          "stability_gate": {
+            "grid_best_params": {
+              "length": 20,
+              "std": 2.0,
+              "atr_mult": 1.5
+            },
+            "grid_best_score": 5.01,
+            "current_score": 5.01,
+            "margin": 5.0
+          }
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -6.09,
+          "default_sharpe": -0.974
+        },
+        "ema_obv": {
+          "best_params": {
+            "length": 20
+          },
+          "best_score": -0.95,
+          "best_agg": {
+            "score": -0.95,
+            "avg_return": 1.98,
+            "avg_sharpe": -0.041,
+            "avg_dd": -14.42,
+            "avg_trades": 9.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 1.98,
+          "avg_sharpe": -0.041,
+          "avg_trades": 9.0
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
             "slow": 26
           },
-          "score": 0.95,
-          "avg_return": 3.14,
-          "avg_sharpe": 0.008
+          "best_score": -0.03,
+          "best_agg": {
+            "score": -0.03,
+            "avg_return": 2.29,
+            "avg_sharpe": -0.024,
+            "avg_dd": -13.8,
+            "avg_trades": 4.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 2.29,
+          "avg_sharpe": -0.024,
+          "avg_trades": 4.0
+        },
+        "macd": {
+          "pruned": true,
+          "default_score": -11.73,
+          "default_sharpe": -0.509
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "bollinger",
+          "params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 2.0
+          },
+          "score": 5.01,
+          "avg_return": 6.97,
+          "avg_sharpe": 0.139
         }
       ]
     },
@@ -112,10 +204,10 @@
         "std": 2.0,
         "atr_mult": 1.5
       },
-      "score": -0.81,
-      "avg_return": 1.92,
-      "avg_sharpe": -0.053,
-      "avg_dd": -10.61,
+      "score": -5.27,
+      "avg_return": -1.06,
+      "avg_sharpe": -0.209,
+      "avg_dd": -10.62,
       "avg_trades": 4.0,
       "windows": 1,
       "details": {
@@ -125,18 +217,18 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": -0.81,
+          "best_score": -5.27,
           "best_agg": {
-            "score": -0.81,
-            "avg_return": 1.92,
-            "avg_sharpe": -0.053,
-            "avg_dd": -10.61,
+            "score": -5.27,
+            "avg_return": -1.06,
+            "avg_sharpe": -0.209,
+            "avg_dd": -10.62,
             "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 1.92,
-          "avg_sharpe": -0.053,
+          "avg_return": -1.06,
+          "avg_sharpe": -0.209,
           "avg_trades": 4.0
         },
         "kdj_cci": {
@@ -148,19 +240,19 @@
           "best_params": {
             "length": 20
           },
-          "best_score": -15.06,
+          "best_score": -17.87,
           "best_agg": {
-            "score": -15.06,
-            "avg_return": -1.8,
-            "avg_sharpe": -0.233,
-            "avg_dd": -13.08,
-            "avg_trades": 14.0,
+            "score": -17.87,
+            "avg_return": -2.59,
+            "avg_sharpe": -0.272,
+            "avg_dd": -13.78,
+            "avg_trades": 15.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -1.8,
-          "avg_sharpe": -0.233,
-          "avg_trades": 14.0
+          "avg_return": -2.59,
+          "avg_sharpe": -0.272,
+          "avg_trades": 15.0
         },
         "ema_cross": {
           "best_params": {
@@ -187,19 +279,19 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": -15.29,
+          "best_score": -17.69,
           "best_agg": {
-            "score": -15.29,
-            "avg_return": -2.59,
-            "avg_sharpe": -0.229,
-            "avg_dd": -17.83,
-            "avg_trades": 11.0,
+            "score": -17.69,
+            "avg_return": -3.38,
+            "avg_sharpe": -0.261,
+            "avg_dd": -19.07,
+            "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -2.59,
-          "avg_sharpe": -0.229,
-          "avg_trades": 11.0
+          "avg_return": -3.38,
+          "avg_sharpe": -0.261,
+          "avg_trades": 12.0
         }
       },
       "top_k": [
@@ -210,121 +302,9 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "score": -0.81,
-          "avg_return": 1.92,
-          "avg_sharpe": -0.053
-        }
-      ]
-    },
-    "601066": {
-      "name": "中信建投",
-      "strategy": "bollinger",
-      "params": {
-        "length": 20,
-        "std": 2.0,
-        "atr_mult": 2.0
-      },
-      "score": 8.15,
-      "avg_return": 9.97,
-      "avg_sharpe": 0.24,
-      "avg_dd": -9.92,
-      "avg_trades": 5.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 2.0
-          },
-          "best_score": 8.15,
-          "best_agg": {
-            "score": 8.15,
-            "avg_return": 9.97,
-            "avg_sharpe": 0.24,
-            "avg_dd": -9.92,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 9.97,
-          "avg_sharpe": 0.24,
-          "avg_trades": 5.0
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -6.09,
-          "default_sharpe": -0.974
-        },
-        "ema_obv": {
-          "best_params": {
-            "length": 20
-          },
-          "best_score": 1.92,
-          "best_agg": {
-            "score": 1.92,
-            "avg_return": 3.27,
-            "avg_sharpe": 0.01,
-            "avg_dd": -14.56,
-            "avg_trades": 9.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 3.27,
-          "avg_sharpe": 0.01,
-          "avg_trades": 9.0
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": -0.03,
-          "best_agg": {
-            "score": -0.03,
-            "avg_return": 2.29,
-            "avg_sharpe": -0.024,
-            "avg_dd": -13.8,
-            "avg_trades": 4.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 2.29,
-          "avg_sharpe": -0.024,
-          "avg_trades": 4.0
-        },
-        "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "best_score": -29.05,
-          "best_agg": {
-            "score": -29.05,
-            "avg_return": -8.51,
-            "avg_sharpe": -0.399,
-            "avg_dd": -18.84,
-            "avg_trades": 12.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": -8.51,
-          "avg_sharpe": -0.399,
-          "avg_trades": 12.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "bollinger",
-          "params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 2.0
-          },
-          "score": 8.15,
-          "avg_return": 9.97,
-          "avg_sharpe": 0.24
+          "score": -5.27,
+          "avg_return": -1.06,
+          "avg_sharpe": -0.209
         }
       ]
     },
@@ -336,10 +316,10 @@
         "slow": 26,
         "signal": 9
       },
-      "score": 47.1,
-      "avg_return": 25.5,
-      "avg_sharpe": 0.53,
-      "avg_dd": -24.53,
+      "score": 45.73,
+      "avg_return": 24.82,
+      "avg_sharpe": 0.514,
+      "avg_dd": -24.69,
       "avg_trades": 12.0,
       "windows": 1,
       "details": {
@@ -349,19 +329,19 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": 30.99,
+          "best_score": 24.35,
           "best_agg": {
-            "score": 30.99,
-            "avg_return": 37.94,
-            "avg_sharpe": 0.912,
-            "avg_dd": -16.23,
-            "avg_trades": 4.0,
+            "score": 24.35,
+            "avg_return": 27.87,
+            "avg_sharpe": 0.736,
+            "avg_dd": -16.2,
+            "avg_trades": 3.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 37.94,
-          "avg_sharpe": 0.912,
-          "avg_trades": 4.0
+          "avg_return": 27.87,
+          "avg_sharpe": 0.736,
+          "avg_trades": 3.0
         },
         "kdj_cci": {
           "pruned": true,
@@ -375,22 +355,22 @@
         },
         "ema_cross": {
           "best_params": {
-            "fast": 10,
+            "fast": 12,
             "slow": 26
           },
-          "best_score": 16.56,
+          "best_score": 1.92,
           "best_agg": {
-            "score": 16.56,
-            "avg_return": 13.9,
-            "avg_sharpe": 0.264,
-            "avg_dd": -34.2,
-            "avg_trades": 8.0,
-            "sample_weight": 0.75,
+            "score": 1.92,
+            "avg_return": 4.52,
+            "avg_sharpe": 0.044,
+            "avg_dd": -31.09,
+            "avg_trades": 4.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 13.9,
-          "avg_sharpe": 0.264,
-          "avg_trades": 8.0
+          "avg_return": 4.52,
+          "avg_sharpe": 0.044,
+          "avg_trades": 4.0
         },
         "macd": {
           "best_params": {
@@ -398,18 +378,18 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 47.1,
+          "best_score": 45.73,
           "best_agg": {
-            "score": 47.1,
-            "avg_return": 25.5,
-            "avg_sharpe": 0.53,
-            "avg_dd": -24.53,
+            "score": 45.73,
+            "avg_return": 24.82,
+            "avg_sharpe": 0.514,
+            "avg_dd": -24.69,
             "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 25.5,
-          "avg_sharpe": 0.53,
+          "avg_return": 24.82,
+          "avg_sharpe": 0.514,
           "avg_trades": 12.0
         }
       },
@@ -421,9 +401,9 @@
             "slow": 26,
             "signal": 9
           },
-          "score": 47.1,
-          "avg_return": 25.5,
-          "avg_sharpe": 0.53
+          "score": 45.73,
+          "avg_return": 24.82,
+          "avg_sharpe": 0.514
         }
       ]
     },
@@ -435,11 +415,11 @@
         "slow": 26,
         "signal": 12
       },
-      "score": 112.9,
-      "avg_return": 96.69,
-      "avg_sharpe": 1.542,
-      "avg_dd": -29.62,
-      "avg_trades": 7.0,
+      "score": 102.54,
+      "avg_return": 94.55,
+      "avg_sharpe": 1.386,
+      "avg_dd": -36.33,
+      "avg_trades": 8.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -448,18 +428,18 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": 46.99,
+          "best_score": 45.62,
           "best_agg": {
-            "score": 46.99,
-            "avg_return": 70.51,
-            "avg_sharpe": 1.253,
-            "avg_dd": -20.2,
+            "score": 45.62,
+            "avg_return": 68.38,
+            "avg_sharpe": 1.217,
+            "avg_dd": -20.4,
             "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 70.51,
-          "avg_sharpe": 1.253,
+          "avg_return": 68.38,
+          "avg_sharpe": 1.217,
           "avg_trades": 4.0
         },
         "kdj_cci": {
@@ -485,38 +465,38 @@
           "best_params": {
             "length": 20
           },
-          "best_score": 14.0,
+          "best_score": -1.31,
           "best_agg": {
-            "score": 14.0,
-            "avg_return": 9.33,
-            "avg_sharpe": 0.14,
-            "avg_dd": -24.6,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
+            "score": -1.31,
+            "avg_return": 1.28,
+            "avg_sharpe": -0.042,
+            "avg_dd": -23.37,
+            "avg_trades": 9.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 9.33,
-          "avg_sharpe": 0.14,
-          "avg_trades": 10.0
+          "avg_return": 1.28,
+          "avg_sharpe": -0.042,
+          "avg_trades": 9.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 10,
             "slow": 26
           },
-          "best_score": 79.59,
+          "best_score": 24.82,
           "best_agg": {
-            "score": 79.59,
-            "avg_return": 151.44,
-            "avg_sharpe": 1.802,
-            "avg_dd": -27.51,
-            "avg_trades": 3.0,
-            "sample_weight": 0.4,
+            "score": 24.82,
+            "avg_return": 117.67,
+            "avg_sharpe": 1.581,
+            "avg_dd": -27.42,
+            "avg_trades": 2.0,
+            "sample_weight": 0.15,
             "windows": 1
           },
-          "avg_return": 151.44,
-          "avg_sharpe": 1.802,
-          "avg_trades": 3.0
+          "avg_return": 117.67,
+          "avg_sharpe": 1.581,
+          "avg_trades": 2.0
         },
         "macd": {
           "best_params": {
@@ -524,19 +504,19 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": 112.9,
+          "best_score": 102.54,
           "best_agg": {
-            "score": 112.9,
-            "avg_return": 96.69,
-            "avg_sharpe": 1.542,
-            "avg_dd": -29.62,
-            "avg_trades": 7.0,
+            "score": 102.54,
+            "avg_return": 94.55,
+            "avg_sharpe": 1.386,
+            "avg_dd": -36.33,
+            "avg_trades": 8.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 96.69,
-          "avg_sharpe": 1.542,
-          "avg_trades": 7.0
+          "avg_return": 94.55,
+          "avg_sharpe": 1.386,
+          "avg_trades": 8.0
         }
       },
       "top_k": [
@@ -547,23 +527,24 @@
             "slow": 26,
             "signal": 12
           },
-          "score": 112.9,
-          "avg_return": 96.69,
-          "avg_sharpe": 1.542
+          "score": 102.54,
+          "avg_return": 94.55,
+          "avg_sharpe": 1.386
         }
       ]
     },
     "002156": {
       "name": "通富微电",
-      "strategy": "ema_cross",
+      "strategy": "bollinger",
       "params": {
-        "fast": 10,
-        "slow": 26
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 1.5
       },
-      "score": 61.94,
-      "avg_return": 123.17,
-      "avg_sharpe": 1.349,
-      "avg_dd": -28.77,
+      "score": 45.9,
+      "avg_return": 69.67,
+      "avg_sharpe": 1.216,
+      "avg_dd": -26.86,
       "avg_trades": 3.0,
       "windows": 1,
       "details": {
@@ -573,18 +554,18 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": 50.06,
+          "best_score": 45.9,
           "best_agg": {
-            "score": 50.06,
-            "avg_return": 75.78,
-            "avg_sharpe": 1.328,
-            "avg_dd": -26.44,
+            "score": 45.9,
+            "avg_return": 69.67,
+            "avg_sharpe": 1.216,
+            "avg_dd": -26.86,
             "avg_trades": 3.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 75.78,
-          "avg_sharpe": 1.328,
+          "avg_return": 69.67,
+          "avg_sharpe": 1.216,
           "avg_trades": 3.0
         },
         "kdj_cci": {
@@ -615,19 +596,19 @@
             "fast": 10,
             "slow": 26
           },
-          "best_score": 61.94,
+          "best_score": 9.94,
           "best_agg": {
-            "score": 61.94,
-            "avg_return": 123.17,
-            "avg_sharpe": 1.349,
-            "avg_dd": -28.77,
-            "avg_trades": 3.0,
-            "sample_weight": 0.4,
+            "score": 9.94,
+            "avg_return": 47.54,
+            "avg_sharpe": 0.629,
+            "avg_dd": -28.95,
+            "avg_trades": 2.0,
+            "sample_weight": 0.15,
             "windows": 1
           },
-          "avg_return": 123.17,
-          "avg_sharpe": 1.349,
-          "avg_trades": 3.0
+          "avg_return": 47.54,
+          "avg_sharpe": 0.629,
+          "avg_trades": 2.0
         },
         "macd": {
           "best_params": {
@@ -635,144 +616,19 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": -14.88,
+          "best_score": -39.83,
           "best_agg": {
-            "score": -14.88,
-            "avg_return": 2.08,
-            "avg_sharpe": -0.013,
-            "avg_dd": -60.69,
-            "avg_trades": 13.0,
+            "score": -39.83,
+            "avg_return": -13.58,
+            "avg_sharpe": -0.242,
+            "avg_dd": -64.32,
+            "avg_trades": 14.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 2.08,
-          "avg_sharpe": -0.013,
-          "avg_trades": 13.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "ema_cross",
-          "params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "score": 61.94,
-          "avg_return": 123.17,
-          "avg_sharpe": 1.349
-        }
-      ]
-    },
-    "688981": {
-      "name": "中芯国际",
-      "strategy": "bollinger",
-      "params": {
-        "length": 20,
-        "std": 2.0,
-        "atr_mult": 2.0
-      },
-      "score": 41.89,
-      "avg_return": 35.68,
-      "avg_sharpe": 0.574,
-      "avg_dd": -26.08,
-      "avg_trades": 6.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 2.0
-          },
-          "best_score": 41.89,
-          "best_agg": {
-            "score": 41.89,
-            "avg_return": 35.68,
-            "avg_sharpe": 0.574,
-            "avg_dd": -26.08,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 35.68,
-          "avg_sharpe": 0.574,
-          "avg_trades": 6.0
-        },
-        "kdj_cci": {
-          "best_params": {
-            "length": 9,
-            "rsi_threshold": 50
-          },
-          "best_score": 35.96,
-          "best_agg": {
-            "score": 35.96,
-            "avg_return": 15.64,
-            "avg_sharpe": 0.443,
-            "avg_dd": -17.66,
-            "avg_trades": 11.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 15.64,
-          "avg_sharpe": 0.443,
-          "avg_trades": 11.0
-        },
-        "ema_obv": {
-          "best_params": {
-            "length": 20
-          },
-          "best_score": -29.95,
-          "best_agg": {
-            "score": -29.95,
-            "avg_return": -12.72,
-            "avg_sharpe": -0.372,
-            "avg_dd": -26.96,
-            "avg_trades": 27.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": -12.72,
-          "avg_sharpe": -0.372,
-          "avg_trades": 27.0
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 33.19,
-          "best_agg": {
-            "score": 33.19,
-            "avg_return": 58.61,
-            "avg_sharpe": 0.797,
-            "avg_dd": -20.98,
-            "avg_trades": 4.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 58.61,
-          "avg_sharpe": 0.797,
-          "avg_trades": 4.0
-        },
-        "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 12
-          },
-          "best_score": 30.42,
-          "best_agg": {
-            "score": 30.42,
-            "avg_return": 26.12,
-            "avg_sharpe": 0.384,
-            "avg_dd": -46.59,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 26.12,
-          "avg_sharpe": 0.384,
-          "avg_trades": 10.0
+          "avg_return": -13.58,
+          "avg_sharpe": -0.242,
+          "avg_trades": 14.0
         }
       },
       "top_k": [
@@ -781,11 +637,137 @@
           "params": {
             "length": 20,
             "std": 2.0,
+            "atr_mult": 1.5
+          },
+          "score": 45.9,
+          "avg_return": 69.67,
+          "avg_sharpe": 1.216
+        }
+      ]
+    },
+    "688981": {
+      "name": "中芯国际",
+      "strategy": "macd",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 12
+      },
+      "score": 69.64,
+      "avg_return": 53.66,
+      "avg_sharpe": 0.76,
+      "avg_dd": -46.31,
+      "avg_trades": 10.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "best_params": {
+            "length": 20,
+            "std": 2.0,
             "atr_mult": 2.0
           },
-          "score": 41.89,
-          "avg_return": 35.68,
-          "avg_sharpe": 0.574
+          "best_score": 59.35,
+          "best_agg": {
+            "score": 59.35,
+            "avg_return": 53.28,
+            "avg_sharpe": 0.786,
+            "avg_dd": -26.19,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 53.28,
+          "avg_sharpe": 0.786,
+          "avg_trades": 6.0
+        },
+        "kdj_cci": {
+          "best_params": {
+            "length": 9,
+            "rsi_threshold": 50
+          },
+          "best_score": 52.57,
+          "best_agg": {
+            "score": 52.57,
+            "avg_return": 28.62,
+            "avg_sharpe": 0.59,
+            "avg_dd": -23.56,
+            "avg_trades": 12.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 28.62,
+          "avg_sharpe": 0.59,
+          "avg_trades": 12.0
+        },
+        "ema_obv": {
+          "best_params": {
+            "length": 20
+          },
+          "best_score": -4.9,
+          "best_agg": {
+            "score": -4.9,
+            "avg_return": -0.66,
+            "avg_sharpe": -0.075,
+            "avg_dd": -25.65,
+            "avg_trades": 26.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": -0.66,
+          "avg_sharpe": -0.075,
+          "avg_trades": 26.0
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "best_score": 24.88,
+          "best_agg": {
+            "score": 24.88,
+            "avg_return": 39.86,
+            "avg_sharpe": 0.638,
+            "avg_dd": -23.65,
+            "avg_trades": 3.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 39.86,
+          "avg_sharpe": 0.638,
+          "avg_trades": 3.0
+        },
+        "macd": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 12
+          },
+          "best_score": 69.64,
+          "best_agg": {
+            "score": 69.64,
+            "avg_return": 53.66,
+            "avg_sharpe": 0.76,
+            "avg_dd": -46.31,
+            "avg_trades": 10.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 53.66,
+          "avg_sharpe": 0.76,
+          "avg_trades": 10.0
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "macd",
+          "params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 12
+          },
+          "score": 69.64,
+          "avg_return": 53.66,
+          "avg_sharpe": 0.76
         }
       ]
     },
@@ -809,42 +791,42 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": -3.51,
+          "best_score": 3.96,
           "best_agg": {
-            "score": -3.51,
-            "avg_return": -0.09,
-            "avg_sharpe": -0.065,
-            "avg_dd": -31.46,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
+            "score": 3.96,
+            "avg_return": 7.7,
+            "avg_sharpe": 0.099,
+            "avg_dd": -31.34,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": -0.09,
-          "avg_sharpe": -0.065,
-          "avg_trades": 6.0
+          "avg_return": 7.7,
+          "avg_sharpe": 0.099,
+          "avg_trades": 5.0
         },
         "kdj_cci": {
           "pruned": true,
-          "default_score": -12.47,
-          "default_sharpe": -0.768
+          "default_score": -8.0,
+          "default_sharpe": -0.517
         },
         "ema_obv": {
           "best_params": {
             "length": 20
           },
-          "best_score": 44.83,
+          "best_score": 40.91,
           "best_agg": {
-            "score": 44.83,
-            "avg_return": 31.87,
-            "avg_sharpe": 0.523,
-            "avg_dd": -41.35,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
+            "score": 40.91,
+            "avg_return": 37.62,
+            "avg_sharpe": 0.628,
+            "avg_dd": -41.41,
+            "avg_trades": 8.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 31.87,
-          "avg_sharpe": 0.523,
-          "avg_trades": 10.0
+          "avg_return": 37.62,
+          "avg_sharpe": 0.628,
+          "avg_trades": 8.0
         },
         "ema_cross": {
           "best_params": {
@@ -871,19 +853,29 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": -9.11,
+          "best_score": -41.97,
           "best_agg": {
-            "score": -9.11,
-            "avg_return": 0.17,
-            "avg_sharpe": -0.049,
-            "avg_dd": -48.62,
-            "avg_trades": 9.0,
-            "sample_weight": 0.75,
+            "score": -41.97,
+            "avg_return": -16.55,
+            "avg_sharpe": -0.349,
+            "avg_dd": -52.2,
+            "avg_trades": 10.0,
+            "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 0.17,
-          "avg_sharpe": -0.049,
-          "avg_trades": 9.0
+          "avg_return": -14.61,
+          "avg_sharpe": -0.313,
+          "avg_trades": 10.0,
+          "stability_gate": {
+            "grid_best_params": {
+              "fast": 12,
+              "slow": 26,
+              "signal": 9
+            },
+            "grid_best_score": -38.32,
+            "current_score": -41.97,
+            "margin": 5.0
+          }
         }
       },
       "top_k": [
@@ -899,237 +891,17 @@
         }
       ]
     },
-    "002466": {
-      "name": "天齐锂业",
-      "strategy": "ema_obv",
-      "params": {
-        "length": 20
-      },
-      "score": 64.76,
-      "avg_return": 40.02,
-      "avg_sharpe": 1.039,
-      "avg_dd": -9.12,
-      "avg_trades": 6.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
-          },
-          "best_score": 32.06,
-          "best_agg": {
-            "score": 32.06,
-            "avg_return": 26.24,
-            "avg_sharpe": 0.45,
-            "avg_dd": -28.43,
-            "avg_trades": 7.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 26.24,
-          "avg_sharpe": 0.45,
-          "avg_trades": 7.0
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -13.45,
-          "default_sharpe": -0.634
-        },
-        "ema_obv": {
-          "best_params": {
-            "length": 20
-          },
-          "best_score": 64.76,
-          "best_agg": {
-            "score": 64.76,
-            "avg_return": 40.02,
-            "avg_sharpe": 1.039,
-            "avg_dd": -9.12,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 40.02,
-          "avg_sharpe": 1.039,
-          "avg_trades": 6.0
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26
-          },
-          "best_score": 1.49,
-          "best_agg": {
-            "score": 1.49,
-            "avg_return": 6.25,
-            "avg_sharpe": 0.103,
-            "avg_dd": -20.71,
-            "avg_trades": 2.0,
-            "sample_weight": 0.15,
-            "windows": 1
-          },
-          "avg_return": 6.25,
-          "avg_sharpe": 0.103,
-          "avg_trades": 2.0
-        },
-        "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "best_score": 10.03,
-          "best_agg": {
-            "score": 10.03,
-            "avg_return": 7.82,
-            "avg_sharpe": 0.089,
-            "avg_dd": -22.92,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 7.82,
-          "avg_sharpe": 0.089,
-          "avg_trades": 10.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "ema_obv",
-          "params": {
-            "length": 20
-          },
-          "score": 64.76,
-          "avg_return": 40.02,
-          "avg_sharpe": 1.039
-        }
-      ]
-    },
-    "300285": {
-      "name": "国瓷材料",
-      "strategy": "macd",
-      "params": {
-        "fast": 12,
-        "slow": 26,
-        "signal": 9
-      },
-      "score": 215.09,
-      "avg_return": 185.73,
-      "avg_sharpe": 1.751,
-      "avg_dd": -32.81,
-      "avg_trades": 11.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
-          },
-          "best_score": 86.99,
-          "best_agg": {
-            "score": 86.99,
-            "avg_return": 92.7,
-            "avg_sharpe": 1.066,
-            "avg_dd": -37.18,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 92.7,
-          "avg_sharpe": 1.066,
-          "avg_trades": 6.0
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -17.38,
-          "default_sharpe": -1.143
-        },
-        "ema_obv": {
-          "best_params": {
-            "length": 20
-          },
-          "best_score": 160.12,
-          "best_agg": {
-            "score": 160.12,
-            "avg_return": 121.06,
-            "avg_sharpe": 1.458,
-            "avg_dd": -25.61,
-            "avg_trades": 11.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 121.06,
-          "avg_sharpe": 1.458,
-          "avg_trades": 11.0
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26
-          },
-          "best_score": 104.42,
-          "best_agg": {
-            "score": 104.42,
-            "avg_return": 131.66,
-            "avg_sharpe": 1.174,
-            "avg_dd": -50.41,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 131.66,
-          "avg_sharpe": 1.174,
-          "avg_trades": 6.0
-        },
-        "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "best_score": 215.09,
-          "best_agg": {
-            "score": 215.09,
-            "avg_return": 185.73,
-            "avg_sharpe": 1.751,
-            "avg_dd": -32.81,
-            "avg_trades": 11.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 185.73,
-          "avg_sharpe": 1.751,
-          "avg_trades": 11.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "macd",
-          "params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "score": 215.09,
-          "avg_return": 185.73,
-          "avg_sharpe": 1.751
-        }
-      ]
-    },
     "300014": {
       "name": "亿纬锂能",
       "strategy": "ema_obv",
       "params": {
         "length": 20
       },
-      "score": 59.88,
-      "avg_return": 44.57,
-      "avg_sharpe": 0.885,
-      "avg_dd": -20.65,
-      "avg_trades": 7.0,
+      "score": 37.26,
+      "avg_return": 51.47,
+      "avg_sharpe": 1.038,
+      "avg_dd": -20.62,
+      "avg_trades": 5.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -1157,56 +929,56 @@
             "length": 9,
             "rsi_threshold": 40
           },
-          "best_score": 33.38,
+          "best_score": 21.38,
           "best_agg": {
-            "score": 33.38,
-            "avg_return": 20.28,
-            "avg_sharpe": 0.539,
+            "score": 21.38,
+            "avg_return": 13.9,
+            "avg_sharpe": 0.336,
             "avg_dd": -14.14,
-            "avg_trades": 6.0,
+            "avg_trades": 7.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 20.28,
-          "avg_sharpe": 0.539,
-          "avg_trades": 6.0
+          "avg_return": 13.9,
+          "avg_sharpe": 0.336,
+          "avg_trades": 7.0
         },
         "ema_obv": {
           "best_params": {
             "length": 20
           },
-          "best_score": 59.88,
+          "best_score": 37.26,
           "best_agg": {
-            "score": 59.88,
-            "avg_return": 44.57,
-            "avg_sharpe": 0.885,
-            "avg_dd": -20.65,
-            "avg_trades": 7.0,
-            "sample_weight": 0.75,
+            "score": 37.26,
+            "avg_return": 51.47,
+            "avg_sharpe": 1.038,
+            "avg_dd": -20.62,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 44.57,
-          "avg_sharpe": 0.885,
-          "avg_trades": 7.0
+          "avg_return": 51.47,
+          "avg_sharpe": 1.038,
+          "avg_trades": 5.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 12,
             "slow": 26
           },
-          "best_score": -14.47,
+          "best_score": -4.12,
           "best_agg": {
-            "score": -14.47,
-            "avg_return": -4.05,
-            "avg_sharpe": -0.13,
-            "avg_dd": -48.13,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
+            "score": -4.12,
+            "avg_return": 1.14,
+            "avg_sharpe": -0.034,
+            "avg_dd": -47.88,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": -4.05,
-          "avg_sharpe": -0.13,
-          "avg_trades": 6.0
+          "avg_return": 1.14,
+          "avg_sharpe": -0.034,
+          "avg_trades": 5.0
         },
         "macd": {
           "best_params": {
@@ -1214,18 +986,18 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": 1.59,
+          "best_score": 1.35,
           "best_agg": {
-            "score": 1.59,
-            "avg_return": 5.33,
-            "avg_sharpe": 0.045,
-            "avg_dd": -38.62,
+            "score": 1.35,
+            "avg_return": 5.14,
+            "avg_sharpe": 0.041,
+            "avg_dd": -38.38,
             "avg_trades": 10.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 5.33,
-          "avg_sharpe": 0.045,
+          "avg_return": 5.14,
+          "avg_sharpe": 0.041,
           "avg_trades": 10.0
         }
       },
@@ -1235,9 +1007,233 @@
           "params": {
             "length": 20
           },
-          "score": 59.88,
-          "avg_return": 44.57,
-          "avg_sharpe": 0.885
+          "score": 37.26,
+          "avg_return": 51.47,
+          "avg_sharpe": 1.038
+        }
+      ]
+    },
+    "002466": {
+      "name": "天齐锂业",
+      "strategy": "bollinger",
+      "params": {
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 1.5
+      },
+      "score": 27.02,
+      "avg_return": 22.24,
+      "avg_sharpe": 0.378,
+      "avg_dd": -28.27,
+      "avg_trades": 7.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "best_params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
+          },
+          "best_score": 27.02,
+          "best_agg": {
+            "score": 27.02,
+            "avg_return": 22.24,
+            "avg_sharpe": 0.378,
+            "avg_dd": -28.27,
+            "avg_trades": 7.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 22.24,
+          "avg_sharpe": 0.378,
+          "avg_trades": 7.0
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -18.07,
+          "default_sharpe": -0.796
+        },
+        "ema_obv": {
+          "best_params": {
+            "length": 20
+          },
+          "best_score": 25.46,
+          "best_agg": {
+            "score": 25.46,
+            "avg_return": 28.87,
+            "avg_sharpe": 0.772,
+            "avg_dd": -8.98,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 28.87,
+          "avg_sharpe": 0.772,
+          "avg_trades": 5.0
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26
+          },
+          "best_score": 1.49,
+          "best_agg": {
+            "score": 1.49,
+            "avg_return": 6.25,
+            "avg_sharpe": 0.103,
+            "avg_dd": -20.71,
+            "avg_trades": 2.0,
+            "sample_weight": 0.15,
+            "windows": 1
+          },
+          "avg_return": 6.25,
+          "avg_sharpe": 0.103,
+          "avg_trades": 2.0
+        },
+        "macd": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 9
+          },
+          "best_score": 20.67,
+          "best_agg": {
+            "score": 20.67,
+            "avg_return": 14.45,
+            "avg_sharpe": 0.2,
+            "avg_dd": -23.77,
+            "avg_trades": 11.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 14.45,
+          "avg_sharpe": 0.2,
+          "avg_trades": 11.0
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "bollinger",
+          "params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
+          },
+          "score": 27.02,
+          "avg_return": 22.24,
+          "avg_sharpe": 0.378
+        }
+      ]
+    },
+    "300285": {
+      "name": "国瓷材料",
+      "strategy": "macd",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 9
+      },
+      "score": 188.32,
+      "avg_return": 170.65,
+      "avg_sharpe": 1.549,
+      "avg_dd": -44.02,
+      "avg_trades": 12.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "best_params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
+          },
+          "best_score": 80.07,
+          "best_agg": {
+            "score": 80.07,
+            "avg_return": 85.29,
+            "avg_sharpe": 0.987,
+            "avg_dd": -37.28,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 85.29,
+          "avg_sharpe": 0.987,
+          "avg_trades": 6.0
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -24.67,
+          "default_sharpe": -1.357
+        },
+        "ema_obv": {
+          "best_params": {
+            "length": 20
+          },
+          "best_score": 151.47,
+          "best_agg": {
+            "score": 151.47,
+            "avg_return": 113.45,
+            "avg_sharpe": 1.39,
+            "avg_dd": -25.59,
+            "avg_trades": 10.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 113.45,
+          "avg_sharpe": 1.39,
+          "avg_trades": 10.0
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "best_score": 65.51,
+          "best_agg": {
+            "score": 65.51,
+            "avg_return": 83.08,
+            "avg_sharpe": 0.807,
+            "avg_dd": -51.84,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 83.08,
+          "avg_sharpe": 0.807,
+          "avg_trades": 6.0
+        },
+        "macd": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 9
+          },
+          "best_score": 188.32,
+          "best_agg": {
+            "score": 188.32,
+            "avg_return": 170.65,
+            "avg_sharpe": 1.549,
+            "avg_dd": -44.02,
+            "avg_trades": 12.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 170.65,
+          "avg_sharpe": 1.549,
+          "avg_trades": 12.0
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "macd",
+          "params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 9
+          },
+          "score": 188.32,
+          "avg_return": 170.65,
+          "avg_sharpe": 1.549
         }
       ]
     },
@@ -1247,11 +1243,11 @@
       "params": {
         "length": 20
       },
-      "score": 115.69,
-      "avg_return": 71.41,
-      "avg_sharpe": 1.214,
-      "avg_dd": -22.28,
-      "avg_trades": 20.0,
+      "score": 108.78,
+      "avg_return": 66.8,
+      "avg_sharpe": 1.145,
+      "avg_dd": -22.25,
+      "avg_trades": 19.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -1283,19 +1279,19 @@
           "best_params": {
             "length": 20
           },
-          "best_score": 115.69,
+          "best_score": 108.78,
           "best_agg": {
-            "score": 115.69,
-            "avg_return": 71.41,
-            "avg_sharpe": 1.214,
-            "avg_dd": -22.28,
-            "avg_trades": 20.0,
+            "score": 108.78,
+            "avg_return": 66.8,
+            "avg_sharpe": 1.145,
+            "avg_dd": -22.25,
+            "avg_trades": 19.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 71.41,
-          "avg_sharpe": 1.214,
-          "avg_trades": 20.0
+          "avg_return": 66.8,
+          "avg_sharpe": 1.145,
+          "avg_trades": 19.0
         },
         "ema_cross": {
           "best_params": {
@@ -1322,18 +1318,18 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": 2.15,
+          "best_score": -33.46,
           "best_agg": {
-            "score": 2.15,
-            "avg_return": 8.19,
-            "avg_sharpe": 0.086,
-            "avg_dd": -45.84,
+            "score": -33.46,
+            "avg_return": -12.08,
+            "avg_sharpe": -0.268,
+            "avg_dd": -50.27,
             "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 8.19,
-          "avg_sharpe": 0.086,
+          "avg_return": -12.08,
+          "avg_sharpe": -0.268,
           "avg_trades": 12.0
         }
       },
@@ -1343,30 +1339,30 @@
           "params": {
             "length": 20
           },
-          "score": 115.69,
-          "avg_return": 71.41,
-          "avg_sharpe": 1.214
+          "score": 108.78,
+          "avg_return": 66.8,
+          "avg_sharpe": 1.145
         }
       ]
     },
     "601100": {
       "name": "恒立液压",
-      "strategy": "ema_cross",
+      "strategy": "kdj_cci",
       "params": {
-        "fast": 12,
-        "slow": 26
+        "length": 9,
+        "rsi_threshold": 50
       },
-      "score": 9.17,
-      "avg_return": 13.61,
-      "avg_sharpe": 0.246,
-      "avg_dd": -22.09,
-      "avg_trades": 4.0,
+      "score": 2.91,
+      "avg_return": 3.45,
+      "avg_sharpe": 0.014,
+      "avg_dd": -23.91,
+      "avg_trades": 11.0,
       "windows": 1,
       "details": {
         "bollinger": {
           "pruned": true,
-          "default_score": -28.83,
-          "default_sharpe": -1.159
+          "default_score": -30.29,
+          "default_sharpe": -1.213
         },
         "kdj_cci": {
           "best_params": {
@@ -1391,43 +1387,110 @@
           "best_params": {
             "length": 20
           },
-          "best_score": -27.5,
+          "best_score": -32.42,
           "best_agg": {
-            "score": -27.5,
-            "avg_return": -10.24,
-            "avg_sharpe": -0.356,
+            "score": -32.42,
+            "avg_return": -12.44,
+            "avg_sharpe": -0.416,
             "avg_dd": -25.82,
-            "avg_trades": 26.0,
+            "avg_trades": 27.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -10.24,
-          "avg_sharpe": -0.356,
-          "avg_trades": 26.0
+          "avg_return": -12.44,
+          "avg_sharpe": -0.416,
+          "avg_trades": 27.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 12,
             "slow": 26
           },
-          "best_score": 9.17,
+          "best_score": -11.51,
           "best_agg": {
-            "score": 9.17,
-            "avg_return": 13.61,
-            "avg_sharpe": 0.246,
-            "avg_dd": -22.09,
-            "avg_trades": 4.0,
+            "score": -11.51,
+            "avg_return": -7.17,
+            "avg_sharpe": -0.408,
+            "avg_dd": -23.94,
+            "avg_trades": 3.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 13.61,
-          "avg_sharpe": 0.246,
-          "avg_trades": 4.0
+          "avg_return": -7.17,
+          "avg_sharpe": -0.408,
+          "avg_trades": 3.0
         },
         "macd": {
           "pruned": true,
-          "default_score": -36.19,
-          "default_sharpe": -1.052
+          "default_score": -38.58,
+          "default_sharpe": -1.078
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "kdj_cci",
+          "params": {
+            "length": 9,
+            "rsi_threshold": 50
+          },
+          "score": 2.91,
+          "avg_return": 3.45,
+          "avg_sharpe": 0.014
+        }
+      ]
+    },
+    "300719": {
+      "name": "安达维尔",
+      "strategy": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      },
+      "score": -13.39,
+      "avg_return": -13.59,
+      "avg_sharpe": -0.422,
+      "avg_dd": -23.61,
+      "avg_trades": 5.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "pruned": true,
+          "default_score": -16.67,
+          "default_sharpe": -1.01
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -22.62,
+          "default_sharpe": -1.03
+        },
+        "ema_obv": {
+          "pruned": true,
+          "default_score": -33.47,
+          "default_sharpe": -1.866
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26
+          },
+          "best_score": -13.39,
+          "best_agg": {
+            "score": -13.39,
+            "avg_return": -13.59,
+            "avg_sharpe": -0.422,
+            "avg_dd": -23.61,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": -13.59,
+          "avg_sharpe": -0.422,
+          "avg_trades": 5.0
+        },
+        "macd": {
+          "pruned": true,
+          "default_score": -27.3,
+          "default_sharpe": -0.953
         }
       },
       "top_k": [
@@ -1437,116 +1500,9 @@
             "fast": 12,
             "slow": 26
           },
-          "score": 9.17,
-          "avg_return": 13.61,
-          "avg_sharpe": 0.246
-        }
-      ]
-    },
-    "002318": {
-      "name": "久立特材",
-      "strategy": "bollinger",
-      "params": {
-        "length": 20,
-        "std": 2.0,
-        "atr_mult": 1.5
-      },
-      "score": 13.18,
-      "avg_return": 14.42,
-      "avg_sharpe": 0.405,
-      "avg_dd": -10.5,
-      "avg_trades": 5.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
-          },
-          "best_score": 13.18,
-          "best_agg": {
-            "score": 13.18,
-            "avg_return": 14.42,
-            "avg_sharpe": 0.405,
-            "avg_dd": -10.5,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 14.42,
-          "avg_sharpe": 0.405,
-          "avg_trades": 5.0
-        },
-        "kdj_cci": {
-          "best_params": {
-            "length": 9,
-            "rsi_threshold": 40
-          },
-          "best_score": 10.04,
-          "best_agg": {
-            "score": 10.04,
-            "avg_return": 6.61,
-            "avg_sharpe": 0.157,
-            "avg_dd": -12.01,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 6.61,
-          "avg_sharpe": 0.157,
-          "avg_trades": 6.0
-        },
-        "ema_obv": {
-          "pruned": true,
-          "default_score": -12.23,
-          "default_sharpe": -0.87
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 2.25,
-          "best_agg": {
-            "score": 2.25,
-            "avg_return": 4.57,
-            "avg_sharpe": 0.048,
-            "avg_dd": -17.22,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 7.48,
-          "avg_sharpe": 0.14,
-          "avg_trades": 5.0,
-          "stability_gate": {
-            "grid_best_params": {
-              "fast": 12,
-              "slow": 26
-            },
-            "grid_best_score": 5.16,
-            "current_score": 2.25,
-            "margin": 5.0
-          }
-        },
-        "macd": {
-          "pruned": true,
-          "default_score": -22.94,
-          "default_sharpe": -0.673
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "bollinger",
-          "params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
-          },
-          "score": 13.18,
-          "avg_return": 14.42,
-          "avg_sharpe": 0.405
+          "score": -13.39,
+          "avg_return": -13.59,
+          "avg_sharpe": -0.422
         }
       ]
     },
@@ -1608,38 +1564,38 @@
           "best_params": {
             "length": 20
           },
-          "best_score": -13.37,
+          "best_score": -23.41,
           "best_agg": {
-            "score": -13.37,
-            "avg_return": -1.71,
-            "avg_sharpe": -0.28,
-            "avg_dd": -9.55,
-            "avg_trades": 8.0,
+            "score": -23.41,
+            "avg_return": -5.12,
+            "avg_sharpe": -0.469,
+            "avg_dd": -10.5,
+            "avg_trades": 7.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": -1.71,
-          "avg_sharpe": -0.28,
-          "avg_trades": 8.0
+          "avg_return": -5.12,
+          "avg_sharpe": -0.469,
+          "avg_trades": 7.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 12,
             "slow": 26
           },
-          "best_score": 0.28,
+          "best_score": 3.63,
           "best_agg": {
-            "score": 0.28,
-            "avg_return": 2.55,
-            "avg_sharpe": -0.014,
-            "avg_dd": -23.26,
-            "avg_trades": 5.0,
+            "score": 3.63,
+            "avg_return": 5.93,
+            "avg_sharpe": 0.092,
+            "avg_dd": -23.32,
+            "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 2.55,
-          "avg_sharpe": -0.014,
-          "avg_trades": 5.0
+          "avg_return": 5.93,
+          "avg_sharpe": 0.092,
+          "avg_trades": 4.0
         },
         "macd": {
           "best_params": {
@@ -1647,18 +1603,18 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": -11.17,
+          "best_score": -14.08,
           "best_agg": {
-            "score": -11.17,
-            "avg_return": -2.01,
-            "avg_sharpe": -0.132,
-            "avg_dd": -34.08,
+            "score": -14.08,
+            "avg_return": -3.37,
+            "avg_sharpe": -0.169,
+            "avg_dd": -33.84,
             "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -2.01,
-          "avg_sharpe": -0.132,
+          "avg_return": -3.37,
+          "avg_sharpe": -0.169,
           "avg_trades": 12.0
         }
       },
@@ -1676,17 +1632,18 @@
         }
       ]
     },
-    "300719": {
-      "name": "安达维尔",
-      "strategy": "ema_cross",
+    "002318": {
+      "name": "久立特材",
+      "strategy": "bollinger",
       "params": {
-        "fast": 12,
-        "slow": 26
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 1.5
       },
-      "score": -13.39,
-      "avg_return": -13.59,
-      "avg_sharpe": -0.422,
-      "avg_dd": -23.61,
+      "score": 13.18,
+      "avg_return": 14.42,
+      "avg_sharpe": 0.405,
+      "avg_dd": -10.5,
       "avg_trades": 5.0,
       "windows": 1,
       "details": {
@@ -1696,81 +1653,104 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": -23.65,
+          "best_score": 13.18,
           "best_agg": {
-            "score": -23.65,
-            "avg_return": -7.86,
-            "avg_sharpe": -0.447,
-            "avg_dd": -17.28,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": -7.86,
-          "avg_sharpe": -0.447,
-          "avg_trades": 6.0
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -17.42,
-          "default_sharpe": -0.831
-        },
-        "ema_obv": {
-          "pruned": true,
-          "default_score": -35.81,
-          "default_sharpe": -1.872
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26
-          },
-          "best_score": -13.39,
-          "best_agg": {
-            "score": -13.39,
-            "avg_return": -13.59,
-            "avg_sharpe": -0.422,
-            "avg_dd": -23.61,
+            "score": 13.18,
+            "avg_return": 14.42,
+            "avg_sharpe": 0.405,
+            "avg_dd": -10.5,
             "avg_trades": 5.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": -13.59,
-          "avg_sharpe": -0.422,
+          "avg_return": 14.42,
+          "avg_sharpe": 0.405,
           "avg_trades": 5.0
+        },
+        "kdj_cci": {
+          "best_params": {
+            "length": 9,
+            "rsi_threshold": 40
+          },
+          "best_score": 5.64,
+          "best_agg": {
+            "score": 5.64,
+            "avg_return": 6.8,
+            "avg_sharpe": 0.167,
+            "avg_dd": -12.0,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 6.8,
+          "avg_sharpe": 0.167,
+          "avg_trades": 5.0
+        },
+        "ema_obv": {
+          "pruned": true,
+          "default_score": -10.43,
+          "default_sharpe": -0.773
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "best_score": 1.26,
+          "best_agg": {
+            "score": 1.26,
+            "avg_return": 3.54,
+            "avg_sharpe": 0.017,
+            "avg_dd": -17.03,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 7.48,
+          "avg_sharpe": 0.14,
+          "avg_trades": 5.0,
+          "stability_gate": {
+            "grid_best_params": {
+              "fast": 12,
+              "slow": 26
+            },
+            "grid_best_score": 5.16,
+            "current_score": 1.26,
+            "margin": 5.0
+          }
         },
         "macd": {
           "pruned": true,
-          "default_score": -29.46,
-          "default_sharpe": -1.02
+          "default_score": -23.04,
+          "default_sharpe": -0.676
         }
       },
       "top_k": [
         {
-          "strategy": "ema_cross",
+          "strategy": "bollinger",
           "params": {
-            "fast": 12,
-            "slow": 26
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
           },
-          "score": -13.39,
-          "avg_return": -13.59,
-          "avg_sharpe": -0.422
+          "score": 13.18,
+          "avg_return": 14.42,
+          "avg_sharpe": 0.405
         }
       ]
     },
     "002335": {
       "name": "科华数据",
-      "strategy": "macd",
+      "strategy": "ema_cross",
       "params": {
         "fast": 12,
-        "slow": 26,
-        "signal": 12
+        "slow": 26
       },
-      "score": -18.52,
-      "avg_return": -7.4,
-      "avg_sharpe": -0.212,
-      "avg_dd": -32.73,
-      "avg_trades": 10.0,
+      "score": -21.37,
+      "avg_return": -9.26,
+      "avg_sharpe": -0.229,
+      "avg_dd": -48.39,
+      "avg_trades": 7.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -1793,18 +1773,18 @@
             "fast": 12,
             "slow": 26
           },
-          "best_score": -20.51,
+          "best_score": -21.37,
           "best_agg": {
-            "score": -20.51,
-            "avg_return": -8.61,
-            "avg_sharpe": -0.218,
-            "avg_dd": -48.21,
+            "score": -21.37,
+            "avg_return": -9.26,
+            "avg_sharpe": -0.229,
+            "avg_dd": -48.39,
             "avg_trades": 7.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": -8.61,
-          "avg_sharpe": -0.218,
+          "avg_return": -9.26,
+          "avg_sharpe": -0.229,
           "avg_trades": 7.0
         },
         "macd": {
@@ -1813,87 +1793,19 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": -18.52,
+          "best_score": -24.88,
           "best_agg": {
-            "score": -18.52,
-            "avg_return": -7.4,
-            "avg_sharpe": -0.212,
-            "avg_dd": -32.73,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
+            "score": -24.88,
+            "avg_return": -13.37,
+            "avg_sharpe": -0.329,
+            "avg_dd": -40.81,
+            "avg_trades": 9.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": -7.4,
-          "avg_sharpe": -0.212,
-          "avg_trades": 10.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "macd",
-          "params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 12
-          },
-          "score": -18.52,
-          "avg_return": -7.4,
-          "avg_sharpe": -0.212
-        }
-      ]
-    },
-    "000708": {
-      "name": "中信特钢",
-      "strategy": "ema_cross",
-      "params": {
-        "fast": 12,
-        "slow": 26
-      },
-      "score": -2.53,
-      "avg_return": 0.04,
-      "avg_sharpe": -0.106,
-      "avg_dd": -22.61,
-      "avg_trades": 5.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "pruned": true,
-          "default_score": -9.42,
-          "default_sharpe": -0.524
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -0.82,
-          "default_sharpe": -0.893
-        },
-        "ema_obv": {
-          "pruned": true,
-          "default_score": -17.59,
-          "default_sharpe": -0.917
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26
-          },
-          "best_score": -2.53,
-          "best_agg": {
-            "score": -2.53,
-            "avg_return": 0.04,
-            "avg_sharpe": -0.106,
-            "avg_dd": -22.61,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 0.04,
-          "avg_sharpe": -0.106,
-          "avg_trades": 5.0
-        },
-        "macd": {
-          "pruned": true,
-          "default_score": -18.19,
-          "default_sharpe": -0.779
+          "avg_return": -13.37,
+          "avg_sharpe": -0.329,
+          "avg_trades": 9.0
         }
       },
       "top_k": [
@@ -1903,9 +1815,9 @@
             "fast": 12,
             "slow": 26
           },
-          "score": -2.53,
-          "avg_return": 0.04,
-          "avg_sharpe": -0.106
+          "score": -21.37,
+          "avg_return": -9.26,
+          "avg_sharpe": -0.229
         }
       ]
     },
@@ -1916,11 +1828,11 @@
         "length": 9,
         "rsi_threshold": 50
       },
-      "score": 60.29,
-      "avg_return": 25.69,
-      "avg_sharpe": 0.748,
+      "score": 45.21,
+      "avg_return": 19.95,
+      "avg_sharpe": 0.554,
       "avg_dd": -11.86,
-      "avg_trades": 10.0,
+      "avg_trades": 12.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -1948,19 +1860,19 @@
             "length": 9,
             "rsi_threshold": 50
           },
-          "best_score": 60.29,
+          "best_score": 45.21,
           "best_agg": {
-            "score": 60.29,
-            "avg_return": 25.69,
-            "avg_sharpe": 0.748,
+            "score": 45.21,
+            "avg_return": 19.95,
+            "avg_sharpe": 0.554,
             "avg_dd": -11.86,
-            "avg_trades": 10.0,
+            "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 25.69,
-          "avg_sharpe": 0.748,
-          "avg_trades": 10.0
+          "avg_return": 19.95,
+          "avg_sharpe": 0.554,
+          "avg_trades": 12.0
         },
         "ema_obv": {
           "best_params": {
@@ -1986,24 +1898,9 @@
           "default_sharpe": -0.766
         },
         "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
-          },
-          "best_score": -40.71,
-          "best_agg": {
-            "score": -40.71,
-            "avg_return": -17.83,
-            "avg_sharpe": -0.368,
-            "avg_dd": -45.86,
-            "avg_trades": 13.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": -17.83,
-          "avg_sharpe": -0.368,
-          "avg_trades": 13.0
+          "pruned": true,
+          "default_score": -25.15,
+          "default_sharpe": -0.517
         }
       },
       "top_k": [
@@ -2013,9 +1910,9 @@
             "length": 9,
             "rsi_threshold": 50
           },
-          "score": 60.29,
-          "avg_return": 25.69,
-          "avg_sharpe": 0.748
+          "score": 45.21,
+          "avg_return": 19.95,
+          "avg_sharpe": 0.554
         }
       ]
     },
@@ -2038,19 +1935,29 @@
             "std": 2.0,
             "atr_mult": 2.0
           },
-          "best_score": 6.29,
+          "best_score": 4.57,
           "best_agg": {
-            "score": 6.29,
-            "avg_return": 6.64,
-            "avg_sharpe": 0.085,
-            "avg_dd": -31.4,
-            "avg_trades": 9.0,
+            "score": 4.57,
+            "avg_return": 5.59,
+            "avg_sharpe": 0.061,
+            "avg_dd": -31.83,
+            "avg_trades": 8.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 6.64,
-          "avg_sharpe": 0.085,
-          "avg_trades": 9.0
+          "avg_return": 5.7,
+          "avg_sharpe": 0.068,
+          "avg_trades": 8.0,
+          "stability_gate": {
+            "grid_best_params": {
+              "length": 20,
+              "std": 2.0,
+              "atr_mult": 1.5
+            },
+            "grid_best_score": 4.65,
+            "current_score": 4.57,
+            "margin": 5.0
+          }
         },
         "kdj_cci": {
           "pruned": true,
@@ -2100,18 +2007,18 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": -28.6,
+          "best_score": -39.25,
           "best_agg": {
-            "score": -28.6,
-            "avg_return": -8.14,
-            "avg_sharpe": -0.312,
+            "score": -39.25,
+            "avg_return": -12.79,
+            "avg_sharpe": -0.443,
             "avg_dd": -39.99,
             "avg_trades": 13.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -8.14,
-          "avg_sharpe": -0.312,
+          "avg_return": -12.79,
+          "avg_sharpe": -0.443,
           "avg_trades": 13.0
         }
       },
@@ -2135,10 +2042,10 @@
         "slow": 26,
         "signal": 9
       },
-      "score": 73.76,
-      "avg_return": 56.11,
-      "avg_sharpe": 1.078,
-      "avg_dd": -21.27,
+      "score": 58.89,
+      "avg_return": 44.67,
+      "avg_sharpe": 0.862,
+      "avg_dd": -21.22,
       "avg_trades": 8.0,
       "windows": 1,
       "details": {
@@ -2148,18 +2055,18 @@
             "std": 2.0,
             "atr_mult": 2.0
           },
-          "best_score": -9.27,
+          "best_score": -8.64,
           "best_agg": {
-            "score": -9.27,
-            "avg_return": -2.99,
-            "avg_sharpe": -0.176,
+            "score": -8.64,
+            "avg_return": -2.69,
+            "avg_sharpe": -0.165,
             "avg_dd": -28.0,
             "avg_trades": 6.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": -2.99,
-          "avg_sharpe": -0.176,
+          "avg_return": -2.69,
+          "avg_sharpe": -0.165,
           "avg_trades": 6.0
         },
         "kdj_cci": {
@@ -2167,43 +2074,43 @@
             "length": 9,
             "rsi_threshold": 40
           },
-          "best_score": 10.23,
+          "best_score": 23.41,
           "best_agg": {
-            "score": 10.23,
-            "avg_return": 8.22,
-            "avg_sharpe": 0.344,
-            "avg_dd": -6.96,
-            "avg_trades": 3.0,
+            "score": 23.41,
+            "avg_return": 18.86,
+            "avg_sharpe": 0.787,
+            "avg_dd": -9.28,
+            "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 8.22,
-          "avg_sharpe": 0.344,
-          "avg_trades": 3.0
+          "avg_return": 18.86,
+          "avg_sharpe": 0.787,
+          "avg_trades": 4.0
         },
         "ema_obv": {
           "pruned": true,
-          "default_score": -19.14,
-          "default_sharpe": -1.398
+          "default_score": -22.01,
+          "default_sharpe": -1.539
         },
         "ema_cross": {
           "best_params": {
             "fast": 12,
             "slow": 26
           },
-          "best_score": 5.14,
+          "best_score": 5.35,
           "best_agg": {
-            "score": 5.14,
-            "avg_return": 9.1,
-            "avg_sharpe": 0.127,
-            "avg_dd": -30.45,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
+            "score": 5.35,
+            "avg_return": 6.46,
+            "avg_sharpe": 0.072,
+            "avg_dd": -32.13,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 9.1,
-          "avg_sharpe": 0.127,
-          "avg_trades": 5.0
+          "avg_return": 6.46,
+          "avg_sharpe": 0.072,
+          "avg_trades": 6.0
         },
         "macd": {
           "best_params": {
@@ -2211,18 +2118,18 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 73.76,
+          "best_score": 58.89,
           "best_agg": {
-            "score": 73.76,
-            "avg_return": 56.11,
-            "avg_sharpe": 1.078,
-            "avg_dd": -21.27,
+            "score": 58.89,
+            "avg_return": 44.67,
+            "avg_sharpe": 0.862,
+            "avg_dd": -21.22,
             "avg_trades": 8.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 56.11,
-          "avg_sharpe": 1.078,
+          "avg_return": 44.67,
+          "avg_sharpe": 0.862,
           "avg_trades": 8.0
         }
       },
@@ -2234,9 +2141,100 @@
             "slow": 26,
             "signal": 9
           },
-          "score": 73.76,
-          "avg_return": 56.11,
-          "avg_sharpe": 1.078
+          "score": 58.89,
+          "avg_return": 44.67,
+          "avg_sharpe": 0.862
+        }
+      ]
+    },
+    "000708": {
+      "name": "中信特钢",
+      "strategy": "ema_cross",
+      "params": {
+        "fast": 12,
+        "slow": 26
+      },
+      "score": -10.08,
+      "avg_return": -2.59,
+      "avg_sharpe": -0.198,
+      "avg_dd": -25.53,
+      "avg_trades": 6.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "best_params": {
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
+          },
+          "best_score": -22.15,
+          "best_agg": {
+            "score": -22.15,
+            "avg_return": -7.02,
+            "avg_sharpe": -0.422,
+            "avg_dd": -25.0,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": -7.02,
+          "avg_sharpe": -0.422,
+          "avg_trades": 6.0
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -0.82,
+          "default_sharpe": -0.893
+        },
+        "ema_obv": {
+          "pruned": true,
+          "default_score": -18.67,
+          "default_sharpe": -0.946
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26
+          },
+          "best_score": -10.08,
+          "best_agg": {
+            "score": -10.08,
+            "avg_return": -2.59,
+            "avg_sharpe": -0.198,
+            "avg_dd": -25.53,
+            "avg_trades": 6.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": -1.11,
+          "avg_sharpe": -0.147,
+          "avg_trades": 6.0,
+          "stability_gate": {
+            "grid_best_params": {
+              "fast": 10,
+              "slow": 26
+            },
+            "grid_best_score": -7.11,
+            "current_score": -10.08,
+            "margin": 5.0
+          }
+        },
+        "macd": {
+          "pruned": true,
+          "default_score": -18.23,
+          "default_sharpe": -0.735
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "ema_cross",
+          "params": {
+            "fast": 12,
+            "slow": 26
+          },
+          "score": -10.08,
+          "avg_return": -2.59,
+          "avg_sharpe": -0.198
         }
       ]
     },
@@ -2248,11 +2246,11 @@
         "slow": 26,
         "signal": 12
       },
-      "score": 17.55,
-      "avg_return": 8.65,
-      "avg_sharpe": 0.206,
-      "avg_dd": -24.39,
-      "avg_trades": 13.0,
+      "score": 19.68,
+      "avg_return": 9.4,
+      "avg_sharpe": 0.234,
+      "avg_dd": -24.51,
+      "avg_trades": 12.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -2267,13 +2265,13 @@
         },
         "ema_obv": {
           "pruned": true,
-          "default_score": -31.15,
-          "default_sharpe": -2.089
+          "default_score": -30.0,
+          "default_sharpe": -2.043
         },
         "ema_cross": {
           "pruned": true,
-          "default_score": -8.77,
-          "default_sharpe": -0.69
+          "default_score": -11.53,
+          "default_sharpe": -0.836
         },
         "macd": {
           "best_params": {
@@ -2281,19 +2279,19 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": 17.55,
+          "best_score": 19.68,
           "best_agg": {
-            "score": 17.55,
-            "avg_return": 8.65,
-            "avg_sharpe": 0.206,
-            "avg_dd": -24.39,
-            "avg_trades": 13.0,
+            "score": 19.68,
+            "avg_return": 9.4,
+            "avg_sharpe": 0.234,
+            "avg_dd": -24.51,
+            "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 8.65,
-          "avg_sharpe": 0.206,
-          "avg_trades": 13.0
+          "avg_return": 9.4,
+          "avg_sharpe": 0.234,
+          "avg_trades": 12.0
         }
       },
       "top_k": [
@@ -2304,113 +2302,30 @@
             "slow": 26,
             "signal": 12
           },
-          "score": 17.55,
-          "avg_return": 8.65,
-          "avg_sharpe": 0.206
-        }
-      ]
-    },
-    "000157": {
-      "name": "中联重科",
-      "strategy": "ema_cross",
-      "params": {
-        "fast": 10,
-        "slow": 26
-      },
-      "score": 9.22,
-      "avg_return": 11.1,
-      "avg_sharpe": 0.273,
-      "avg_dd": -14.54,
-      "avg_trades": 4.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "pruned": true,
-          "default_score": -12.12,
-          "default_sharpe": -0.645
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -11.37,
-          "default_sharpe": -1.709
-        },
-        "ema_obv": {
-          "pruned": true,
-          "default_score": -11.94,
-          "default_sharpe": -0.665
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 9.22,
-          "best_agg": {
-            "score": 9.22,
-            "avg_return": 11.1,
-            "avg_sharpe": 0.273,
-            "avg_dd": -14.54,
-            "avg_trades": 4.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 11.1,
-          "avg_sharpe": 0.273,
-          "avg_trades": 4.0
-        },
-        "macd": {
-          "pruned": true,
-          "default_score": -21.01,
-          "default_sharpe": -0.912
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "ema_cross",
-          "params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "score": 9.22,
-          "avg_return": 11.1,
-          "avg_sharpe": 0.273
+          "score": 19.68,
+          "avg_return": 9.4,
+          "avg_sharpe": 0.234
         }
       ]
     },
     "600570": {
       "name": "恒生电子",
-      "strategy": "bollinger",
+      "strategy": "kdj_cci",
       "params": {
-        "length": 20,
-        "std": 2.0,
-        "atr_mult": 1.5
+        "length": 9,
+        "rsi_threshold": 40
       },
-      "score": -8.97,
-      "avg_return": -2.23,
-      "avg_sharpe": -0.177,
-      "avg_dd": -21.13,
-      "avg_trades": 7.0,
+      "score": -12.37,
+      "avg_return": -4.83,
+      "avg_sharpe": -0.467,
+      "avg_dd": -14.58,
+      "avg_trades": 5.0,
       "windows": 1,
       "details": {
         "bollinger": {
-          "best_params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
-          },
-          "best_score": -8.97,
-          "best_agg": {
-            "score": -8.97,
-            "avg_return": -2.23,
-            "avg_sharpe": -0.177,
-            "avg_dd": -21.13,
-            "avg_trades": 7.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": -2.23,
-          "avg_sharpe": -0.177,
-          "avg_trades": 7.0
+          "pruned": true,
+          "default_score": -16.3,
+          "default_sharpe": -0.975
         },
         "kdj_cci": {
           "best_params": {
@@ -2438,41 +2353,106 @@
         },
         "ema_cross": {
           "pruned": true,
-          "default_score": -16.97,
-          "default_sharpe": -1.111
+          "default_score": -20.12,
+          "default_sharpe": -1.267
         },
         "macd": {
           "pruned": true,
-          "default_score": -25.21,
-          "default_sharpe": -0.932
+          "default_score": -24.02,
+          "default_sharpe": -0.909
         }
       },
       "top_k": [
         {
-          "strategy": "bollinger",
+          "strategy": "kdj_cci",
           "params": {
-            "length": 20,
-            "std": 2.0,
-            "atr_mult": 1.5
+            "length": 9,
+            "rsi_threshold": 40
           },
-          "score": -8.97,
-          "avg_return": -2.23,
-          "avg_sharpe": -0.177
+          "score": -12.37,
+          "avg_return": -4.83,
+          "avg_sharpe": -0.467
+        }
+      ]
+    },
+    "000157": {
+      "name": "中联重科",
+      "strategy": "ema_cross",
+      "params": {
+        "fast": 10,
+        "slow": 26
+      },
+      "score": 5.49,
+      "avg_return": 6.98,
+      "avg_sharpe": 0.159,
+      "avg_dd": -14.55,
+      "avg_trades": 3.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "pruned": true,
+          "default_score": -12.95,
+          "default_sharpe": -0.682
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -11.37,
+          "default_sharpe": -1.709
+        },
+        "ema_obv": {
+          "pruned": true,
+          "default_score": -16.83,
+          "default_sharpe": -1.131
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "best_score": 5.49,
+          "best_agg": {
+            "score": 5.49,
+            "avg_return": 6.98,
+            "avg_sharpe": 0.159,
+            "avg_dd": -14.55,
+            "avg_trades": 3.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 6.98,
+          "avg_sharpe": 0.159,
+          "avg_trades": 3.0
+        },
+        "macd": {
+          "pruned": true,
+          "default_score": -19.64,
+          "default_sharpe": -0.851
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "ema_cross",
+          "params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "score": 5.49,
+          "avg_return": 6.98,
+          "avg_sharpe": 0.159
         }
       ]
     },
     "605566": {
       "name": "福莱蒽特",
-      "strategy": "macd",
+      "strategy": "kdj_cci",
       "params": {
-        "fast": 12,
-        "slow": 26,
-        "signal": 9
+        "length": 9,
+        "rsi_threshold": 50
       },
-      "score": 38.91,
-      "avg_return": 21.15,
-      "avg_sharpe": 0.437,
-      "avg_dd": -19.7,
+      "score": 35.38,
+      "avg_return": 18.46,
+      "avg_sharpe": 0.405,
+      "avg_dd": -18.5,
       "avg_trades": 10.0,
       "windows": 1,
       "details": {
@@ -2501,56 +2481,56 @@
             "length": 9,
             "rsi_threshold": 50
           },
-          "best_score": 36.7,
+          "best_score": 35.38,
           "best_agg": {
-            "score": 36.7,
-            "avg_return": 24.65,
-            "avg_sharpe": 0.569,
-            "avg_dd": -17.75,
-            "avg_trades": 9.0,
-            "sample_weight": 0.75,
+            "score": 35.38,
+            "avg_return": 18.46,
+            "avg_sharpe": 0.405,
+            "avg_dd": -18.5,
+            "avg_trades": 10.0,
+            "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 24.65,
-          "avg_sharpe": 0.569,
-          "avg_trades": 9.0
+          "avg_return": 18.46,
+          "avg_sharpe": 0.405,
+          "avg_trades": 10.0
         },
         "ema_obv": {
           "best_params": {
             "length": 20
           },
-          "best_score": 10.73,
+          "best_score": -3.44,
           "best_agg": {
-            "score": 10.73,
-            "avg_return": 6.48,
-            "avg_sharpe": 0.114,
-            "avg_dd": -21.07,
-            "avg_trades": 11.0,
+            "score": -3.44,
+            "avg_return": 0.96,
+            "avg_sharpe": -0.067,
+            "avg_dd": -21.13,
+            "avg_trades": 13.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 6.48,
-          "avg_sharpe": 0.114,
-          "avg_trades": 11.0
+          "avg_return": 0.96,
+          "avg_sharpe": -0.067,
+          "avg_trades": 13.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 10,
             "slow": 26
           },
-          "best_score": -5.94,
+          "best_score": 14.73,
           "best_agg": {
-            "score": -5.94,
-            "avg_return": -2.91,
-            "avg_sharpe": -0.129,
-            "avg_dd": -40.73,
-            "avg_trades": 3.0,
+            "score": 14.73,
+            "avg_return": 29.33,
+            "avg_sharpe": 0.413,
+            "avg_dd": -41.12,
+            "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": -2.91,
-          "avg_sharpe": -0.129,
-          "avg_trades": 3.0
+          "avg_return": 29.33,
+          "avg_sharpe": 0.413,
+          "avg_trades": 4.0
         },
         "macd": {
           "best_params": {
@@ -2558,32 +2538,31 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 38.91,
+          "best_score": 22.36,
           "best_agg": {
-            "score": 38.91,
-            "avg_return": 21.15,
-            "avg_sharpe": 0.437,
-            "avg_dd": -19.7,
-            "avg_trades": 10.0,
-            "sample_weight": 1.0,
+            "score": 22.36,
+            "avg_return": 16.8,
+            "avg_sharpe": 0.329,
+            "avg_dd": -26.72,
+            "avg_trades": 9.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 21.15,
-          "avg_sharpe": 0.437,
-          "avg_trades": 10.0
+          "avg_return": 16.8,
+          "avg_sharpe": 0.329,
+          "avg_trades": 9.0
         }
       },
       "top_k": [
         {
-          "strategy": "macd",
+          "strategy": "kdj_cci",
           "params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 9
+            "length": 9,
+            "rsi_threshold": 50
           },
-          "score": 38.91,
-          "avg_return": 21.15,
-          "avg_sharpe": 0.437
+          "score": 35.38,
+          "avg_return": 18.46,
+          "avg_sharpe": 0.405
         }
       ]
     },
@@ -2635,19 +2614,19 @@
             "length": 9,
             "rsi_threshold": 40
           },
-          "best_score": 0.81,
+          "best_score": -5.85,
           "best_agg": {
-            "score": 0.81,
-            "avg_return": 3.07,
-            "avg_sharpe": 0.003,
-            "avg_dd": -16.27,
-            "avg_trades": 5.0,
-            "sample_weight": 0.4,
+            "score": -5.85,
+            "avg_return": -0.01,
+            "avg_sharpe": -0.13,
+            "avg_dd": -18.77,
+            "avg_trades": 7.0,
+            "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 3.07,
-          "avg_sharpe": 0.003,
-          "avg_trades": 5.0
+          "avg_return": -0.01,
+          "avg_sharpe": -0.13,
+          "avg_trades": 7.0
         },
         "ema_obv": {
           "best_params": {
@@ -2678,18 +2657,18 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 35.37,
+          "best_score": 33.12,
           "best_agg": {
-            "score": 35.37,
-            "avg_return": 23.8,
-            "avg_sharpe": 0.402,
-            "avg_dd": -36.06,
+            "score": 33.12,
+            "avg_return": 22.8,
+            "avg_sharpe": 0.382,
+            "avg_dd": -36.96,
             "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 23.8,
-          "avg_sharpe": 0.402,
+          "avg_return": 22.8,
+          "avg_sharpe": 0.382,
           "avg_trades": 12.0
         }
       },
@@ -2707,15 +2686,17 @@
     },
     "600089": {
       "name": "特变电工",
-      "strategy": "ema_obv",
+      "strategy": "bollinger",
       "params": {
-        "length": 20
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 1.5
       },
-      "score": 74.9,
-      "avg_return": 44.46,
-      "avg_sharpe": 0.853,
-      "avg_dd": -35.92,
-      "avg_trades": 14.0,
+      "score": 68.94,
+      "avg_return": 56.31,
+      "avg_sharpe": 0.969,
+      "avg_dd": -26.29,
+      "avg_trades": 7.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -2724,18 +2705,18 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": 69.34,
+          "best_score": 68.94,
           "best_agg": {
-            "score": 69.34,
-            "avg_return": 56.59,
-            "avg_sharpe": 0.975,
-            "avg_dd": -26.16,
+            "score": 68.94,
+            "avg_return": 56.31,
+            "avg_sharpe": 0.969,
+            "avg_dd": -26.29,
             "avg_trades": 7.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 56.59,
-          "avg_sharpe": 0.975,
+          "avg_return": 56.31,
+          "avg_sharpe": 0.969,
           "avg_trades": 7.0
         },
         "kdj_cci": {
@@ -2747,38 +2728,24 @@
           "best_params": {
             "length": 20
           },
-          "best_score": 74.9,
+          "best_score": 37.75,
           "best_agg": {
-            "score": 74.9,
-            "avg_return": 44.46,
-            "avg_sharpe": 0.853,
-            "avg_dd": -35.92,
-            "avg_trades": 14.0,
+            "score": 37.75,
+            "avg_return": 22.74,
+            "avg_sharpe": 0.451,
+            "avg_dd": -35.91,
+            "avg_trades": 13.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 44.46,
-          "avg_sharpe": 0.853,
-          "avg_trades": 14.0
+          "avg_return": 22.74,
+          "avg_sharpe": 0.451,
+          "avg_trades": 13.0
         },
         "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 63.18,
-          "best_agg": {
-            "score": 63.18,
-            "avg_return": 101.93,
-            "avg_sharpe": 1.613,
-            "avg_dd": -27.43,
-            "avg_trades": 4.0,
-            "sample_weight": 0.4,
-            "windows": 1
-          },
-          "avg_return": 101.93,
-          "avg_sharpe": 1.613,
-          "avg_trades": 4.0
+          "pruned": true,
+          "default_score": -13.5,
+          "default_sharpe": -1.785
         },
         "macd": {
           "best_params": {
@@ -2786,125 +2753,32 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": -29.24,
+          "best_score": -21.57,
           "best_agg": {
-            "score": -29.24,
-            "avg_return": -10.34,
-            "avg_sharpe": -0.384,
+            "score": -21.57,
+            "avg_return": -7.15,
+            "avg_sharpe": -0.288,
             "avg_dd": -28.36,
             "avg_trades": 10.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -10.34,
-          "avg_sharpe": -0.384,
+          "avg_return": -7.15,
+          "avg_sharpe": -0.288,
           "avg_trades": 10.0
         }
       },
       "top_k": [
         {
-          "strategy": "ema_obv",
+          "strategy": "bollinger",
           "params": {
-            "length": 20
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
           },
-          "score": 74.9,
-          "avg_return": 44.46,
-          "avg_sharpe": 0.853
-        }
-      ]
-    },
-    "000400": {
-      "name": "许继电气",
-      "strategy": "ema_cross",
-      "params": {
-        "fast": 10,
-        "slow": 26
-      },
-      "score": 51.6,
-      "avg_return": 36.47,
-      "avg_sharpe": 0.782,
-      "avg_dd": -15.6,
-      "avg_trades": 6.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "pruned": true,
-          "default_score": -22.38,
-          "default_sharpe": -0.831
-        },
-        "kdj_cci": {
-          "pruned": true,
-          "default_score": -8.44,
-          "default_sharpe": -0.75
-        },
-        "ema_obv": {
-          "best_params": {
-            "length": 20
-          },
-          "best_score": -11.0,
-          "best_agg": {
-            "score": -11.0,
-            "avg_return": -1.95,
-            "avg_sharpe": -0.225,
-            "avg_dd": -22.66,
-            "avg_trades": 9.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": -1.95,
-          "avg_sharpe": -0.225,
-          "avg_trades": 9.0
-        },
-        "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 51.6,
-          "best_agg": {
-            "score": 51.6,
-            "avg_return": 36.47,
-            "avg_sharpe": 0.782,
-            "avg_dd": -15.6,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 36.47,
-          "avg_sharpe": 0.782,
-          "avg_trades": 6.0
-        },
-        "macd": {
-          "best_params": {
-            "fast": 12,
-            "slow": 26,
-            "signal": 12
-          },
-          "best_score": 23.39,
-          "best_agg": {
-            "score": 23.39,
-            "avg_return": 13.08,
-            "avg_sharpe": 0.259,
-            "avg_dd": -29.99,
-            "avg_trades": 12.0,
-            "sample_weight": 1.0,
-            "windows": 1
-          },
-          "avg_return": 13.08,
-          "avg_sharpe": 0.259,
-          "avg_trades": 12.0
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "ema_cross",
-          "params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "score": 51.6,
-          "avg_return": 36.47,
-          "avg_sharpe": 0.782
+          "score": 68.94,
+          "avg_return": 56.31,
+          "avg_sharpe": 0.969
         }
       ]
     },
@@ -2914,11 +2788,11 @@
       "params": {
         "length": 20
       },
-      "score": 32.38,
-      "avg_return": 13.17,
-      "avg_sharpe": 0.408,
-      "avg_dd": -11.63,
-      "avg_trades": 14.0,
+      "score": 36.29,
+      "avg_return": 14.58,
+      "avg_sharpe": 0.459,
+      "avg_dd": -11.72,
+      "avg_trades": 13.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -2927,18 +2801,18 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": -2.35,
+          "best_score": 6.19,
           "best_agg": {
-            "score": -2.35,
-            "avg_return": 1.28,
-            "avg_sharpe": -0.065,
-            "avg_dd": -19.5,
+            "score": 6.19,
+            "avg_return": 5.25,
+            "avg_sharpe": 0.085,
+            "avg_dd": -19.49,
             "avg_trades": 9.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 1.28,
-          "avg_sharpe": -0.065,
+          "avg_return": 5.25,
+          "avg_sharpe": 0.085,
           "avg_trades": 9.0
         },
         "kdj_cci": {
@@ -2964,58 +2838,58 @@
           "best_params": {
             "length": 20
           },
-          "best_score": 32.38,
+          "best_score": 36.29,
           "best_agg": {
-            "score": 32.38,
-            "avg_return": 13.17,
-            "avg_sharpe": 0.408,
-            "avg_dd": -11.63,
-            "avg_trades": 14.0,
+            "score": 36.29,
+            "avg_return": 14.58,
+            "avg_sharpe": 0.459,
+            "avg_dd": -11.72,
+            "avg_trades": 13.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 13.17,
-          "avg_sharpe": 0.408,
-          "avg_trades": 14.0
+          "avg_return": 14.58,
+          "avg_sharpe": 0.459,
+          "avg_trades": 13.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 10,
             "slow": 26
           },
-          "best_score": -14.36,
+          "best_score": -0.96,
           "best_agg": {
-            "score": -14.36,
-            "avg_return": -4.5,
-            "avg_sharpe": -0.274,
+            "score": -0.96,
+            "avg_return": 1.86,
+            "avg_sharpe": -0.04,
             "avg_dd": -24.78,
             "avg_trades": 8.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": -4.5,
-          "avg_sharpe": -0.274,
+          "avg_return": 1.86,
+          "avg_sharpe": -0.04,
           "avg_trades": 8.0
         },
         "macd": {
           "best_params": {
             "fast": 12,
             "slow": 26,
-            "signal": 9
+            "signal": 12
           },
-          "best_score": -9.75,
+          "best_score": 3.43,
           "best_agg": {
-            "score": -9.75,
-            "avg_return": -1.35,
-            "avg_sharpe": -0.149,
-            "avg_dd": -21.96,
-            "avg_trades": 14.0,
+            "score": 3.43,
+            "avg_return": 3.61,
+            "avg_sharpe": 0.021,
+            "avg_dd": -26.15,
+            "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -1.35,
-          "avg_sharpe": -0.149,
-          "avg_trades": 14.0
+          "avg_return": 3.61,
+          "avg_sharpe": 0.021,
+          "avg_trades": 12.0
         }
       },
       "top_k": [
@@ -3024,9 +2898,106 @@
           "params": {
             "length": 20
           },
-          "score": 32.38,
-          "avg_return": 13.17,
-          "avg_sharpe": 0.408
+          "score": 36.29,
+          "avg_return": 14.58,
+          "avg_sharpe": 0.459
+        }
+      ]
+    },
+    "000400": {
+      "name": "许继电气",
+      "strategy": "macd",
+      "params": {
+        "fast": 12,
+        "slow": 26,
+        "signal": 12
+      },
+      "score": 37.9,
+      "avg_return": 20.36,
+      "avg_sharpe": 0.428,
+      "avg_dd": -29.99,
+      "avg_trades": 12.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "pruned": true,
+          "default_score": -17.33,
+          "default_sharpe": -0.632
+        },
+        "kdj_cci": {
+          "pruned": true,
+          "default_score": -8.44,
+          "default_sharpe": -0.75
+        },
+        "ema_obv": {
+          "best_params": {
+            "length": 20
+          },
+          "best_score": 4.94,
+          "best_agg": {
+            "score": 4.94,
+            "avg_return": 4.57,
+            "avg_sharpe": 0.064,
+            "avg_dd": -22.66,
+            "avg_trades": 9.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": 4.57,
+          "avg_sharpe": 0.064,
+          "avg_trades": 9.0
+        },
+        "ema_cross": {
+          "best_params": {
+            "fast": 10,
+            "slow": 26
+          },
+          "best_score": 31.55,
+          "best_agg": {
+            "score": 31.55,
+            "avg_return": 40.26,
+            "avg_sharpe": 0.912,
+            "avg_dd": -15.73,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
+            "windows": 1
+          },
+          "avg_return": 40.26,
+          "avg_sharpe": 0.912,
+          "avg_trades": 5.0
+        },
+        "macd": {
+          "best_params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 12
+          },
+          "best_score": 37.9,
+          "best_agg": {
+            "score": 37.9,
+            "avg_return": 20.36,
+            "avg_sharpe": 0.428,
+            "avg_dd": -29.99,
+            "avg_trades": 12.0,
+            "sample_weight": 1.0,
+            "windows": 1
+          },
+          "avg_return": 20.36,
+          "avg_sharpe": 0.428,
+          "avg_trades": 12.0
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "macd",
+          "params": {
+            "fast": 12,
+            "slow": 26,
+            "signal": 12
+          },
+          "score": 37.9,
+          "avg_return": 20.36,
+          "avg_sharpe": 0.428
         }
       ]
     },
@@ -3036,11 +3007,11 @@
       "params": {
         "length": 20
       },
-      "score": 128.29,
-      "avg_return": 82.41,
-      "avg_sharpe": 1.314,
-      "avg_dd": -26.77,
-      "avg_trades": 15.0,
+      "score": 141.41,
+      "avg_return": 93.89,
+      "avg_sharpe": 1.418,
+      "avg_dd": -26.76,
+      "avg_trades": 16.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -3072,31 +3043,31 @@
           "best_params": {
             "length": 20
           },
-          "best_score": 128.29,
+          "best_score": 141.41,
           "best_agg": {
-            "score": 128.29,
-            "avg_return": 82.41,
-            "avg_sharpe": 1.314,
-            "avg_dd": -26.77,
-            "avg_trades": 15.0,
+            "score": 141.41,
+            "avg_return": 93.89,
+            "avg_sharpe": 1.418,
+            "avg_dd": -26.76,
+            "avg_trades": 16.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 82.41,
-          "avg_sharpe": 1.314,
-          "avg_trades": 15.0
+          "avg_return": 93.89,
+          "avg_sharpe": 1.418,
+          "avg_trades": 16.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 10,
             "slow": 26
           },
-          "best_score": -0.5,
+          "best_score": -0.76,
           "best_agg": {
-            "score": -0.5,
-            "avg_return": 3.03,
-            "avg_sharpe": 0.001,
-            "avg_dd": -36.24,
+            "score": -0.76,
+            "avg_return": 2.71,
+            "avg_sharpe": -0.007,
+            "avg_dd": -36.21,
             "avg_trades": 4.0,
             "sample_weight": 0.4,
             "windows": 1
@@ -3110,14 +3081,14 @@
               "slow": 26
             },
             "grid_best_score": 0.31,
-            "current_score": -0.5,
+            "current_score": -0.76,
             "margin": 5.0
           }
         },
         "macd": {
           "pruned": true,
-          "default_score": -16.85,
-          "default_sharpe": -0.532
+          "default_score": -19.84,
+          "default_sharpe": -0.609
         }
       },
       "top_k": [
@@ -3126,91 +3097,25 @@
           "params": {
             "length": 20
           },
-          "score": 128.29,
-          "avg_return": 82.41,
-          "avg_sharpe": 1.314
-        }
-      ]
-    },
-    "002130": {
-      "name": "沃尔核材",
-      "strategy": "kdj_cci",
-      "params": {
-        "length": 9,
-        "rsi_threshold": 40
-      },
-      "score": -16.08,
-      "avg_return": -4.13,
-      "avg_sharpe": -0.316,
-      "avg_dd": -18.64,
-      "avg_trades": 7.0,
-      "windows": 1,
-      "details": {
-        "bollinger": {
-          "pruned": true,
-          "default_score": -22.24,
-          "default_sharpe": -1.389
-        },
-        "kdj_cci": {
-          "best_params": {
-            "length": 9,
-            "rsi_threshold": 40
-          },
-          "best_score": -16.08,
-          "best_agg": {
-            "score": -16.08,
-            "avg_return": -4.13,
-            "avg_sharpe": -0.316,
-            "avg_dd": -18.64,
-            "avg_trades": 7.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": -4.13,
-          "avg_sharpe": -0.316,
-          "avg_trades": 7.0
-        },
-        "ema_obv": {
-          "pruned": true,
-          "default_score": -15.74,
-          "default_sharpe": -1.302
-        },
-        "ema_cross": {
-          "pruned": true,
-          "default_score": -22.15,
-          "default_sharpe": -0.751
-        },
-        "macd": {
-          "pruned": true,
-          "default_score": -36.21,
-          "default_sharpe": -0.889
-        }
-      },
-      "top_k": [
-        {
-          "strategy": "kdj_cci",
-          "params": {
-            "length": 9,
-            "rsi_threshold": 40
-          },
-          "score": -16.08,
-          "avg_return": -4.13,
-          "avg_sharpe": -0.316
+          "score": 141.41,
+          "avg_return": 93.89,
+          "avg_sharpe": 1.418
         }
       ]
     },
     "002028": {
       "name": "思源电气",
-      "strategy": "ema_cross",
+      "strategy": "bollinger",
       "params": {
-        "fast": 10,
-        "slow": 26
+        "length": 20,
+        "std": 2.0,
+        "atr_mult": 1.5
       },
-      "score": 76.39,
-      "avg_return": 67.21,
-      "avg_sharpe": 1.076,
-      "avg_dd": -36.07,
-      "avg_trades": 6.0,
+      "score": 38.23,
+      "avg_return": 53.4,
+      "avg_sharpe": 1.059,
+      "avg_dd": -20.46,
+      "avg_trades": 5.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -3257,55 +3162,109 @@
           "avg_trades": 22.0
         },
         "ema_cross": {
-          "best_params": {
-            "fast": 10,
-            "slow": 26
-          },
-          "best_score": 76.39,
-          "best_agg": {
-            "score": 76.39,
-            "avg_return": 67.21,
-            "avg_sharpe": 1.076,
-            "avg_dd": -36.07,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
-            "windows": 1
-          },
-          "avg_return": 67.21,
-          "avg_sharpe": 1.076,
-          "avg_trades": 6.0
+          "pruned": true,
+          "default_score": -7.0,
+          "default_sharpe": -1.012
         },
         "macd": {
           "best_params": {
             "fast": 12,
             "slow": 26,
-            "signal": 9
+            "signal": 12
           },
-          "best_score": -27.72,
+          "best_score": -36.58,
           "best_agg": {
-            "score": -27.72,
-            "avg_return": -9.2,
-            "avg_sharpe": -0.224,
-            "avg_dd": -47.53,
-            "avg_trades": 17.0,
+            "score": -36.58,
+            "avg_return": -12.99,
+            "avg_sharpe": -0.295,
+            "avg_dd": -52.17,
+            "avg_trades": 15.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": -9.2,
-          "avg_sharpe": -0.224,
-          "avg_trades": 17.0
+          "avg_return": -12.99,
+          "avg_sharpe": -0.295,
+          "avg_trades": 15.0
         }
       },
       "top_k": [
         {
-          "strategy": "ema_cross",
+          "strategy": "bollinger",
           "params": {
-            "fast": 10,
-            "slow": 26
+            "length": 20,
+            "std": 2.0,
+            "atr_mult": 1.5
           },
-          "score": 76.39,
-          "avg_return": 67.21,
-          "avg_sharpe": 1.076
+          "score": 38.23,
+          "avg_return": 53.4,
+          "avg_sharpe": 1.059
+        }
+      ]
+    },
+    "002130": {
+      "name": "沃尔核材",
+      "strategy": "kdj_cci",
+      "params": {
+        "length": 9,
+        "rsi_threshold": 40
+      },
+      "score": -24.92,
+      "avg_return": -7.87,
+      "avg_sharpe": -0.475,
+      "avg_dd": -19.5,
+      "avg_trades": 8.0,
+      "windows": 1,
+      "details": {
+        "bollinger": {
+          "pruned": true,
+          "default_score": -19.14,
+          "default_sharpe": -1.368
+        },
+        "kdj_cci": {
+          "best_params": {
+            "length": 9,
+            "rsi_threshold": 40
+          },
+          "best_score": -24.92,
+          "best_agg": {
+            "score": -24.92,
+            "avg_return": -7.87,
+            "avg_sharpe": -0.475,
+            "avg_dd": -19.5,
+            "avg_trades": 8.0,
+            "sample_weight": 0.75,
+            "windows": 1
+          },
+          "avg_return": -7.87,
+          "avg_sharpe": -0.475,
+          "avg_trades": 8.0
+        },
+        "ema_obv": {
+          "pruned": true,
+          "default_score": -15.74,
+          "default_sharpe": -1.302
+        },
+        "ema_cross": {
+          "pruned": true,
+          "default_score": -22.15,
+          "default_sharpe": -0.751
+        },
+        "macd": {
+          "pruned": true,
+          "default_score": -34.1,
+          "default_sharpe": -0.843
+        }
+      },
+      "top_k": [
+        {
+          "strategy": "kdj_cci",
+          "params": {
+            "length": 9,
+            "rsi_threshold": 40
+          },
+          "score": -24.92,
+          "avg_return": -7.87,
+          "avg_sharpe": -0.475
         }
       ]
     },
@@ -3328,19 +3287,19 @@
             "std": 2.0,
             "atr_mult": 1.5
           },
-          "best_score": 64.84,
+          "best_score": 32.1,
           "best_agg": {
-            "score": 64.84,
-            "avg_return": 45.59,
-            "avg_sharpe": 0.985,
-            "avg_dd": -16.35,
-            "avg_trades": 6.0,
-            "sample_weight": 0.75,
+            "score": 32.1,
+            "avg_return": 41.65,
+            "avg_sharpe": 0.921,
+            "avg_dd": -16.23,
+            "avg_trades": 5.0,
+            "sample_weight": 0.4,
             "windows": 1
           },
-          "avg_return": 45.59,
-          "avg_sharpe": 0.985,
-          "avg_trades": 6.0
+          "avg_return": 41.65,
+          "avg_sharpe": 0.921,
+          "avg_trades": 5.0
         },
         "kdj_cci": {
           "best_params": {
@@ -3381,8 +3340,8 @@
         },
         "ema_cross": {
           "pruned": true,
-          "default_score": -5.64,
-          "default_sharpe": -0.731
+          "default_score": -8.15,
+          "default_sharpe": -0.84
         },
         "macd": {
           "best_params": {
@@ -3390,19 +3349,19 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 31.95,
+          "best_score": 27.21,
           "best_agg": {
-            "score": 31.95,
-            "avg_return": 20.86,
-            "avg_sharpe": 0.377,
-            "avg_dd": -36.37,
-            "avg_trades": 13.0,
+            "score": 27.21,
+            "avg_return": 18.33,
+            "avg_sharpe": 0.324,
+            "avg_dd": -36.46,
+            "avg_trades": 14.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 20.86,
-          "avg_sharpe": 0.377,
-          "avg_trades": 13.0
+          "avg_return": 18.33,
+          "avg_sharpe": 0.324,
+          "avg_trades": 14.0
         }
       },
       "top_k": [
@@ -3425,11 +3384,11 @@
         "slow": 26,
         "signal": 12
       },
-      "score": 22.46,
-      "avg_return": 12.53,
-      "avg_sharpe": 0.249,
-      "avg_dd": -24.91,
-      "avg_trades": 12.0,
+      "score": 24.99,
+      "avg_return": 13.85,
+      "avg_sharpe": 0.278,
+      "avg_dd": -24.89,
+      "avg_trades": 13.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -3442,63 +3401,63 @@
             "length": 9,
             "rsi_threshold": 50
           },
-          "best_score": 20.39,
+          "best_score": 16.17,
           "best_agg": {
-            "score": 20.39,
-            "avg_return": 9.68,
-            "avg_sharpe": 0.243,
-            "avg_dd": -18.5,
-            "avg_trades": 11.0,
+            "score": 16.17,
+            "avg_return": 8.15,
+            "avg_sharpe": 0.188,
+            "avg_dd": -18.55,
+            "avg_trades": 12.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 9.68,
-          "avg_sharpe": 0.243,
-          "avg_trades": 11.0
+          "avg_return": 8.15,
+          "avg_sharpe": 0.188,
+          "avg_trades": 12.0
         },
         "ema_obv": {
           "best_params": {
             "length": 20
           },
-          "best_score": 4.97,
+          "best_score": 21.35,
           "best_agg": {
-            "score": 4.97,
-            "avg_return": 4.18,
-            "avg_sharpe": 0.041,
-            "avg_dd": -20.34,
-            "avg_trades": 14.0,
+            "score": 21.35,
+            "avg_return": 10.69,
+            "avg_sharpe": 0.249,
+            "avg_dd": -20.44,
+            "avg_trades": 15.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 4.18,
-          "avg_sharpe": 0.041,
-          "avg_trades": 14.0
+          "avg_return": 10.69,
+          "avg_sharpe": 0.249,
+          "avg_trades": 15.0
         },
         "ema_cross": {
           "best_params": {
             "fast": 10,
             "slow": 26
           },
-          "best_score": -4.11,
+          "best_score": 18.72,
           "best_agg": {
-            "score": -4.11,
-            "avg_return": -0.74,
-            "avg_sharpe": -0.084,
-            "avg_dd": -24.69,
+            "score": 18.72,
+            "avg_return": 15.5,
+            "avg_sharpe": 0.261,
+            "avg_dd": -24.87,
             "avg_trades": 6.0,
             "sample_weight": 0.75,
             "windows": 1
           },
-          "avg_return": 0.21,
-          "avg_sharpe": -0.063,
+          "avg_return": 17.64,
+          "avg_sharpe": 0.304,
           "avg_trades": 6.0,
           "stability_gate": {
             "grid_best_params": {
               "fast": 12,
               "slow": 26
             },
-            "grid_best_score": -2.74,
-            "current_score": -4.11,
+            "grid_best_score": 21.62,
+            "current_score": 18.72,
             "margin": 5.0
           }
         },
@@ -3508,19 +3467,19 @@
             "slow": 26,
             "signal": 12
           },
-          "best_score": 22.46,
+          "best_score": 24.99,
           "best_agg": {
-            "score": 22.46,
-            "avg_return": 12.53,
-            "avg_sharpe": 0.249,
-            "avg_dd": -24.91,
-            "avg_trades": 12.0,
+            "score": 24.99,
+            "avg_return": 13.85,
+            "avg_sharpe": 0.278,
+            "avg_dd": -24.89,
+            "avg_trades": 13.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 12.53,
-          "avg_sharpe": 0.249,
-          "avg_trades": 12.0
+          "avg_return": 13.85,
+          "avg_sharpe": 0.278,
+          "avg_trades": 13.0
         }
       },
       "top_k": [
@@ -3531,9 +3490,9 @@
             "slow": 26,
             "signal": 12
           },
-          "score": 22.46,
-          "avg_return": 12.53,
-          "avg_sharpe": 0.249
+          "score": 24.99,
+          "avg_return": 13.85,
+          "avg_sharpe": 0.278
         }
       ]
     },
@@ -3545,11 +3504,11 @@
         "slow": 26,
         "signal": 9
       },
-      "score": 8.56,
-      "avg_return": 7.37,
-      "avg_sharpe": 0.069,
-      "avg_dd": -26.36,
-      "avg_trades": 12.0,
+      "score": 15.62,
+      "avg_return": 11.94,
+      "avg_sharpe": 0.141,
+      "avg_dd": -26.27,
+      "avg_trades": 10.0,
       "windows": 1,
       "details": {
         "bollinger": {
@@ -3607,19 +3566,19 @@
             "slow": 26,
             "signal": 9
           },
-          "best_score": 8.56,
+          "best_score": 15.62,
           "best_agg": {
-            "score": 8.56,
-            "avg_return": 7.37,
-            "avg_sharpe": 0.069,
-            "avg_dd": -26.36,
-            "avg_trades": 12.0,
+            "score": 15.62,
+            "avg_return": 11.94,
+            "avg_sharpe": 0.141,
+            "avg_dd": -26.27,
+            "avg_trades": 10.0,
             "sample_weight": 1.0,
             "windows": 1
           },
-          "avg_return": 7.37,
-          "avg_sharpe": 0.069,
-          "avg_trades": 12.0
+          "avg_return": 11.94,
+          "avg_sharpe": 0.141,
+          "avg_trades": 10.0
         }
       },
       "top_k": [
@@ -3630,9 +3589,9 @@
             "slow": 26,
             "signal": 9
           },
-          "score": 8.56,
-          "avg_return": 7.37,
-          "avg_sharpe": 0.069
+          "score": 15.62,
+          "avg_return": 11.94,
+          "avg_sharpe": 0.141
         }
       ]
     }
