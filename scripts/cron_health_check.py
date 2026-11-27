@@ -49,11 +49,18 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name
 # ══════════════════════════════════════
 
 # 监控的关键 cron 任务（job_id -> 显示名/阈值）
+# artifact_check（2026-11-28 用户批准）：业务口径产物核验——当日产物已落盘则该班记业务成功，
+# 与真故障（产物缺失）区分，防「进程超时但业务完成」刷假 degraded。
+#   probe: 产物路径模板（{date} 替换）；可选 alt: 多路径候选（任一命中即过）
+#   push_marker: 推送失败标记文件（存在=推送失败，不豁免）
 MONITORED_JOBS = {
-    "87c6b7f9-eb06-4ba6-9105-5d94b93ae8ad": {"name": "盘前深度分析", "min_success_rate": 0.8, "max_consecutive_failures": 3},
+    "87c6b7f9-eb06-4ba6-9105-5d94b93ae8ad": {"name": "盘前深度分析", "min_success_rate": 0.8, "max_consecutive_failures": 3,
+     "artifact_check": {"probe": "analysis/daily/{date}_premarket_report.md", "push_marker": "analysis/daily/{date}_push_alert.md"}},
     "c7a8a955-ddb1-4a4b-8f5f-589507d5aa52": {"name": "中联重科盯盘(早)", "min_success_rate": 0.8, "max_consecutive_failures": 3},
     "c57f99fb-b3bc-4957-8c4b-c123dcec3ab3": {"name": "盘中预警(30min)", "min_success_rate": 0.7, "max_consecutive_failures": 5},
-    "3950d3cc-0230-4241-a8ff-c0fdea3b33f2": {"name": "每日收盘推送", "min_success_rate": 0.9, "max_consecutive_failures": 2},
+    "3950d3cc-0230-4241-a8ff-c0fdea3b33f2": {"name": "每日收盘推送", "min_success_rate": 0.9, "max_consecutive_failures": 2,
+     "artifact_check": {"probe": "data/pipeline_cache/close_scan_{date}.json",
+                        "alt": ["analysis/daily/{date}_close_scan.md", "analysis/daily/{date}_dual.md"]}},
     "b954c808-fde1-46de-b2b4-8f83bb59d07d": {"name": "全组合模拟盘", "min_success_rate": 0.8, "max_consecutive_failures": 3},
     "ff8df2a8-6ee4-422a-b286-d88c16841bc1": {"name": "中联重科盯盘(收盘)", "min_success_rate": 0.8, "max_consecutive_failures": 3},
     # 2026-11-28: 直接引用新 id（旧 8da42083 已于 11-13 删除重建；name_hint 保留
@@ -383,6 +390,53 @@ def analyze_job_health(job_id: str, config: Dict, gw_job: Dict = None) -> Dict:
             consecutive_failures += 1
         else:
             break
+    
+    # ── 2026-11-28 业务口径产物核验（用户批准）─────────────────
+    # 背景：盘前/收盘班在数据源劣化日常「进程超时但产物+推送完成」，
+    # 纯进程口径把成功班记 error → 假 degraded 刷屏（11-26~28 实证）。
+    # 规则：对每个 error 班，若该班对应交易日的产物已落盘且无推送失败标记，
+    # 则记为业务成功（business_ok），从 failed/consecutive 口径中剔除。
+    artifact_cfg = config.get("artifact_check")
+    business_ok_count = 0
+    if artifact_cfg:
+        from analysis.service import is_trading_day as _itd  # 交易日 SSOT
+        remaining_errors = []
+        for r in failed:
+            run_date = datetime.fromtimestamp(r.get("runAtMs", 0) / 1000).strftime("%Y-%m-%d")
+            if not _itd(run_date):
+                remaining_errors.append(r)  # 非交易日无产物属正常，不豁免
+                continue
+            probe = artifact_cfg.get("probe", "").format(date=run_date)
+            candidates = [probe] + [a.format(date=run_date) for a in artifact_cfg.get("alt", [])]
+            artifact_ok = any(os.path.exists(os.path.join(WORKSPACE, c)) for c in candidates)
+            marker = artifact_cfg.get("push_marker")
+            push_failed = bool(marker and os.path.exists(os.path.join(WORKSPACE, marker.format(date=run_date))))
+            if artifact_ok and not push_failed:
+                business_ok_count += 1
+            else:
+                remaining_errors.append(r)
+        failed = remaining_errors
+        # 连续失败重算（error 班被豁免后链路中断）
+        business_ok_dates = set()
+        for r in recent:
+            if r.get("status") != "error":
+                continue
+            rd = datetime.fromtimestamp(r.get("runAtMs", 0) / 1000).strftime("%Y-%m-%d")
+            probe = artifact_cfg.get("probe", "").format(date=rd)
+            candidates = [probe] + [a.format(date=rd) for a in artifact_cfg.get("alt", [])]
+            marker = artifact_cfg.get("push_marker")
+            push_failed = bool(marker and os.path.exists(os.path.join(WORKSPACE, marker.format(date=rd))))
+            if any(os.path.exists(os.path.join(WORKSPACE, c)) for c in candidates) and not push_failed:
+                business_ok_dates.add(rd)
+        consecutive_failures = 0
+        for r in sorted(recent, key=lambda x: x.get("runAtMs", 0), reverse=True):
+            if r.get("status") != "error":
+                break
+            rd = datetime.fromtimestamp(r.get("runAtMs", 0) / 1000).strftime("%Y-%m-%d")
+            if rd in business_ok_dates:
+                break  # 豁免班截断连续失败链
+            consecutive_failures += 1
+        success_rate = (len(ok) + business_ok_count) / len(recent) if recent else 0
     
     last_run = max(recent, key=lambda x: x.get("runAtMs", 0)) if recent else None
     dstats = delivery_stats(recent)
