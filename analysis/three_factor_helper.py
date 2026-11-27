@@ -19,7 +19,7 @@
   ok, info = gate.check_buy(symbol)            # 返回 (是否通过, 明细dict)
   gate.sentiment                                 # 当日情绪分 0~100
 """
-import os, sys, time
+import os, sys, time, json
 from datetime import datetime
 
 # 网络兜底：进程级 socket 默认超时（防数据源挂起导致永久阻塞）
@@ -59,31 +59,68 @@ class ResonanceGate:
         now = time.time()
         if self._sentiment is not None and (now - self._sent_ts) < self.ttl:
             return self._sentiment
-        try:
-            import akshare as ak
-            df = ak.stock_market_activity_legu()
-            kv = {str(r["item"]): r["value"] for _, r in df.iterrows()}
-            up = self._ff(kv.get("上涨")); down = self._ff(kv.get("下跌"))
-            active = self._ff(kv.get("活跃度"))
-            total = (up or 0) + (down or 0)
-            if up is None or down is None or total <= 0:
-                # 缺失 ≠ 中性（ERR-20261018-C03）：score=None 向判定层传播，
-                # 由 GATE_MISSING_POLICY 决定 fail-open/fail-closed，此处不得塞默认分。
-                self._sentiment = {"score": None, "up_ratio": 0, "detail": "数据缺失"}
-            else:
+        # 2026-11-27 三级链（用户拍板「最该动」#1）：乐咕接口偶发 "No tables found"
+        # （页面无表格时 pandas read_html 报错，今晨 06:57 实证压住 3 个技术90 强买入），
+        # 兕底 = legu_activity_capture 每日已落盘的历史文件（同源同解析，零额外网络）。
+        # 都失败 → score=None 传播（缺失 ≠ 中性），策略由判定层 fail_closed。
+        sent = None
+        last_err = None
+        for attempt in range(2):  # 实时源重试 1 次（间隔 1s）
+            try:
+                import akshare as ak
+                df = ak.stock_market_activity_legu()
+                kv = {str(r["item"]): r["value"] for _, r in df.iterrows()}
+                up = self._ff(kv.get("上涨")); down = self._ff(kv.get("下跌"))
+                active = self._ff(kv.get("活跃度"))
+                total = (up or 0) + (down or 0)
+                if up is None or down is None or total <= 0:
+                    raise RuntimeError(f"字段缺失 keys={sorted(kv)[:6]}")
                 up_ratio = up / total
                 active_norm = (active / 100.0) if active is not None else 0.5
                 score = round(up_ratio * 70 + active_norm * 30, 1)
-                self._sentiment = {
+                sent = {
                     "score": score, "up_ratio": round(up_ratio, 3),
                     "up": up, "down": down, "active_pct": active,
-                    "date": kv.get("统计日期", "")}
-            self._sent_ts = now
-        except Exception as e:
-            # 取数失败：score=None 传播（缺失 ≠ 中性），策略由判定层决定
-            self._sentiment = {"score": None, "up_ratio": 0, "detail": f"情绪获取失败:{str(e)[:40]}"}
-            self._sent_ts = now
-        return self._sentiment
+                    "date": kv.get("统计日期", ""), "source": "legu_live"}
+                break
+            except Exception as e:
+                last_err = e
+                time.sleep(1.0)
+        if sent is None:
+            sent = self._sentiment_from_history(last_err)
+        self._sentiment = sent
+        self._sent_ts = now
+        return sent
+
+    @staticmethod
+    def _sentiment_from_history(last_err=None) -> dict:
+        """兕底：今日乐咕历史快照（legu_activity_capture 交易日收盘后落盘）。
+        仅当历史文件有**今日**条目且 up/down 完整时才可用——旧日期不算兜底（陈旧情绪≠当日情绪）。
+        缺今日条目 → score=None 传播（不静默填旧数据）。"""
+        from datetime import datetime as _dt
+        hist_path = os.path.join(WORKSPACE, "data", "market_activity_legu_history.json")
+        today = _dt.now().strftime("%Y-%m-%d")
+        try:
+            with open(hist_path, encoding="utf-8") as f:
+                hist = json.load(f)
+            rec = hist.get(today) or {}
+            up, down = rec.get("up"), rec.get("down")
+            if up is None or down is None or (up + down) <= 0:
+                raise RuntimeError("历史文件无今日完整条目")
+            up_ratio = rec.get("up_ratio") or (up / (up + down))
+            active_pct = rec.get("active_pct")
+            active_norm = (active_pct / 100.0) if active_pct is not None else 0.5
+            score = round(up_ratio * 70 + active_norm * 30, 1)
+            detail = f"历史文件兕底(source=legu_history, stat_date={rec.get('stat_date', today)})"
+            if last_err:
+                detail += f" 实时失败:{str(last_err)[:30]}"
+            return {"score": score, "up_ratio": round(up_ratio, 3),
+                    "up": up, "down": down, "active_pct": active_pct,
+                    "date": rec.get("stat_date", today), "source": "legu_history",
+                    "detail": detail}
+        except Exception as _he:
+            return {"score": None, "up_ratio": 0,
+                    "detail": f"情绪获取失败:{str(last_err or _he)[:40]}"}
 
     # ---- 基本面维度（按个股，会话加固已内置）----
     def fundamental(self, symbol: str) -> dict:

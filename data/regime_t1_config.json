@@ -1,7 +1,7 @@
 {
-  "date": "2026-11-26",
+  "date": "2026-11-27",
   "regime": "trend_down",
-  "regime_probability": 0.20300751879699247,
+  "regime_probability": 0.205,
   "regime_duration": 1,
   "factor_weights": {
     "EMA_cross_12_26": -0.25,
@@ -24,7 +24,6 @@
     }
   },
   "regime_history": {
-    "2026-10-30 00:00:00": "trend_down",
     "2026-11-02 00:00:00": "trend_down",
     "2026-11-03 00:00:00": "trend_down",
     "2026-11-04 00:00:00": "trend_down",
@@ -43,9 +42,10 @@
     "2026-11-23 00:00:00": "trend_down",
     "2026-11-24 00:00:00": "trend_down",
     "2026-11-25 00:00:00": "trend_down",
-    "2026-11-26 00:00:00": "trend_down"
+    "2026-11-26 00:00:00": "trend_down",
+    "2026-11-27 00:00:00": "trend_down"
   },
-  "signal_date": "2026-11-26",
-  "generated_at": "2026-11-26T15:42:09.440560",
+  "signal_date": "2026-11-27",
+  "generated_at": "2026-11-27T15:42:53.525353",
   "n_symbols": 27
 }

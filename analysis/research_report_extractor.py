@@ -194,234 +194,165 @@ def parse_report_content(content: str) -> Dict[str, Any]:
     return result
 
 
+# 东财研报公开接口（reportapi）各 qType 对应类别
+#   0=个股研报, 1=行业研报, 2=策略/晨会类, 3=宏观研报
+EM_REPORT_API = "https://reportapi.eastmoney.com/report/list"
+EM_HEADERS = {
+    "Referer": "https://data.eastmoney.com/",
+    "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+}
+
+
+def _fetch_em_reports(qtype: str, date: str = None, page_size: int = 100,
+                      max_pages: int = 10) -> List[Dict]:
+    """抓取东财研报列表（reportapi 公开接口），按 qType 区分类别。
+
+    说明：akshare 的 stock_research_report_em() 返回的是"个股研报热度榜"快照，
+    日期陈旧（最新常停留在数月前），无法用于每日增量抽取，故改为直连
+    reportapi.eastmoney.com/report/list（同为东财公开数据源，无鉴权）。
+    """
+    import requests
+    if date is None:
+        date = datetime.now().strftime("%Y-%m-%d")
+    begin = (datetime.strptime(date, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+
+    rows: List[Dict] = []
+    for page in range(1, max_pages + 1):
+        params = {
+            "cb": "", "industryCode": "*", "pageSize": str(page_size), "industry": "*",
+            "rating": "*", "ratingChange": "*", "beginTime": begin, "endTime": date,
+            "pageNo": str(page), "fields": "", "qType": qtype, "orgCode": "",
+            "code": "*", "rcode": "",
+        }
+        try:
+            resp = requests.get(EM_REPORT_API, params=params, headers=EM_HEADERS, timeout=20)
+            data = resp.json()
+        except Exception as e:
+            log.warning(f"东财研报接口请求失败(qType={qtype}, page={page}): {e}")
+            break
+        items = data.get("data") or []
+        rows.extend(items)
+        if len(rows) >= int(data.get("hits") or 0) or len(items) < page_size:
+            break
+    return rows
+
+
+def _build_report(item: Dict, source: str) -> Optional[Dict]:
+    """把东财研报字段转成库内结构"""
+    pub = str(item.get("publishDate", ""))[:10]
+    if not pub:
+        return None
+    title = str(item.get("title", "")).strip()
+    org = str(item.get("orgSName") or item.get("orgName") or "").strip()
+    rating = str(item.get("emRatingName") or item.get("sRatingName") or "").strip()
+    industry = str(item.get("indvInduName") or item.get("industryName") or "").strip()
+    stock = str(item.get("stockName") or "").strip()
+    code = str(item.get("stockCode") or "").strip()
+    info_code = str(item.get("infoCode") or "")
+    url = f"https://data.eastmoney.com/report/info/{info_code}.html" if info_code else ""
+
+    # 目标价：东财字段 indvAimPriceT=VALUE, indvAimPriceL=区间下限；优先个股研报字段
+    target_price = None
+    for key in ("indvAimPriceT", "indvAimPriceL"):
+        raw_tp = str(item.get(key) or "").strip()
+        try:
+            val = float(raw_tp)
+            if val > 0:
+                target_price = round(val, 2)
+                break
+        except (ValueError, TypeError):
+            continue
+
+    content = f"{title} 评级:{rating} 行业:{industry} 机构:{org} 股票:{stock}"
+    if target_price:
+        content += f" 目标价:{target_price}元"
+    parsed = parse_report_content(content)
+    if rating:
+        parsed["rating"] = normalize_rating(rating)
+    if target_price:
+        parsed["target_price"] = target_price
+
+    return {
+        "source": source,
+        "date": pub,
+        "title": title,
+        "org": org,
+        "industry": industry,
+        "stock": stock,
+        "stock_code": code,
+        "rating_raw": rating,
+        "url": url,
+        "content": content,
+        "summary_text": str(item.get("summary") or "")[:300],
+        "author": ",".join([a.split(".")[-1] for a in (item.get("author") or [])
+                            if isinstance(a, str)]),
+        "summary": str(item.get("summary") or "")[:500],
+        **parsed,
+    }
+
+
 def fetch_strategy_reports(date: str = None) -> List[Dict]:
-    """抓取东财策略研报 (使用 stock_research_report_em)"""
-    router = get_router()
-    try:
-        import akshare as ak
-        df = ak.stock_research_report_em()
-        if df is None or df.empty:
-            return []
-        
-        reports = []
-        for _, row in df.iterrows():
-            # 过滤日期 - akshare 返回 datetime.date 对象
-            date_val = row.get("日期")
-            if date_val is None:
-                continue
-            # 统一转为字符串比较
-            if hasattr(date_val, 'isoformat'):
-                pub_date = date_val.isoformat()[:10]
-            else:
-                pub_date = str(date_val)[:10]
-            if date and pub_date != date:
-                continue
-            
-            title = str(row.get("报告名称", ""))
-            org = str(row.get("机构", ""))
-            rating = str(row.get("东财评级", ""))
-            industry = str(row.get("行业", ""))
-            url = str(row.get("报告PDF链接", ""))
-            
-            # 构造内容用于解析
-            content = f"{title} 评级:{rating} 行业:{industry} 机构:{org}"
-            
-            parsed = parse_report_content(content)
-            # 覆盖评级（直接从字段获取更准确）
-            if rating:
-                parsed["rating"] = normalize_rating(rating)
-            
-            report = {
-                "source": "东财策略研报",
-                "date": pub_date,
-                "title": title,
-                "org": org,
-                "industry": industry,
-                "rating_raw": rating,
-                "url": url,
-                "content": content,
-                **parsed
-            }
-            reports.append(report)
-        
-        return reports
-    except Exception as e:
-        log.warning(f"抓取策略研报失败: {e}")
-        return []
+    """抓取东财策略/晨会类研报 (qType=2)"""
+    out = []
+    for item in _fetch_em_reports("2", date):
+        r = _build_report(item, "东财策略研报")
+        if r and (not date or r["date"] == date):
+            out.append(r)
+    return out
 
 
 def fetch_industry_reports(date: str = None) -> List[Dict]:
-    """抓取东财行业研报 - 从通用研报接口筛选行业类"""
-    router = get_router()
-    try:
-        import akshare as ak
-        df = ak.stock_research_report_em()
-        if df is None or df.empty:
-            return []
-        
-        reports = []
-        for _, row in df.iterrows():
-            # 过滤日期 - akshare 返回 datetime.date 对象
-            date_val = row.get("日期")
-            if date_val is None:
-                continue
-            # 统一转为字符串比较
-            if hasattr(date_val, 'isoformat'):
-                pub_date = date_val.isoformat()[:10]
-            else:
-                pub_date = str(date_val)[:10]
-            if date and pub_date != date:
-                continue
-            
-            title = str(row.get("报告名称", ""))
-            org = str(row.get("机构", ""))
-            rating = str(row.get("东财评级", ""))
-            industry = str(row.get("行业", ""))
-            url = str(row.get("报告PDF链接", ""))
-            
-            # 仅保留行业相关研报（标题含行业/板块/策略等）
-            if not any(kw in title for kw in ["行业", "板块", "策略", "宏观", "展望", "专题"]):
-                continue
-            
-            content = f"{title} 评级:{rating} 行业:{industry} 机构:{org}"
-            
-            parsed = parse_report_content(content)
-            if rating:
-                parsed["rating"] = normalize_rating(rating)
-            
-            report = {
-                "source": "东财行业研报",
-                "date": pub_date,
-                "title": title,
-                "org": org,
-                "industry": industry,
-                "rating_raw": rating,
-                "url": url,
-                "content": content,
-                **parsed
-            }
-            reports.append(report)
-        
-        return reports
-    except Exception as e:
-        log.warning(f"抓取行业研报失败: {e}")
-        return []
+    """抓取东财行业研报 (qType=1)"""
+    out = []
+    for item in _fetch_em_reports("1", date):
+        r = _build_report(item, "东财行业研报")
+        if r and (not date or r["date"] == date):
+            out.append(r)
+    return out
 
 
 def fetch_broker_reports(date: str = None) -> List[Dict]:
-    """抓取券商晨报/晨会纪要 - 从通用研报接口筛选券商类"""
-    router = get_router()
-    try:
-        import akshare as ak
-        df = ak.stock_research_report_em()
-        if df is None or df.empty:
-            return []
-        
-        reports = []
-        for _, row in df.iterrows():
-            # 过滤日期 - akshare 返回 datetime.date 对象
-            date_val = row.get("日期")
-            if date_val is None:
-                continue
-            # 统一转为字符串比较
-            if hasattr(date_val, 'isoformat'):
-                pub_date = date_val.isoformat()[:10]
-            else:
-                pub_date = str(date_val)[:10]
-            if date and pub_date != date:
-                continue
-            
-            title = str(row.get("报告名称", ""))
-            org = str(row.get("机构", ""))
-            rating = str(row.get("东财评级", ""))
-            industry = str(row.get("行业", ""))
-            url = str(row.get("报告PDF链接", ""))
-            
-            # 仅保留券商晨报/晨会/早报/晨会纪要类
-            if not any(kw in title for kw in ["晨报", "晨会", "早报", "晨纪", "策略周报", "每日", "早盘"]):
-                continue
-            
-            content = f"{title} 评级:{rating} 行业:{industry} 机构:{org}"
-            
-            parsed = parse_report_content(content)
-            if rating:
-                parsed["rating"] = normalize_rating(rating)
-            
-            report = {
-                "source": "券商晨报",
-                "date": pub_date,
-                "title": title,
-                "org": org,
-                "industry": industry,
-                "rating_raw": rating,
-                "url": url,
-                "content": content,
-                **parsed
-            }
-            reports.append(report)
-        
-        return reports
-    except Exception as e:
-        log.warning(f"抓取券商晨报失败: {e}")
-        return []
+    """抓取券商晨报/晨会纪要 - 从策略类中筛选券商晨报"""
+    out = []
+    for item in _fetch_em_reports("2", date):
+        title = str(item.get("title", ""))
+        if not any(kw in title for kw in ["晨报", "晨会", "早报", "晨纪", "早盘", "每日资讯", "早班车"]):
+            continue
+        r = _build_report(item, "券商晨报")
+        if r and (not date or r["date"] == date):
+            out.append(r)
+    return out
 
 
 def fetch_macro_reports(date: str = None) -> List[Dict]:
-    """抓取东财宏观研报 - 从通用研报接口筛选宏观类"""
-    router = get_router()
-    try:
-        import akshare as ak
-        df = ak.stock_research_report_em()
-        if df is None or df.empty:
-            return []
-        
-        reports = []
-        for _, row in df.iterrows():
-            # 过滤日期 - akshare 返回 datetime.date 对象
-            date_val = row.get("日期")
-            if date_val is None:
-                continue
-            # 统一转为字符串比较
-            if hasattr(date_val, 'isoformat'):
-                pub_date = date_val.isoformat()[:10]
-            else:
-                pub_date = str(date_val)[:10]
-            if date and pub_date != date:
-                continue
-            
-            title = str(row.get("报告名称", ""))
-            org = str(row.get("机构", ""))
-            rating = str(row.get("东财评级", ""))
-            industry = str(row.get("行业", ""))
-            url = str(row.get("报告PDF链接", ""))
-            
-            # 仅保留宏观相关研报
-            if not any(kw in title for kw in ["宏观", "经济", "货币", "财政", "央行", "利率", "汇率", "CPI", "PPI", "GDP", "PMI"]):
-                continue
-            
-            content = f"{title} 评级:{rating} 行业:{industry} 机构:{org}"
-            
-            parsed = parse_report_content(content)
-            if rating:
-                parsed["rating"] = normalize_rating(rating)
-            
-            report = {
-                "source": "东财宏观研报",
-                "date": pub_date,
-                "title": title,
-                "org": org,
-                "industry": industry,
-                "rating_raw": rating,
-                "url": url,
-                "content": content,
-                **parsed
-            }
-            reports.append(report)
-        
-        return reports
-    except Exception as e:
-        log.warning(f"抓取宏观研报失败: {e}")
-        return []
+    """抓取东财宏观研报 - 策略类中筛选宏观/经济主题 + qType=3"""
+    out = []
+    seen = set()
+    items = _fetch_em_reports("3", date) + _fetch_em_reports("2", date)
+    for item in items:
+        title = str(item.get("title", ""))
+        key = (title, item.get("orgSName"))
+        if key in seen:
+            continue
+        if not any(kw in title for kw in ["宏观", "经济", "货币", "财政", "央行", "利率",
+                                          "汇率", "CPI", "PPI", "GDP", "PMI", "PCE", "通胀"]):
+            continue
+        seen.add(key)
+        r = _build_report(item, "东财宏观研报")
+        if r and (not date or r["date"] == date):
+            out.append(r)
+    return out
+
+
+def fetch_stock_reports(date: str = None) -> List[Dict]:
+    """抓取东财个股研报 (qType=0) - 目标价/评级信息最完整"""
+    out = []
+    for item in _fetch_em_reports("0", date):
+        r = _build_report(item, "东财个股研报")
+        if r and (not date or r["date"] == date):
+            out.append(r)
+    return out
 
 
 def save_reports_by_date(reports: List[Dict], date: str = None):
@@ -591,26 +522,32 @@ def run_daily_extraction(date: str = None):
     
     all_reports = []
     
+    # 0. 个股研报（评级+目标价）
+    log.info("  [0/5] 抓取东财个股研报...")
+    stocks = fetch_stock_reports(date)
+    all_reports.extend(stocks)
+    log.info(f"    获取 {len(stocks)} 条")
+
     # 1. 策略研报
-    log.info("  [1/4] 抓取东财策略研报...")
+    log.info("  [1/5] 抓取东财策略研报...")
     strategy = fetch_strategy_reports(date)
     all_reports.extend(strategy)
     log.info(f"    获取 {len(strategy)} 条")
     
     # 2. 行业研报
-    log.info("  [2/4] 抓取东财行业研报...")
+    log.info("  [2/5] 抓取东财行业研报...")
     industry = fetch_industry_reports(date)
     all_reports.extend(industry)
     log.info(f"    获取 {len(industry)} 条")
     
     # 3. 券商晨报
-    log.info("  [3/4] 抓取券商晨报...")
+    log.info("  [3/5] 抓取券商晨报...")
     broker = fetch_broker_reports(date)
     all_reports.extend(broker)
     log.info(f"    获取 {len(broker)} 条")
     
     # 4. 宏观研报
-    log.info("  [4/4] 抓取东财宏观研报...")
+    log.info("  [4/5] 抓取东财宏观研报...")
     macro = fetch_macro_reports(date)
     all_reports.extend(macro)
     log.info(f"    获取 {len(macro)} 条")
