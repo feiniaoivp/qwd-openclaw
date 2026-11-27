@@ -25,3 +25,10 @@
 ## 2026-11-24 04:1x 心跳
 - state-bookkeeping ✓ / cron-health-scan ⚠️ / memory-vector-guard ✓（vectorScore=0.58>0）/ proactivity-review ✓ / self-improving-scan ✓。
 - ⚠️ cron 76 job：9 error，其中 **8×「NoRecordedInferenceAccount」**（gate-runner-daily / zhonglian-monitor-noon / research-report-daily-extract / state-db-sync-daily / failure-attribution-daily / evening-dual-refresh-and-shadow / daily-news-reading-push / obsidian-notes-to-investment-philosophy，lastRunAge 8.7-15.2h，ce=0）+ daily-a-share-telegram-push exit 1。与 11-23 已 pin 的 6 个不同名，属新一批未指定 model@profile 的 automation，系统级 infra 复发，待 operator `cron edit --model` 补 pin。已对外告警。
+
+## 2026-11-28 04:12 心跳 — 2 cron error（均已知超时签名）
+- state-bookkeeping ✓（ts 回写） / cron-health-scan ✓ / memory-vector-guard ✓（vectorScore=0.59>0）/ proactivity-review ✓ / self-improving-scan ✓（无新 RC≥3）。
+- 🔴 2 个周一至五 cron 连续报错（周末空档，nextRun 均非今日，无逾期）：
+  1. daily-premarket-analysis-cmd：consecErrors=5，premarket_pipeline.py 超时(SIGTERM ~30min)，next 周一 06:00。
+  2. daily-a-share-telegram-push：consecErrors=3，close_scan_v2 超时(>720s) 晚间数据源慢，2026-11-27 收盘扫描未完成（诊断标注"请人工补跑"），next 周一 18:30。
+- 处理：非 urgent（周末无市，下轮自动重试），静默窗口不对外推送；已记日志待周一晨报核实是否自愈。

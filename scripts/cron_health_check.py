@@ -56,10 +56,9 @@ MONITORED_JOBS = {
     "3950d3cc-0230-4241-a8ff-c0fdea3b33f2": {"name": "每日收盘推送", "min_success_rate": 0.9, "max_consecutive_failures": 2},
     "b954c808-fde1-46de-b2b4-8f83bb59d07d": {"name": "全组合模拟盘", "min_success_rate": 0.8, "max_consecutive_failures": 3},
     "ff8df2a8-6ee4-422a-b286-d88c16841bc1": {"name": "中联重科盯盘(收盘)", "min_success_rate": 0.8, "max_consecutive_failures": 3},
-    # 2026-11-18: 旧 id 8da42083 因 MCP_AUTHORIZATION_RETIRED 已于 11-13 删除重建为
-    # zhonglian-monitor-noon(45643490-...)。name_hint 供 job 再次重建后按 name 自动重映射，
-    # 避免监控死盯已删除的旧 id 而产生「gateway status=null」假 degraded 告警。
-    "8da42083-63d4-4884-9909-938a3f5c5d12": {"name": "中联重科盯盘(午)", "min_success_rate": 0.8, "max_consecutive_failures": 3, "name_hint": "zhonglian-monitor-noon"},
+    # 2026-11-28: 直接引用新 id（旧 8da42083 已于 11-13 删除重建；name_hint 保留
+    # 供 job 再次重建后自动重映射。用户要求清理死 id 引用）
+    "45643490-943e-4f60-9493-f81d9424e26e": {"name": "中联重科盯盘(午)", "min_success_rate": 0.8, "max_consecutive_failures": 3, "name_hint": "zhonglian-monitor-noon"},
 }
 
 # 告警阈值
