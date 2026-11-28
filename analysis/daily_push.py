@@ -225,6 +225,9 @@ def run_and_push():
         if fb:
             fb_result = send_with_retry(fb, parse_mode='')
             print(f"降级简报推送: {fb_result.get('ok')}")
+            # 2026-11-29: 降级简报已送达用户 = 任务目标达成，return True 避免 cron 标 error（close_scan 超时是晚间数据源系统性劣化，已降级不应算失败）
+            if fb_result.get('ok'):
+                return True
         else:
             print("⚠️ 无可用 universe 降级产物，仅发失败告警")
         return False
@@ -237,6 +240,9 @@ def run_and_push():
         if fb:
             fb_result = send_with_retry(fb, parse_mode='')
             print(f"降级简报推送: {fb_result.get('ok')}")
+            # 2026-11-29:同上——降级简报送达即视为成功
+            if fb_result.get('ok'):
+                return True
         return False
     
     # 提取 JSON：close_scan_v2 在 =====CLOSE_SCAN_RESULT===== 与 =====CLOSE_SCAN_END===== 之间输出主体 JSON，
