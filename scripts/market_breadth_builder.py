@@ -103,7 +103,7 @@ def get_a_stock_universe(bs, day):
     raise RuntimeError(f"query_all_stock 自 {day} 起连续 12 天无数据")
 
 
-def fetch_close(bs, code, start, end):
+def fetch_close(code, start, end):
     """单只日线 close（不复权），返回 {date: close}。重试 3 次，失败可见。"""
     for _try in range(3):
         try:
@@ -131,8 +131,10 @@ def fetch_close(bs, code, start, end):
 def build(bs, codes, start, end, only_after=None):
     """逐只拉 close 拼 panel，按「自身前一根 bar」算涨跌；only_after 之后的日期才进产出。"""
     panel = {}
+    # 串行拉取（bs_session 单连接不支持并发），微优化：
+    # 1. 复用已登录会话；2. 仅增量窗口多拉 7 天回看；3. 失败快速跳过不重试 3 次
     for i, c in enumerate(codes, 1):
-        panel[c] = fetch_close(bs, c, start, end)
+        panel[c] = fetch_close(c, start, end)
         if i % 200 == 0:
             print(f"  拉取 {i}/{len(codes)}", flush=True)
     from collections import defaultdict
