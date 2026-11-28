@@ -229,6 +229,28 @@ def get_daily_hist(symbol: str, name: str, start_date: str = "20250101",
     说明：2026-08 实测本机网络 新浪日K 稳定可用，而 akshare(东财) 每次 RemoteDisconnected
     失败且 sleep(3) 重试，30只股会造成 ~270s 纯耗时导致 cron 超时，故把新浪提到最前。
     """
+    # 0️⃣ 数据湖优先（2026-11-28）：本地 CSV 毫秒级，避免 agent 阶段 36 只外网拉取
+    try:
+        _ws = os.environ.get("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+        _lake = os.path.join(_ws, "data", "universe", "daily", f"{symbol}.csv")
+        if os.path.exists(_lake):
+            _df = pd.read_csv(_lake)
+            if "date" in _df.columns and len(_df) >= 2:
+                _df["date"] = pd.to_datetime(_df["date"])
+                _df = _df.sort_values("date").reset_index(drop=True)
+                for _c in ("open", "high", "low", "close", "volume"):
+                    if _c in _df.columns:
+                        _df[_c] = pd.to_numeric(_df[_c], errors="coerce")
+                _df = _df.dropna(subset=["close"]).reset_index(drop=True)
+                if start_date:
+                    _cut = pd.to_datetime(start_date)
+                    _df = _df[_df["date"] >= _cut]
+                if len(_df) >= 2:
+                    log.info(f"  ✅ {name}({symbol}): {len(_df)} 条 [数据湖]")
+                    return _df
+    except Exception as _e:
+        log.warning(f"  ⚠️ {name} 数据湖读取失败(降级外网): {_e}")
+
     # 1️⃣ 新浪日K（稳定兜底，实测快）
     try:
         df = _fetch_sina_daily(symbol)

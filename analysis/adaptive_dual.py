@@ -512,6 +512,30 @@ def fetch_data(symbol, start="20250101", max_retry=3, realtime_fallback=True):
     router = get_router()
     expected = _expected_bar_date() if realtime_fallback else None
 
+    # 0) 数据湖优先（2026-11-28）：data/universe/daily/{symbol}.csv 本地读取毫秒级，
+    #    避免 36 只全量外网拉取（dual 阶段 300s 超时的主要来源）。滞后时仍走补录。
+    _ws = os.environ.get("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+    _lake = os.path.join(_ws, "data", "universe", "daily", f"{symbol}.csv")
+    if os.path.exists(_lake):
+        try:
+            df = pd.read_csv(_lake)
+            if "date" in df.columns and len(df) >= 60:
+                df["date"] = pd.to_datetime(df["date"])
+                df = df.sort_values("date").reset_index(drop=True)
+                for _c in ("open", "high", "low", "close", "volume"):
+                    if _c in df.columns:
+                        df[_c] = pd.to_numeric(df[_c], errors="coerce")
+                df = df.dropna(subset=["close"]).reset_index(drop=True)
+                if len(df) >= 60:
+                    if expected:
+                        latest = df["date"].iloc[-1].strftime("%Y-%m-%d")
+                        if latest < expected:
+                            df = _backfill_stale_bars(symbol, df, latest, expected)
+                        return df
+                    return df
+        except Exception as e:
+            print(f"  [数据湖] {symbol} 读取失败，降级 DataRouter: {e}")
+
     # 主路径：DataRouter（内含 新浪日K/baostock/pytdx/akshare 降级，且有进程级缓存）
     try:
         df = router.get_daily(symbol, "", start_date=start)
