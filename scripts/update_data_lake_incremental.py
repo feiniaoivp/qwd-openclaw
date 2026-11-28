@@ -83,9 +83,12 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
     if not bs_session.ensure_login():
         return False, "登录失败"
     
+    # 文件不存在时拉全量历史（防 1 行残桩文件：残桩会让下游 len>=2 校验失败反复降级外网）
+    fetch_start = '2024-01-01' if not os.path.exists(f) else target_date
+    
     rs = bs_session.query_history_k_data_plus(
         sym, 'date,open,high,low,close,volume',
-        start_date=target_date,  # YYYY-MM-DD 格式
+        start_date=fetch_start,
         end_date=target_date,
         frequency='d', adjustflag='3'
     )
