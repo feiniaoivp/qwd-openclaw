@@ -168,7 +168,26 @@ def fetch_sina_spot(symbols: list[str]) -> dict[str, dict]:
 
 def get_daily_hist(symbol: str, name: str,
                    start_date: str = "20250101") -> Optional[pd.DataFrame]:
-    """统一历史日K获取 - 走 DataRouter (内含降级链: 新浪日K -> pytdx -> baostock -> akshare)"""
+    """统一历史日K获取 - 数据湖优先 → DataRouter 降级"""
+    # 1) 数据湖优先：data/universe/daily/{symbol}.csv
+    lake_path = os.path.join(WORKSPACE, "data", "universe", "daily", f"{symbol}.csv")
+    if os.path.exists(lake_path):
+        try:
+            df = pd.read_csv(lake_path)
+            if "date" in df.columns and len(df) >= 2:
+                df["date"] = pd.to_datetime(df["date"])
+                df = df.sort_values("date").reset_index(drop=True)
+                for c in ["open", "high", "low", "close", "volume"]:
+                    if c in df.columns:
+                        df[c] = pd.to_numeric(df[c], errors="coerce")
+                df = df.dropna(subset=["close"]).reset_index(drop=True)
+                if len(df) >= 2:
+                    log.info(f"  ✅ {name}({symbol}): {len(df)} 条日线 [数据湖]")
+                    return df
+        except Exception as e:
+            log.warning(f"  ⚠️ {name}({symbol}) 数据湖读取失败: {e}")
+    
+    # 2) 降级：DataRouter (新浪日K -> pytdx -> baostock -> akshare)
     router = get_router_instance()
     try:
         df = router.get_daily(symbol, name, start_date=start_date)
@@ -1330,12 +1349,41 @@ def main(target_date: str = None):
         log.info("✅ 历史接口可用，进行完整技术指标扫描...")
         output["data_source"] = "hist_scan"
         
-        # 批量获取历史数据（使用 DataRouter 批量接口，单会话复用）
+        # 批量获取历史数据 - 数据湖优先，缺失再走 DataRouter
         symbols = [item["symbol"] for item in spot_results if "error" not in item]
         if symbols:
-            log.info(f"📦 批量获取 {len(symbols)} 只历史数据...")
-            daily_data = fetcher._router.get_daily_batch(symbols, start_date="20240101", adjust="qfq")
-            log.info(f"  ✅ 批量获取完成: {len(daily_data)}/{len(symbols)} 只")
+            log.info(f"📦 批量获取 {len(symbols)} 只历史数据 (数据湖优先)...")
+            daily_data = {}
+            # 1) 数据湖优先
+            lake_hit = 0
+            missing = []
+            for sym in symbols:
+                lake_path = os.path.join(WORKSPACE, "data", "universe", "daily", f"{sym}.csv")
+                if os.path.exists(lake_path):
+                    try:
+                        df = pd.read_csv(lake_path)
+                        if "date" in df.columns and len(df) >= 2:
+                            df["date"] = pd.to_datetime(df["date"])
+                            df = df.sort_values("date").reset_index(drop=True)
+                            for c in ["open", "high", "low", "close", "volume"]:
+                                if c in df.columns:
+                                    df[c] = pd.to_numeric(df[c], errors="coerce")
+                            df = df.dropna(subset=["close"]).reset_index(drop=True)
+                            if len(df) >= 2:
+                                daily_data[sym] = df
+                                lake_hit += 1
+                                continue
+                    except Exception:
+                        pass
+                missing.append(sym)
+            
+            # 2) 缺失的走 DataRouter (仅剩余股票)
+            if missing:
+                log.info(f"  📡 DataRouter 补拉 {len(missing)} 只...")
+                router_data = fetcher._router.get_daily_batch(missing, start_date="20240101", adjust="qfq")
+                daily_data.update(router_data)
+            
+            log.info(f"  ✅ 批量获取完成: {len(daily_data)}/{len(symbols)} 只 (数据湖 {lake_hit} + DataRouter {len(missing)})")
         else:
             daily_data = {}
         
