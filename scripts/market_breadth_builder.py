@@ -31,6 +31,11 @@ history 停在 2026-10-16 三周未更新，两个根因：① END 写死 "2026-
   python3 scripts/market_breadth_builder.py --incremental    # 增量补 OUT 最后日期之后
   python3 scripts/market_breadth_builder.py --quick          # 只拉 200 只开发验算（写 .quick.json）
 
+2026-11-28 修复（breadth 增量跑挂死根因）：脚本裸 import baostock 直调 login/query，
+常驻 socket 超时=None → recv 永久挂死（CPU≈0，日志停在某「拉取 N/5505」，3600s 超时）。
+改为走 analysis.bs_session 封装（查询函数体内 network_timeout_guard + _harden_socket
+钉死常驻连接 20s recv 上限），与 11-18 universe-build 同款修复。
+
 输出
 ----
   data/market_breadth_history.json
@@ -51,6 +56,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
 
 from analysis.net_guard import install_default_timeout
 install_default_timeout(20)
+from analysis import bs_session  # 2026-11-28: 裸 baostock 常驻连接无超时会永久挂死，改走封装
 
 QUICK = "--quick" in sys.argv
 INCREMENTAL = "--incremental" in sys.argv
@@ -72,12 +78,20 @@ def resolve_end():
     return today.isoformat()
 
 
+def _raw_query_all_stock(bs, ds):
+    """兜底：bs_session 无 query_all_stock 封装时，裸调但包进超时护栏（防挂死）。"""
+    from analysis.net_guard import network_timeout_guard
+    import baostock as _bs
+    with network_timeout_guard(30):
+        return _bs.query_all_stock(day=ds)
+
+
 def get_a_stock_universe(bs, day):
     """沪深 A 股代码列表；day 非交易日/无数据时逐日回退（最多 12 天）。"""
     d = date.fromisoformat(day)
     for _ in range(12):
         ds = d.isoformat()
-        rs = bs.query_all_stock(day=ds)
+        rs = _raw_query_all_stock(bs, ds)
         codes = []
         while rs.error_code == "0" and rs.next():
             r = rs.get_row_data()
@@ -93,10 +107,12 @@ def fetch_close(bs, code, start, end):
     """单只日线 close（不复权），返回 {date: close}。重试 3 次，失败可见。"""
     for _try in range(3):
         try:
-            rs = bs.query_history_k_data_plus(
+            rs = bs_session.query_history_k_data_plus(
                 code, "date,close,volume", start_date=start, end_date=end,
                 frequency="d", adjustflag="3",
             )
+            if rs is None:
+                raise RuntimeError("bs_session 登录失败/查询返回 None")
             rows = []
             while rs.error_code == "0" and rs.next():
                 rows.append(rs.get_row_data())
@@ -177,13 +193,11 @@ def save_merged(out):
 
 
 def main():
-    import baostock
-    lg = baostock.login()
-    if lg.error_code != "0":
-        print(f"登录失败 {lg.error_msg}")
+    if not bs_session.ensure_login():
+        print("登录失败（bs_session.ensure_login 返回 False）")
         return 1
     end = resolve_end()
-    codes, universe_day = get_a_stock_universe(baostock, end)
+    codes, universe_day = get_a_stock_universe(None, end)
     if QUICK:
         codes = codes[:200]
     only_after = None
@@ -202,8 +216,8 @@ def main():
             print("[incremental] 无存量，退化为全量重建")
     print(f"待拉股票 {len(codes)} 只（universe_day={universe_day}，窗口 {start}~{end}）", flush=True)
     t0 = time.time()
-    breadth = build(baostock, codes, start, end, only_after=only_after)
-    baostock.logout()
+    breadth = build(None, codes, start, end, only_after=only_after)
+    bs_session.logout()
     print(f"耗时 {time.time() - t0:.0f}s，本次产出 {len(breadth)} 个交易日", flush=True)
     if INCREMENTAL and only_after and not breadth:
         print("[incremental] 无新增交易日（已最新），不写盘")
