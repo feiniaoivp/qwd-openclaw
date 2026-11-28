@@ -151,6 +151,29 @@ def settle(tdays):
         cb = closes[d0]
         e["settle_date"] = settle_date
         e["ret5"] = round(closes[settle_date] / cb - 1.0, 6)
+        # 实现成本视角（2026-11-28 增补，与 T+5 冻结口径并列）：
+        # 被拦卖出后仓位的实际离场 = 之后首笔 SELL 成交价；仍持有 → 最新收盘（未实现）。
+        # cost = (被拦价 − 实际离场价)/被拦价，正 = 政策烧钱。修正 T+5 口径的
+        # 「持有到 T+5」稻草人（实际组合有 030 防御层会提前离场，如巨化 11-17 30.67）。
+        try:
+            trades = json.load(open(os.path.join(WORKSPACE, "data", "portfolio_sim_trades.json"), encoding="utf-8"))
+            tl = trades if isinstance(trades, list) else trades.get("trades") or []
+            sells = [(x.get("date") or "", float(x.get("price") or 0)) for x in
+                     sorted(tl, key=lambda x: x.get("date") or "")
+                     if x.get("symbol") == e["symbol"] and (x.get("action") or x.get("side")) == "SELL"
+                     and (x.get("date") or "") > d0]
+            if sells:
+                px, pd_ = sells[0][1], sells[0][0]
+                realized = True
+            else:
+                px, pd_, realized = closes[settle_date], settle_date, False
+            if cb > 0 and px > 0:
+                e["actual_exit_price"] = px
+                e["actual_exit_date"] = pd_
+                e["realized"] = realized
+                e["policy_cost"] = round((cb - px) / cb, 6)
+        except Exception as ex:
+            print(f"⚠️ [tier-sell] 实现成本计算失败 {e['symbol']}: {ex}")
         win = [closes[d] for d in tdays[i0:i0 + HORIZON + 1] if d in closes]
         if lows:  # 真实 low 口径（更诚实），缺 low 的日子退回 close
             win_low = [lows.get(d, closes[d]) for d in tdays[i0:i0 + HORIZON + 1] if d in closes]
