@@ -32,3 +32,9 @@
   1. daily-premarket-analysis-cmd：consecErrors=5，premarket_pipeline.py 超时(SIGTERM ~30min)，next 周一 06:00。
   2. daily-a-share-telegram-push：consecErrors=3，close_scan_v2 超时(>720s) 晚间数据源慢，2026-11-27 收盘扫描未完成（诊断标注"请人工补跑"），next 周一 18:30。
 - 处理：非 urgent（周末无市，下轮自动重试），静默窗口不对外推送；已记日志待周一晨报核实是否自愈。
+
+## 2026-11-28 20:22 心跳 — blogwatcher 4×404 已治本
+- cron 84 job 复扫：除 blogwatcher-health-check 外沿用已知签名（premarket ce5 / daily-push ce3 / breadth-weekly ce4，next 11-30 或 12-05；周末无开盘链路）。
+- 🔧 blogwatcher-health-check(dbaf7fb3) ce=2 → 实核 4 条 feed 404 死链：金十数据快讯(www.jin10.com/flash)、FT中文网镜像(news.google.com/rss/search 裸端点)；cnblogs 偶发 EOF 瞬态。
+- 处置：DB 备份后 remove 2 条死源、add 2 条 Google 新闻镜像替代（金十 61 条 / FT 100 条入库），手动 scan 13/13 全绿，重建缺失的 article_baseline.txt（首次复检的 "only 9/13" 即因 baseline 缺失误报），官方 healthcheck 复跑 SCAN_OK exit=0。
+- 验证点：21:05 自然 run。用户面影响为零（该 job delivery=none），仅记录不推送。
