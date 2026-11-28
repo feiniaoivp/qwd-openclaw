@@ -59,7 +59,7 @@ Corrections, insights, and knowledge gaps captured during development.
 - See Also: ERR-20261006-PM ops.silent-orchestrator-misjudged-as-hang (同主题：表面状态不可信,需看真实执行/产出)
 **Status**: promoted (2026-10-09/2026-10-10)
 **Promoted**: AGENTS.md「🧠 教训固化原则 · 配套铁律」(2026-10-09 Source: .learnings/LEARNINGS.md#cron.silent-noop-fake-ok)；2026-10-10 维护补强：cron 真健康判定 + 长任务产出落盘/孤儿进程防护
-- Recurrence-Count: 3
+- Recurrence-Count: 3 [Promoted] (2026-10-09/2026-10-10 → AGENTS.md「🧠 教训固化原则 · 配套铁律」)
 - First-Seen: 2026-09-29
 - Last-Seen: 2026-10-06
 

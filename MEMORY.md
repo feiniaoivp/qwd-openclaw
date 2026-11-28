@@ -31,6 +31,7 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **2026-06-29:** Utilized parallel processing via sessions_spawn to efficiently analyze multiple stocks, significantly reducing total computation time.
 
 ### Lessons Learned
+- [2026-11-28] 🔴 memory_search 报 `index sources changed` 的修复口诀：**改配置 + 重启 gateway 即可对齐，无需重建索引**。根因 = `rememberAcrossConversations=true` 让 sources 含 sessions，与索引 meta `sources:["memory"]` 不匹配；热重载不刷新进程内 memory 工具闭包 config，必须 SIGUSR2 重启。重启后检索立即恢复（无 embedding 费用）。在线无 reindex 入口（`memory.status` 仅 health；CLI `memory index` offline-only）。源: memory/2026-11-28.md。
 - [2026-11-18] 🔴 外部 API 常驻连接可能发生「静默挂死」(sock_recv/internal_select 永久阻塞) 导致长任务进程僵死且 CPU≈0。根因是第三方库内部建连早于全局超时设置或绕过了超时护栏。**规约：所有被循环/回测反复调用的「刷新/取数」函数，必须在函数体内自带 `with network_timeout_guard(<sec>)`，不能只靠进程级默认值；诊断挂死用 `/usr/bin/sample <pid> 5` 看真实栈。** 源: memory/2026-11-18.md。
 - [2026-11-17] 🔴 监控推送判重必须区分「状态翻转」与「文案抖动」。文案中包含动态时间戳（如「滞后 21.4h」）会导致 `detail != prev` 恒真，从而在状态未变更时触发重复推送。**规约：非致命告警（Warning 及以下）应引入「软状态」记忆，仅在状态等级翻转或首次出现时推送；仅对 Critical 类真滞后保持「变化即推」。** 源: memory/2026-11-17.md。
 
