@@ -68,6 +68,16 @@ def main():
         r = subprocess.run([sys.executable, os.path.join(WORKSPACE, "analysis", "signal_scoring.py")],
                            capture_output=True, text=True, timeout=600)
         out = (r.stdout or "") + (r.stderr or "")
+        # 🔴 2026-11-29：L3 子进程输出必须落盘（append），否则影子台账/结算等内部
+        # 告警被 capture_output 黑洞吞掉（11-13 批 T+5 结算延迟 12 个交易日，
+        # 根因无法追认的直接原因）。append 模式，带分隔头。
+        try:
+            _l3log = os.path.join(WORKSPACE, "logs", "signal_scoring_last.log")
+            with open(_l3log, "a", encoding="utf-8") as _f:
+                _f.write(f"\n===== L3 RUN {__import__('datetime').datetime.now().strftime('%F %T')} rc={r.returncode} =====\n")
+                _f.write(out)
+        except OSError as _e:
+            print(f"⚠️ L3 日志落盘失败(不阻断): {_e}")
         # 解析候选数
         import re
         m = re.search(r"L3 候选: (\d+) 只 \(门槛后\) / 全池 (\d+)", out)
