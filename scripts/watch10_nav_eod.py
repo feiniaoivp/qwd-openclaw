@@ -233,20 +233,20 @@ def main():
         print("[watch10-nav] 非交易日，跳过")
         return 0
     state = load_state()
-    raw = fetch_quotes(STOCKS)
-    if not raw:
-        log("⚠️ 行情获取失败，本轮跳过（不用空数据推进 NAV）")
-        return 0
+    # 取行情 = config 名单 ∪ NAV 持仓（名单轮换后，轮出持仓仍需逐日标记，防市值退化为入场价）
     # 🔴 2026-11-28 修复：fetch_quotes 返回键 = 带前缀 sina 符号（sz002563），
     # 而 apply_day 按裸代码（002563）查找 → 永远查空 → 入场顺延 8 个交易日
     # （cron 全绿假象）。键重映射为裸代码；selftest 用裸代码键从未暴露此契约错配。
-    # 取行情 = config 名单 ∪ NAV 持仓（名单轮换后，轮出持仓仍需逐日标记，防市值退化为入场价）
     fetch_list = list(STOCKS)
     have = {s["code"] for s in STOCKS}
     for c, p in (state.get("positions") or {}).items():
         if c not in have:
             pre = "sh" if c.startswith(("6", "9")) else "sz"
             fetch_list.append({"code": c, "name": p.get("name", ""), "sina": pre + c})
+    raw = fetch_quotes(fetch_list)
+    if not raw:
+        log("⚠️ 行情获取失败，本轮跳过（不用空数据推进 NAV）")
+        return 0
     sina_by_code = {s["code"]: s["sina"] for s in fetch_list}
     quotes = {c: raw[sina] for c, sina in sina_by_code.items() if sina in raw}
     held_missing = [c for c in (state.get("positions") or {}) if c not in quotes]
