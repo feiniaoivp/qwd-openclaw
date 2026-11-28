@@ -120,7 +120,10 @@ def apply_day(state, today, quotes):
                 notes.append(f"入场 {s['name']}({c}) {sh}股 @ {px}")
             state["entered"] = True
             state["entry_date"] = today
-        return state, notes
+        # 入场日：跳过止损检查（T+0 无止损语义），但落入估值行（NAV 基准）
+        skip_stops = True
+    else:
+        skip_stops = False
 
     # ── 2. 执行昨日排程的次日开盘单 ──
     pending = state.get("pending") or {}
@@ -143,7 +146,7 @@ def apply_day(state, today, quotes):
     state["pending"] = pending
 
     # ── 3. 当日收盘止损判定 ──
-    for c, pos in list(state["positions"].items()):
+    for c, pos in (list(state["positions"].items()) if not skip_stops else []):
         q = quotes.get(c) or {}
         close = q.get("price") or 0
         if close <= 0:
@@ -161,9 +164,13 @@ def apply_day(state, today, quotes):
     mv = sum(p["shares"] * ((quotes.get(c) or {}).get("price") or p["entry_price"])
              for c, p in state["positions"].items())
     nav = state["cash"] + mv
-    state.setdefault("nav_history", []).append(
-        {"date": today, "nav": round(nav, 2), "cash": round(state["cash"], 2),
-         "n_positions": len(state["positions"])})
+    hist = state.setdefault("nav_history", [])
+    row = {"date": today, "nav": round(nav, 2), "cash": round(state["cash"], 2),
+           "n_positions": len(state["positions"])}
+    if hist and hist[-1].get("date") == today:
+        hist[-1] = row  # 同日重算覆盖（权益快照同款去重）
+    else:
+        hist.append(row)
     return state, notes
 
 
@@ -226,10 +233,25 @@ def main():
         print("[watch10-nav] 非交易日，跳过")
         return 0
     state = load_state()
-    quotes = fetch_quotes(STOCKS)
-    if not quotes:
+    raw = fetch_quotes(STOCKS)
+    if not raw:
         log("⚠️ 行情获取失败，本轮跳过（不用空数据推进 NAV）")
         return 0
+    # 🔴 2026-11-28 修复：fetch_quotes 返回键 = 带前缀 sina 符号（sz002563），
+    # 而 apply_day 按裸代码（002563）查找 → 永远查空 → 入场顺延 8 个交易日
+    # （cron 全绿假象）。键重映射为裸代码；selftest 用裸代码键从未暴露此契约错配。
+    # 取行情 = config 名单 ∪ NAV 持仓（名单轮换后，轮出持仓仍需逐日标记，防市值退化为入场价）
+    fetch_list = list(STOCKS)
+    have = {s["code"] for s in STOCKS}
+    for c, p in (state.get("positions") or {}).items():
+        if c not in have:
+            pre = "sh" if c.startswith(("6", "9")) else "sz"
+            fetch_list.append({"code": c, "name": p.get("name", ""), "sina": pre + c})
+    sina_by_code = {s["code"]: s["sina"] for s in fetch_list}
+    quotes = {c: raw[sina] for c, sina in sina_by_code.items() if sina in raw}
+    held_missing = [c for c in (state.get("positions") or {}) if c not in quotes]
+    if held_missing:
+        log(f"⚠️ 持仓行情缺失（估值将退化为入场价）: {held_missing}")
     from datetime import datetime
     today = datetime.now().strftime("%Y-%m-%d")
     state, notes = apply_day(state, today, quotes)
@@ -241,9 +263,15 @@ def main():
     ret = ((nav if nav is not None else NOTIONAL) / NOTIONAL - 1) * 100
     nav_s = f"{nav:,.0f}" if nav is not None else "N/A"
     ret_s = f"{ret:+.2f}" if nav is not None else "N/A"
-    print(f"📈 [watch10-NAV] {today} NAV {nav_s} ({ret_s}%) | 持仓 {last.get('n_positions')}/10")
-    for n in notes:
-        print("  ", n)
+    line = f"{today} NAV {nav_s} ({ret_s}%) | 持仓 {last.get('n_positions')}/{len(STOCKS)} | " + " ; ".join(notes) if notes else f"{today} NAV {nav_s} ({ret_s}%) | 持仓 {last.get('n_positions')}/{len(STOCKS)}"
+    print(f"📈 [watch10-NAV] {line}")
+    # stdout-only 教训：关键状态必须落文件日志（stdout 进 cron run 无人消费）
+    try:
+        with open(os.path.join(WORKSPACE, "logs", "watch10_nav.log"), "a", encoding="utf-8") as f:
+            from datetime import datetime as _dt
+            f.write(f"{_dt.now().strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+    except Exception:
+        pass
     return 0
 
 
