@@ -24,6 +24,8 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+import numpy as np
+
 from analysis.service import get_trading_days  # 交易日 SSOT
 
 SUPPRESS_PATH = os.path.join(WORKSPACE, "data", "tier_suppressed_signals.jsonl")
@@ -39,7 +41,39 @@ def _bak(path):
         shutil.copy2(path, path + ".bak")
 
 
-def load_suppressed_sells():
+def _position_timeline():
+    """从成交流水重建每 symbol 的 {date: 收盘后持股}——空仓幻影过滤的依据。"""
+    tp = os.path.join(WORKSPACE, "data", "portfolio_sim_trades.json")
+    tl = []
+    if os.path.exists(tp):
+        try:
+            d = json.load(open(tp, encoding="utf-8"))
+            tl = d if isinstance(d, list) else d.get("trades") or []
+        except Exception:
+            tl = []
+    timeline = {}
+    shares = {}
+    for x in sorted(tl, key=lambda x: x.get("date") or ""):
+        sym = x.get("symbol")
+        act = x.get("action") or x.get("side")
+        sh = x.get("shares") or 0
+        shares[sym] = shares.get(sym, 0) + (sh if act == "BUY" else -sh)
+        timeline.setdefault(sym, {})[x.get("date")] = shares[sym]
+    return timeline
+
+
+def _held_eod(timeline, sym, d):
+    tl = timeline.get(sym) or {}
+    last = 0
+    for td in sorted(tl):
+        if td <= d:
+            last = tl[td]
+        else:
+            break
+    return last > 0
+
+
+def load_suppressed_sells(timeline=None):
     """读取 tier1 被拦卖出，按 (date, symbol) 去重取当日最后一条。"""
     if not os.path.exists(SUPPRESS_PATH):
         return []
@@ -59,8 +93,16 @@ def load_suppressed_sells():
             if not key[0] or not key[1]:
                 continue
             seen[key] = r  # 后写覆盖 = 当日最后一条
-    return [dict(date=k[0], symbol=k[1], **{kk: v.get(kk) for kk in ("name", "orig_reason", "price")})
-            for k, v in sorted(seen.items())]
+    out = []
+    for k, v in sorted(seen.items()):
+        rec = dict(date=k[0], symbol=k[1], **{kk: v.get(kk) for kk in ("name", "orig_reason", "price")})
+        # 🔴 v2 空仓幻影过滤（2026-11-29）：tier1 过滤对无持仓信号也留痕——
+        # 空仓时的「被拦卖出」没有真实反事实（仓位不存在，执行卖出=无操作），
+        # 计入政策成本会双向污染（上涨期假省钱/下跌期假烧钱）。57/80 曾是幻影。
+        if timeline is not None and not _held_eod(timeline, rec["symbol"], rec["date"]):
+            rec["phantom"] = True
+        out.append(rec)
+    return out
 
 
 def _csv_for(code):
@@ -106,9 +148,14 @@ def load_closes(code):
     return out_c, out_l
 
 
-def settle(tdays):
-    """对台账未结算条目做 T+5 结算（价格齐才结，否则保持 pending）。"""
-    ledger = {"meta": {"note": "tier1 择时卖出抑制台账（轨道4）；ret5/maxdd5 相对被拦日收盘",
+def settle(tdays, timeline=None):
+    """对台账未结算条目做 T+5 结算（价格齐才结，否则保持 pending）。
+
+    v2（2026-11-29）：①空仓幻影过滤（phantom=true 不入账）②episode 归组
+    （同股连续交易日拦截=同一经济事件，episode_first=true 的首日记录参与统计）。
+    """
+    ledger = {"meta": {"note": "tier1 择时卖出抑制台账（轨道4）；ret5/maxdd5 相对被拦日收盘；"
+                       "v2: phantom 过滤 + episode 归组 + policy_cost 实现成本",
                        "horizon": HORIZON},
               "entries": []}
     if os.path.exists(LEDGER_PATH):
@@ -118,12 +165,14 @@ def settle(tdays):
         except Exception:
             pass
     have = {(e.get("date"), e.get("symbol")): e for e in ledger["entries"]}
-    sup = load_suppressed_sells()
+    sup = load_suppressed_sells(timeline)
     added = 0
     for rec in sup:
         key = (rec["date"], rec["symbol"])
         if key in have:
             continue
+        if rec.get("phantom"):
+            continue  # 空仓拦截：无真实反事实，不入账
         closes, lows = load_closes(rec["symbol"])
         cb = closes.get(rec["date"]) if closes else None
         if cb is None:  # 无价格数据（非 watchlist 或窗口外）→ 跳过不入账
@@ -191,7 +240,8 @@ def settle(tdays):
         json.dump(ledger, f, ensure_ascii=False, indent=1)
     os.replace(tmp, LEDGER_PATH)
     return {"total": len(ledger["entries"]), "added": added, "settled": settled_n,
-            "pending": sum(1 for e in ledger["entries"] if not e.get("settled"))}
+            "pending": sum(1 for e in ledger["entries"] if not e.get("settled")),
+            "_entries": ledger["entries"], "_ledger_obj": ledger}
 
 
 def main():
@@ -199,18 +249,52 @@ def main():
     if not tdays:
         print("⚠️ [tier-sell] 交易日历不可得，跳过结算")
         return 0
-    st = settle(tdays)
-    print(f"📊 [tier-sell] 台账 {st['total']} 条 | 新增 {st['added']} | 本轮结算 {st['settled']} | 未结算 {st['pending']}")
-    settled = []
-    if os.path.exists(LEDGER_PATH):
-        settled = [e for e in json.load(open(LEDGER_PATH, encoding="utf-8")).get("entries", []) if e.get("settled")]
-    if settled:
-        rs = [e["ret5"] for e in settled if e.get("ret5") is not None]
-        if rs:
-            rs_sorted = sorted(rs)
-            med = rs_sorted[len(rs_sorted) // 2]
-            print(f"   已结算 {len(rs)} 条 | 持仓后续 T+5 中位 {med:+.2%} | 区间 [{min(rs):+.2%}, {max(rs):+.2%}]")
-            print("   （中位为正 = tier1 政策省钱；为负 = 政策在烧钱 → 详见 DECISION_CALENDAR 轨道 4）")
+    timeline = _position_timeline()
+    st = settle(tdays, timeline)
+
+    # ── 存量条目 phantom 回填 + episode 归组（v2 口径，幂等）──
+    tpos = {d: i for i, d in enumerate(tdays)}
+    ents = sorted(st.get("_entries") or [], key=lambda e: (e.get("symbol") or "", e.get("date") or ""))
+    n_phantom = 0
+    prev_sym, prev_idx = None, -10
+    for e in ents:
+        if not e.get("phantom"):
+            e["phantom"] = not _held_eod(timeline, e.get("symbol"), e.get("date"))
+        if e.get("phantom"):
+            n_phantom += 1
+            continue
+        i = tpos.get(e.get("date"), 0)
+        if e.get("symbol") != prev_sym or i - prev_idx > 1:
+            e["episode"] = f"{e['symbol']}#{e['date']}"
+            e["episode_first"] = True
+        else:
+            e["episode"] = f"{prev_sym}#{ep_start}" if False else None
+            e["episode_first"] = False
+            e["episode"] = None
+        if e.get("episode_first"):
+            prev_sym, prev_idx, ep_start = e.get("symbol"), i, e.get("date")
+        else:
+            prev_sym, prev_idx = e.get("symbol"), i
+
+    # 原子写回（.bak 先行）
+    _bak(LEDGER_PATH)
+    tmp = LEDGER_PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(st.get("_ledger_obj") or {"entries": ents}, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, LEDGER_PATH)
+
+    valid = [e for e in ents if not e.get("phantom")]
+    eps = [e for e in valid if e.get("episode_first")]
+    n_phantom = sum(1 for e in ents if e.get("phantom"))
+    print(f"📊 [tier-sell v2] 台账 {len(ents)} 条 | 有效 {len(valid)} | 幻影标记 {n_phantom} | 独立事件 {len(eps)}")
+    if eps:
+        m_t5 = float(np.median([e["ret5"] for e in eps if e.get("ret5") is not None])) if any(e.get("ret5") is not None for e in eps) else None
+        pcs = [e["policy_cost"] for e in eps if e.get("policy_cost") is not None]
+        m_pc = float(np.median(pcs)) if pcs else None
+        t5_s = f"{m_t5:+.2%}" if m_t5 is not None else "—"
+        pc_s = f"{m_pc:+.2%}" if m_pc is not None else "—"
+        print(f"   冻结口径 T+5（episode 首拦 median）: {t5_s} | 实现成本（被拦价 vs 实际离场）: {pc_s}")
+        print(f"   （双指标均为正 = tier1 拦截在烧钱；负 = 省钱。正式裁决按日聚类 CI，见 DECISION_CALENDAR 轨道 4）")
     return 0
 
 

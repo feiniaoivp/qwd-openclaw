@@ -54,6 +54,15 @@ trades_audit 216 条中：tier 门卖侧拦截 8 个交易日 **46 条**（每�
 数据源 = data/tier_suppressed_signals.jsonl（已含 date/symbol/from_action/orig_reason/price，零新增 hook）。
 cooling 悔恨度台账**不建**（零触发，会饿死；未来首次触发时再议）。
 
+**口径 v3（2026-11-29 冻结，落地于 tier_sell_settle.py v2）**：三缺陷治理——
+①空仓幻影过滤（持仓时间线 from 成交流水，phantom 标记不入账：57/80 曾是幻影）；
+②episode 归组（同股连续交易日拦截 = 同一经济事件，episode_first 首拦参与统计）；
+③双指标并列：冻结口径 T+5 ret5 与实现成本 policy_cost（被拦价 vs 实际离场价——
+修正「持有到 T+5」稻草人，实际组合有 030 防御层提前离场）。
+首批 v2 读数（11-28）：有效 30 / 幻影 84 / 独立事件 7；T+5 首拦中位 **-1.78%** vs
+实现成本中位 **+2.08%**——双指标方向背离（T+5 说烧钱、实现成本说小烧但被中芯 −23% 大赚拉平 mean），
+**n=7 不能定罪**，样本积累后按日聚类 CI 开庭。
+
 ## 轨道 2：tail-decay K30→K15 收缩激活
 
 **判据（沿用 11-12 预注册，SSOT：filter_config {enabled, 12.78, contract_k15, observe_only}）**：
