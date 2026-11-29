@@ -245,6 +245,32 @@ def main():
     bs_session.logout()
     print(f"耗时 {time.time()-t0:.0f}s，数据湖命中 {lake_hit}，baostock 补拉 {bs_cnt}，本次产出 {len(breadth)} 个交易日")
     
+    # 口径跳变校验（2026-11-29 修复）：数据湖只覆盖 universe/daily 子集（约 840 只，
+    # 且末根 K 线滞后 1 天），据此产出的交易日 total 会系统性偏小（实测 11-27 仅 33 只，
+    # 一度被写进历史污染门控情绪维）。门槛=前 5 个已录交易日的 total 中位数，低于其 40%
+    # 即视为口径不足（容忍 11-09 那次 5504→1331 的历史底座切换，不做回溯清洗）。
+    if breadth:
+        _old = {}
+        if os.path.exists(OUT):
+            with open(OUT, encoding="utf-8") as f:
+                _old = json.load(f)
+        prior = sorted(d for d in _old if not only_after or d <= only_after)[-5:]
+        pri = sorted(_old[d].get("total", 0) for d in prior if _old[d].get("total"))
+        base = pri[len(pri)//2] if pri else 0
+        ok = {}
+        for dt in sorted(breadth):
+            t = breadth[dt].get("total", 0) or 0
+            if base and t < base * 0.4:
+                print(f"[guard] {dt} total={t} < 前5日中位 {base} 的 40%，口径不足，跳过", file=sys.stderr)
+                continue
+            ok[dt] = breadth[dt]
+            base = t
+        if len(ok) != len(breadth):
+            breadth = ok
+            if not breadth:
+                print("[guard] 无合规交易日可写，本次不写盘（全市场口径请用 market_breadth_builder.py）", file=sys.stderr)
+                return 2
+
     if INCREMENTAL and only_after and not breadth:
         print("[incremental] 无新增交易日（已最新），不写盘")
         return 0

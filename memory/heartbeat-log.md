@@ -44,3 +44,8 @@
 - 🔧 self-improving-scan 报「no recorded inference account」（payload.model=glm-5.3-flash@nvidia 无账户）→ `cron edit 8e333f56 --model deepseek/deepseek-chat@deepseek:default`，复核 payload.model 已落库 ✓，nextRun 11:21。
 - 其余 3 个为已知签名（晚间数据源超时/close_scan exit 1，周末无市，nextRun 均周一非逾期），沿用 11-28 记录待周一自动重试验证。
 - 更新时间: 2026-11-29 05:58
+
+## 2026-11-29 09:06 心跳 — 11-27 收盘扫描已补跑
+- 85 job 扫描：4 error — heartbeat-main 自身 08:48 超时（本轮自然续跑，无需处置）；premarket ce5 / daily-push ce3 / breadth-weekly ce4 均已知数据源超时签名。
+- 🔧 daily-a-share-telegram-push 11-27 缺口补跑成功：daily_push.py exit=0，产物 2026-11-27_close_scan.md/.json + close_scan_2026-11-27.json 落盘（数据日期 11-27，33涨3跌），TG 推送 True。补跑耗时 5m39s，晚间数据源慢属时段性。
+- 待周一 11-30 18:30 自然 run 验证自愈；premarket 06:00 同批观察。
