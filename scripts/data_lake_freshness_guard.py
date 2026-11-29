@@ -31,14 +31,33 @@ DATA_DIR = os.path.join(WORKSPACE, "data", "stock_data")
 # （全仓无写入方，停 11-04 误报滞后10d）；生产模拟盘 state = portfolio_sim_state.json
 # （portfolio_core.STATE_FILE，每日 15:40 cron 写）。与 data_source_sentry 对齐。
 STATE_FILE = os.path.join(WORKSPACE, "data", "portfolio_sim_state.json")
-ALERT_THRESHOLD_HOURS = 24  # 超过24小时未更新则告警
+# 2026-11-29 废弃自然钟阈值（原 ALERT_THRESHOLD_HOURS=24 / diff_days>1）：
+# 周末/节后首个工作上午必误报（数据湖写入方只在交易日 16:00 跑，
+# 周日 07:00 最新=周五、自然钟 2d，实际交易日滞后 0）。
+# 滞后判定统一改按交易日历 SSOT，见 _expected_csv_date / check_csv_freshness。
+
+def _expected_csv_date(now_dt, tdays):
+    """数据湖 CSV 应有的最新日期（交易日口径）。
+
+    写入方 data-lake-daily-incremental / watchlist-data-lake-incremental
+    均为交易日 16:00 cron，故：
+    - 今天是交易日且已过 16:00 → 期望今天
+    - 否则（非交易日 / 交易日 16:00 前）→ 期望最近一个交易日
+    """
+    today = now_dt.strftime("%Y-%m-%d")
+    if today in tdays and now_dt >= now_dt.replace(hour=16, minute=0, second=0, microsecond=0):
+        return today
+    prior = [d for d in tdays if d < today]
+    return prior[-1] if prior else None
 
 def check_csv_freshness():
     """检查关注池所有股票的 CSV 文件内容最新日期（读取 date 列）"""
     stale_stocks = []
     now = datetime.now()
+    tdays = get_trading_days()  # 交易日 SSOT（2026-11-29 CSV 滞后改交易日口径）
+    expected = _expected_csv_date(now, tdays)
     
-    print(f"🔍 检查数据湖新鲜度... (关注池: {len(WATCHLIST)} 只)")
+    print(f"🔍 检查数据湖新鲜度... (关注池: {len(WATCHLIST)} 只, 应≥{expected})")
     
     for sym, name in WATCHLIST.items():
         file_path = os.path.join(DATA_DIR, f"{sym}.csv")
@@ -63,10 +82,13 @@ def check_csv_freshness():
             stale_stocks.append(f"{name}({sym}) [读取失败: {type(e).__name__}]")
             continue
         
-        # 计算与当前的天数差（仅交易日差估算用自然日，精确版留给交易日历）
-        diff_days = (now.date() - last_date.date()).days
-        if diff_days > ALERT_THRESHOLD_HOURS // 24:
-            stale_stocks.append(f"{name}({sym}) [内容滞后 {diff_days}d, 最新 {last_date.strftime('%Y-%m-%d')}]")
+        # 2026-11-29：滞后按交易日计（与 _sim_state_stale 同口径），
+        # 非交易日/交易日 16:00 前 expected=最近交易日，周末不再误报。
+        last_str = last_date.strftime("%Y-%m-%d")
+        if expected is not None and last_str < expected:
+            lag = sum(1 for d in tdays if last_str < d <= expected)
+            if lag >= 1:
+                stale_stocks.append(f"{name}({sym}) [内容滞后 {lag} 个交易日, 最新 {last_str}, 应≥{expected}]")
             
     return stale_stocks
 
