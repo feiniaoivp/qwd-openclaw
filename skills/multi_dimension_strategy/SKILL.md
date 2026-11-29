@@ -1,3 +1,8 @@
+---
+name: multi-dimension-strategy
+description: "A-share quantitative trading strategy combining MA trend, MACD momentum, RSI overbought/oversold filters, and a 5% hard stop-loss."
+---
+
 # 多维度量化策略 (Multi-Dimension Quantitative Strategy)
 
 这是一个融合趋势、动量和超买超卖指标的量化交易策略技能。该策略设计用于A股市场，结合了多个技术指标来生成买卖信号，并包含风险控制机制。
