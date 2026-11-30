@@ -49,3 +49,44 @@
 - 85 job 扫描：4 error — heartbeat-main 自身 08:48 超时（本轮自然续跑，无需处置）；premarket ce5 / daily-push ce3 / breadth-weekly ce4 均已知数据源超时签名。
 - 🔧 daily-a-share-telegram-push 11-27 缺口补跑成功：daily_push.py exit=0，产物 2026-11-27_close_scan.md/.json + close_scan_2026-11-27.json 落盘（数据日期 11-27，33涨3跌），TG 推送 True。补跑耗时 5m39s，晚间数据源慢属时段性。
 - 待周一 11-30 18:30 自然 run 验证自愈；premarket 06:00 同批观察。
+
+## 2026-11-29 13:49 心跳 — 无变化
+- cron 84 job：3 error 全为已知签名（premarket ce5 / daily-push ce3 均 next 11-30；breadth-weekly ce4 next 12-05），无 nextRun 逾期。
+- 网络 TG 直连 302 正常；无新告警、无用户面事项。周日无开盘链路，不推送。
+
+## 2026-11-29 21:55 心跳 — rsshub-health-check 超时阈值治本
+- cron 84 job：4 error（rsshub-health-check ce=1 为新增窗口；premarket ce5 / daily-push ce3 next 11-30；breadth-weekly ce4 next 12-05 均已知签名，零 nextRun 逾期）。
+- 🔍 rsshub 21:45 run exit 1（dur 64s）：7 条路由仅财联社深度通过，其余 6 条 `localhost:1200 Read timed out(timeout=10)`。直探路由实证：strategyreport 8.2s / macresearch 9.3s / brokerreport 2.8s / industry 0.01s，均 200 有效 XML → RSSHub 服务健康（:1200 LISTEN，根路径 200），失败为单次 10s 硬超时对东财冷缓存首拉余量不足的误报，非真故障。
+- 🔧 scripts/rsshub_health_check.py check_route 改「10s 首次 + 30s 重试一次」（死链 404 仍即刻判定，不吞故障）；备份 .bak.20261129_2155。手动复跑：7/7 通过，RC=0，未触发 TG 告警。
+- 验证点：22:15 自然 run ok 即销案。周日无开盘链路，不推送用户。
+- 更新时间: 2026-11-29 21:55
+
+## 2026-11-30 09:2x 心跳 — auction-feed 挂死已修 + 竞价链路补跑
+- 09:15 auction-feed-0915 进程挂死 10min+（pytdx get_security_quotes 卡在断 socket 读；`with ThreadPoolExecutor` 的 shutdown(wait=True) 抵消了 future.result(timeout=8) 的保护 → 主线程被 join 拖死，快照不落盘）。auction-analyze/signal-push 若自然跑会读 11-27 旧快照+发旧信号。
+- 🔧 修复 analysis/auction_feed.py：executor.shutdown(wait=False)（备份 .bak.20261130_0923）；mock 卡死接口实测 8.0s 返回超时告警，不再挂。
+- 🔧 09:25:10 新浪实时重建 2026-11-30_9_25.json（27只；发现 hq.sinajs.cn 走 7890 代理时竞价时段返回 0 值，需 NO_PROXY=*）；09:25 手工跑 auction_analyze + auction_signal_push（TG ok=True）。
+- 竞价概况：10涨15跌2平，竞价额 6.91 亿（217.9% 量能），半导体中军领涨 长电科技 +4.62%/通富微电 +4.16%（量比 523%/366%）；弱侧 安达维尔 −2.23%、中芯国际 −1.00%。
+- cron 84 job：2 error 沿用已知签名（daily-a-share-telegram-push ce3 next 18:30 / breadth-history-weekly ce4 重启中断 next 12-05），零 nextRun 逾期。
+- 验证点：2026-12-01 09:15 auction-feed 自然 run 正常落盘即销案。
+
+## 2026-11-30 17:13 心跳 — 失败集旋转核对
+- cron 84 enabled，5 error：blogwatcher-health-check ce3 / daily-a-share-telegram-push ce3 / data-lake-daily-incremental ce1 / watchlist-data-lake-incremental ce1 / breadth-history-weekly ce4。proactivity-review、self-improving-scan、daily-premarket-analysis-cmd 已恢复 ok。零 nextRun 逾期。
+- 🔍 blogwatcher-health-check 手动复跑 = SCAN_OK exit 0（13 feed 全绿）→ ce3 为历史残留，下一轮 18:05 自然清零。
+- 🔍 data-lake ×2：baostock 实测 2026-11-30 行=0（数据未出），脚本把「无新数据」计入 failed → exit 1 是**设计口径问题**（当日 16:00 数据未出即必败）；非数据丢失。CSV 最新 11-27 齐全。建议后续把「目标日无数据」降级为 skip 而非 failed。
+- daily-a-share-telegram-push ce3 = 已知晚间 close_scan 超时签名（11-25/26/27 各 720s exit 1），next 今日 18:30 自然重试。
+- breadth-history-weekly：11-29 08:55 run 实际完成产出（落盘 644 天至 2026-11-27）但被 gateway 重启 abort 计 error；前 3 次 3600s 超时为全市场 5505 只拉取耗时，已产出 quick 版兜底。非 urgent。
+- 更新时间: 2026-11-30 17:13
+
+## 2026-11-30 17:45 data-lake skip 口径修复（用户批准）
+- 修复 `scripts/update_data_lake_incremental.py`：「目标交易日数据未出」从 failed 改为 skip（返回 None），exit 仅由真失败决定。
+- 实测 17:4x 跑通：36 只全部更新 11-30 行（baostock 数据已发布），exit 0，耗时 104.8s；CSV 最新日全部 2026-11-30。
+- commit 见 git log；两个 data-lake cron（16:00）明日应恢复 ok。
+- 更新时间: 2026-11-30 17:45
+
+## 2026-11-30 19:45 — 情绪因子根因修复（commit bf72133）
+- **现象**：challenge_review 报告 3 只技术90强买（600036/000400/600312）被 fail_closed 压住，理由「情绪缺失: No tables found」
+- **根因链**（实证）：06:00 盘前 run_agent 调 check_buy → ① legu 实时源失败（盘前页面未更新无表格）→ ② 历史兜底只认「今日」条目，而今日条目要 15:10 capture 才落盘 → 06:00 时今日缺失 → score=None → fail_closed
+- **修复**：`_sentiment_from_history` 三级兜底——今日条目优先；今日缺失退到最新历史条目（通常 T-1），标注 stale=T-1；历史全空才返回 None（fail_closed 保留）。T-1 情绪对盘前决策合法（基于昨收，无前视）
+- **验证**：T-1 fallback 返回 score=96.4 且带 stale=T-1 标签 ✅；今日路径不变 ✅；空历史仍 None ✅；check_buy(600036, tech=90) → PASS buy_score=89.7 ✅
+- **commit**: bf72133
+- **效果**：明早 06:00 premarket run 即使实时源失败，也会用昨日情绪（标注 stale）放行强信号，不再系统性误杀
