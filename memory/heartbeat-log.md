@@ -90,3 +90,10 @@
 - **验证**：T-1 fallback 返回 score=96.4 且带 stale=T-1 标签 ✅；今日路径不变 ✅；空历史仍 None ✅；check_buy(600036, tech=90) → PASS buy_score=89.7 ✅
 - **commit**: bf72133
 - **效果**：明早 06:00 premarket run 即使实时源失败，也会用昨日情绪（标注 stale）放行强信号，不再系统性误杀
+
+## 2026-11-30 22:05 — data-lake 重跑幂等性修复（commit 8cb91d6）
+- **发现**：手动重跑 update_data_lake_incremental.py 时 36 只全「已是最新(2026-11-30)」但仍 exit 1（计入 失败36）
+- **根因**：`已是最新` 分支 return False（fail），而非 None（skip）——重跑/幂等场景被误判失败
+- **修复**：该分支改为 return None → 计入 跳过，exit 0
+- **commit**: 8cb91d6
+- **影响**：明天 12-01 16:00 两个 data-lake cron 无论 baostock 是否已发布、CSV 是否已最新，都 exit 0
