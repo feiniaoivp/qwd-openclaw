@@ -208,12 +208,14 @@ def run_and_push():
             cwd=WORKSPACE,
             capture_output=True,
             text=True,
-            # 2026-10-06: 实测 close_scan_v2 全池扫描 363.7s（资金流占 2m18s），
-            # 原写死 120s 导致 command cron 必超时。720s 留足余量且低于 job 级 900s。
-            timeout=720
+            # 2026-10-06: 实测 close_scan_v2 全池扫描 363.7s（资金流占 2m18s），原写死 120s 必超时。
+            # 2026-11-30: 晚间数据源系统性劣化，11-23/25/26/27 连续 4 次在 720s 内部超时 exit 1
+            # （cron 层未 SIGTERM，实测上限为 payload timeoutSeconds=1800s），故内部超时提至 1500s，
+            # 仍留 300s 余量低于 cron 层 1800s 上限。
+            timeout=1500
         )
     except subprocess.TimeoutExpired:
-        error_msg = f"❌ close_scan_v2 超时(>720s)，晚间数据源慢（{datetime.now().strftime('%Y-%m-%d')}）。今日收盘扫描未完成，请人工补跑。"
+        error_msg = f"❌ close_scan_v2 超时(>1500s)，晚间数据源慢（{datetime.now().strftime('%Y-%m-%d')}）。今日收盘扫描未完成，请人工补跑。"
         print(error_msg)
         try:
             send_with_retry(error_msg, parse_mode='')
