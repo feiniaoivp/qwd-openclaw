@@ -101,7 +101,8 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
         rows.append(rs.get_row_data())
     
     if not rows:
-        return False, "无新数据"
+        # 目标交易日数据尚未发布（如 16:00 跑、当日 K 线未出）→ skip，不算失败
+        return None, f"跳过: {target_date} 数据未出"
     
     # 读取现有数据并合并
     if os.path.exists(f):
@@ -151,19 +152,24 @@ def main():
     t0 = time.time()
     updated = 0
     failed = 0
+    skipped = 0
     
     for i, (code, sym) in enumerate(W36.items(), 1):
         ok, msg = update_one_stock(code, sym, force=args.force)
-        status = "✅" if ok else "❌"
-        print(f"  [{i}/{len(W36)}] {code} ({sym}): {status} {msg}")
-        if ok:
+        if ok is None:
+            status = "⏭️"
+            skipped += 1
+        elif ok:
+            status = "✅"
             updated += 1
         else:
+            status = "❌"
             failed += 1
+        print(f"  [{i}/{len(W36)}] {code} ({sym}): {status} {msg}")
     
     bs_session.logout()
     
-    print(f"\n📈 完成: 更新 {updated} 只, 失败 {failed} 只, 耗时 {time.time()-t0:.1f}s")
+    print(f"\n📈 完成: 更新 {updated} 只, 跳过 {skipped} 只, 失败 {failed} 只, 耗时 {time.time()-t0:.1f}s")
     return 0 if failed == 0 else 1
 
 
