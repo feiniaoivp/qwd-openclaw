@@ -94,24 +94,40 @@ class ResonanceGate:
 
     @staticmethod
     def _sentiment_from_history(last_err=None) -> dict:
-        """兕底：今日乐咕历史快照（legu_activity_capture 交易日收盘后落盘）。
-        仅当历史文件有**今日**条目且 up/down 完整时才可用——旧日期不算兜底（陈旧情绪≠当日情绪）。
-        缺今日条目 → score=None 传播（不静默填旧数据）。"""
+        """兜底：乐咕历史快照（legu_activity_capture 交易日 15:10 落盘）。
+        三级兜底（2026-11-30 修复「06:00 盘前 run 情绪恒缺失」事故链）：
+          tier1 优先**今日**条目（收盘后口径，与实时源一致）；
+          tier2 今日缺失时退到**最新历史条目**（通常是 T-1），标注 stale=T-1 ——
+                 06:00 盘前 run_agent 调用时，实时源失败（页面未更新无表格）且今日尚未落盘，
+                 旧逻辑在此直接 score=None → fail_closed 压住 3 只技术90强买（11-27/11-30 实证）；
+                 用 T-1 情绪虽陈旧，但盘前决策本就基于昨日收盘信息，时序合法（不构成前视）。
+          tier3 历史文件完全为空 → score=None 传播（不静默填旧数据）。"""
         from datetime import datetime as _dt
         hist_path = os.path.join(WORKSPACE, "data", "market_activity_legu_history.json")
         today = _dt.now().strftime("%Y-%m-%d")
         try:
             with open(hist_path, encoding="utf-8") as f:
                 hist = json.load(f)
+            # tier1: 今日条目
             rec = hist.get(today) or {}
+            stale = False
+            if not rec.get("up") or not rec.get("down"):
+                # tier2: 最新历史条目（T-1）
+                if hist:
+                    latest_key = max(hist.keys())
+                    rec = hist.get(latest_key) or {}
+                    stale = (latest_key != today)
             up, down = rec.get("up"), rec.get("down")
             if up is None or down is None or (up + down) <= 0:
-                raise RuntimeError("历史文件无今日完整条目")
+                raise RuntimeError("历史文件无完整条目")
             up_ratio = rec.get("up_ratio") or (up / (up + down))
             active_pct = rec.get("active_pct")
             active_norm = (active_pct / 100.0) if active_pct is not None else 0.5
             score = round(up_ratio * 70 + active_norm * 30, 1)
-            detail = f"历史文件兕底(source=legu_history, stat_date={rec.get('stat_date', today)})"
+            detail = f"历史文件兜底(source=legu_history, stat_date={rec.get('stat_date', today)}"
+            if stale:
+                detail += ",stale=T-1"
+            detail += ")"
             if last_err:
                 detail += f" 实时失败:{str(last_err)[:30]}"
             return {"score": score, "up_ratio": round(up_ratio, 3),
