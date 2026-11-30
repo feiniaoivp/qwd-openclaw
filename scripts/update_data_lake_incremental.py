@@ -75,7 +75,8 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
             if 'date' in df.columns and len(df) > 0:
                 last = df['date'].max()
                 if last >= target_date:
-                    return False, f"已是最新 ({last})"
+                    # 2026-11-30: 已是最新 = 幂等成功，计入 skip 而非 fail（否则重跑必报 error）
+                    return None, f"已是最新 ({last})"
         except Exception:
             pass
     
