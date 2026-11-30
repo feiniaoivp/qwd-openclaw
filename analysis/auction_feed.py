@@ -213,10 +213,16 @@ class PytdxAuctionSubscriber:
             return {}
         tdx_codes = [to_tdx_code(c) for c, _ in self.watchlist]
         try:
-            # pytdx 无原生超时，用线程池包装
-            with ThreadPoolExecutor(max_workers=1) as executor:
+            # pytdx 无原生超时，用线程池包装。
+            # 2026-11-30 修复：with 块退出会 shutdown(wait=True)，卡死的 socket 读会让
+            # future.result 超时后主线程仍被 join 拖死（实测 09:15 启动后 40min+ 不退出、
+            # 快照不落盘）。改为非阻塞 shutdown(wait=False)，超时即放弃该 worker。
+            executor = ThreadPoolExecutor(max_workers=1)
+            try:
                 future = executor.submit(self._api.get_security_quotes, tdx_codes)
                 quotes = future.result(timeout=self.QUERY_TIMEOUT)
+            finally:
+                executor.shutdown(wait=False)
         except FuturesTimeoutError:
             print("[WARN] pytdx get_security_quotes 超时")
             return {}
