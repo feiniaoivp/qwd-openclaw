@@ -163,3 +163,6 @@ data/adaptive_strategy_map.json.bak
 logs/full_backtest_run*.log
 data/secrets/
 tmp_*.py
+
+# OpenClaw tmp 运行时产物（2026-11-30 清理误提交的 500+ 文件）
+.openclaw/tmp/
