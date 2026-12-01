@@ -111,3 +111,30 @@
 - data-lake×2 ce=1：11-30 16:00 旧 run，8cb91d6 幂等修复已落盘，验证点今日 16:00。
 - 盘中链路全绿：auction 三件套、intraday AM/PM、watch10-intraday-push、daily-a-share-push 均 ok ce=0。nextRun 无逾期。
 - 结论：无需用户动作，静默。
+
+## 12:48 心跳（2026-12-01）
+- **error-pattern-injector 修复**：今日 06:00 run 仍报「no recorded inference account」（06:1x 的 pin 未生效）→ 09:05 自动重试在 nvidia/glm-5.3-flash 上跑满 900s payload 超时（model-call-started）。处置：`--timeout-seconds 1800`（同 Dreaming 先例；memory 全量维护 900s 偏紧）。验证点 12-02 06:00 自然 run；再超时则降为局部扫描（grep 限定近 30 天）。
+- **FlClash 监控**：12:40 前连续 ok（pid 7594/Core 7613，res 0.0-0.3%），无新 kernel panic（系统内仍仅 05:27 那条基线）。
+- **数据湖**：data_lake_incremental.log 尾仍是 11-30 16:00 那轮全 36 只「无新数据」；12:50 实测 baostock 今日（12-01）日线返回空 → 确认是「发布滞后」而非脚本 bug，16:00 能否自愈取决于 baostock 当日发布时点（11-30 实测 17:40 才发布）。
+- 其余 cron 扫描：除 data-lake×2 + injector 外全 ok；nextRun 无逾期。
+
+## 13:18 心跳（2026-12-01）
+- **cron-health-scan(a5df9450) 修复**：12:23 自然 run 仍 timeout（dur=600204ms 打满，last phase=model-call-started，nvidia/z-ai/glm-5.3-flash），ce→6。根因=该 provider 链路每次在 ~270s 被断后重试至 600s 上限，非 job 逻辑。处置：`--model deepseek/deepseek-chat --timeout-seconds 1200`（已核 payload: model=deepseek/deepseek-chat, timeout=1200）。验证点 13:33 自然 run。
+- 其余：data-lake×2 待 16:00 验证（11-30 旧 run）；error-pattern-injector 已 1800s（验证点明日 06:00）；盘中链路全 ok；nextRun 无逾期。
+
+## 13:48 心跳（2026-12-01）
+- **cron-health-scan(a5df9450) 销案**：13:37 自然 run ok（13:18 改 deepseek/deepseek-chat + timeout 1200 生效），ce 清零。glm-5.3-flash provider 断连根因确认，规避方案有效。
+- error-pattern-injector ce=2 待明日 06:00 验证（已 1800s）；data-lake×2 ce=1 待 16:00 验证（8cb91d6）。
+- 85 job 扫描：3 error 全为上述已知项，nextRun 无逾期（仅本心跳自身）。静默。
+
+## 15:18 心跳（2026-12-01）
+- cron-health-scan 13:37 连续 ok（deepseek pin 生效）；error-pattern-injector 待明日 06:00；data-lake×2 待今日 16:00。
+- watch10 盘中推送 09:30-14:50 每 10 分钟全绿（末轮 14:50 推送 1 条），无报错。
+- 15:19 实测 baostock 当日（12-01）日线仍返回空 → 16:00 数据湖两 job 是否自愈取决于 baostock 当日发布时点（11-30 实测 17:40 发布，故仍在预期内，守卫已改为可发布即成功）。若 16:00 仍 36/36 无新数据需在 17:40-18:00 之间复跑一次验证。
+- 其余无异常，静默。
+
+## 2026-12-01 18:45 — data-lake 双 cron baostock 会话冲突根因 + 错峰修复
+- **现象**：12-01 16:00 data-lake-daily ok（跳过36/失败0 exit 0，修复生效✅），但 watchlist-data-lake 仍 error（exit 1）
+- **根因**：两个 cron 都是 `0 16 * * 1-5` 同时跑**同一个脚本** → baostock 单会话，后登录的进程把先登录的顶掉 → 中段 13 只「查询失败: 用户未登录」→ failed>0 → exit 1
+- **修复**：watchlist-data-lake-incremental 改 cron 为 `0 30 16 * * 1-5`（16:30 错峰），delivery 复核 mode=none ✅
+- **验证**：data-lake-daily 今日已 exit 0（29219be+8cb91d6 修复确认生效）；明日 16:30 watchlist 应 exit 0
