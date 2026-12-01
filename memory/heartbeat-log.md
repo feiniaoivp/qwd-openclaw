@@ -138,3 +138,10 @@
 - **根因**：两个 cron 都是 `0 16 * * 1-5` 同时跑**同一个脚本** → baostock 单会话，后登录的进程把先登录的顶掉 → 中段 13 只「查询失败: 用户未登录」→ failed>0 → exit 1
 - **修复**：watchlist-data-lake-incremental 改 cron 为 `0 30 16 * * 1-5`（16:30 错峰），delivery 复核 mode=none ✅
 - **验证**：data-lake-daily 今日已 exit 0（29219be+8cb91d6 修复确认生效）；明日 16:30 watchlist 应 exit 0
+
+## 02:20 心跳（2026-12-02）
+- **发现重复 cron**：`watchlist-data-lake-incremental` 与 `data-lake-daily-incremental` **完全同一脚本、同一 cron（45 17 * * 1-5）**——18:45 记录的「已错峰到 16:30」配置根本没生效（窗口内建的 job 仍是 17:45；错峰版是另一个 job，重名共存）。昨日 17:00 baostock 未发布 → 36/36 跳过，重复执行 17:45 时已是最新但旧版脚本早退 exit 1 → ce=2。处置：**已 disable 重复的 watchlist 那个**（保留 data-lake-daily-incremental，ce=0）。baostock 会话冲突隐患随之消除。
+- **quant-backtest-daily 12-01 20:30 error**：诊断实为 OPENCLAW_RESTART_ABORT（昨晚网关重启打断），但**回测本体 20:33 已跑完**（183s，11 策略，报告 analysis/backtest/2026-12-01.md 已落盘）→ 无数据损失，仅提醒未发。
+- **顺手修根因**：11-25/26 两次 `quant_push.py` 失败=1800s `TimeoutExpired` 直接 traceback 退出，而 stdout 常已含完整 BACKTEST_RESULT。已加超时兜底：超时后检查落盘 log 哨兵，完整则照常推送，不完整才红告警。fault-injection 实测两分支均正确；commit d056298。
+- **news-monitor-afternoon 12-01 19:06 error（ce=1）**：news_push.py 外层 timeout=180s 而内层允许 600s → 内层慢时外层先炸。工作区已有未提交的 180→600 改动，本次未动脚本（12-01 06:00 盘前同脚本刚被改过），列为观察：今日 19:06 自然 run 若再 error 按 ce=3 升级处理并跑实测。
+- data_lake 现状：840 文件 804 只仍停在 11-30，属「全池数据源未推进」而非增量脚本问题，与上述跳过一致；今日 17:45 单次 run 会自动补齐。
