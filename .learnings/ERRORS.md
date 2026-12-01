@@ -1262,3 +1262,46 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **根因**: 作业在账户绑定强制生效前创建（模型已设 `deepseek/deepseek-chat`），但作业元数据未记录所选推理账户；doctor 修复被「agent 主库仍被另一进程打开」(DB lease) 阻断。
 - **修法**: 走针对性 `cron edit <jobId> --model "<provider/model>@<profileId>"` 显式收养账户。profile ID 在 openclaw.json `auth.profiles` 里是带 provider 前缀的完整键（`deepseek:default`），`@default` 会被拒为 unavailable；须用 `@deepseek:default`。改后 `cron run` 验证 ok，`cron enable` 恢复启用，consecutiveErrors 归零。
 - **教训**: ①账户绑定错误优先用针对性 `cron edit --model ...@<profileId>` 修复，比停网关跑 `doctor --fix` 更轻；②`@profile` 用 `auth.profiles` 的**完整键**（provider:profile），不是裸 profile 名；③凭证文件位于 `credentials/<provider>-<profile>.json`，可用于反查合法 profile。
+
+## ERR-20261118-SockRecvSilentHang（retro-registered 2026-12-01，来源 memory/2026-11-18.md）
+- **日期**: 2026-11-18 | **RC**: 1 | **状态**: 规则已固化（TOOLS.md「网络调用超时铁律」三条判据）
+- **签名**: 长任务进程僵死、CPU≈0、无产出；`/usr/bin/sample <pid> 5` 显示卡在 `sock_recv/sock_read → internal_select`。
+- **根因**: 第三方库内部建连早于进程级默认超时、或 resolver/框架层自带无限等待；入口装 net_guard ≠ 全链路免疫。
+- **规约**: 被循环/回测反复调用的「刷新/取数」函数必须在函数体内自带 `with network_timeout_guard(<sec>)` + 降级路径（旧缓存+可见告警），禁止静默重试或无限等待。
+
+## ERR-20261124-ExecNohupZeroByteLog（retro-registered 2026-12-01，来源 memory/2026-11-24.md）
+- **日期**: 2026-11-24 | **RC**: 1 | **状态**: 规约已写入 MEMORY.md
+- **签名**: exec 会话内 `nohup ... &` 启动的长任务，会话回收时子进程被杀、日志 0 字节。
+- **根因**: exec 生命周期与后台子进程生命周期绑定，nohup 只挡不住 SIGHUP，挡不住会话清理的整组 kill。
+- **规约**: exec 内长任务用足够大的 `timeoutSeconds` + `yieldMs` 轮询，或 `/bin/bash -c "nohup ... &"` 双重脱离；exec 的 node 参数禁填占位符。
+
+## ERR-20261125-AlertPathUntestedException（retro-registered 2026-12-01，来源 memory/2026-11-25.md）
+- **日期**: 2026-11-25 | **RC**: 1 | **状态**: 规约已写入 MEMORY.md
+- **签名**: `daily_push` 捕获超时后，在告警路径触发 `AttributeError`（datetime 名被遮蔽），告警未发出且裸退出。
+- **根因**: 修复告警/降级路径的代码只有真异常时才执行；import 冒烟只覆盖 happy path。
+- **规约**: 修告警/降级路径必须本地人为触发一次该异常路径（mock 超时等）验证 except 块真的跑通，不能只验 import。
+
+## ERR-20261128-MemorySearchSourcesMismatch（retro-registered 2026-12-01，来源 memory/2026-11-28.md）
+- **日期**: 2026-11-28 | **RC**: 1 | **状态**: 已有 skill `memory-search-index-mismatch`
+- **签名**: memory_search 报 `index sources changed`，检索不可用。
+- **根因**: `rememberAcrossConversations=true` 让 sources 含 sessions，与索引 meta `sources:["memory"]` 不匹配；热重载不刷新进程内 memory 工具闭包 config。
+- **修复口诀**: 改配置 + **重启 gateway**（SIGUSR2）即可对齐，无需重建索引、无 embedding 费用；在线无 reindex 入口。
+
+## ERR-20261130-CronTimeoutJobLevelCap（retro-registered 2026-12-01，来源 memory/2026-11-30.md）
+- **日期**: 2026-11-30 | **RC**: 1 | **状态**: 诊断口诀已写入 MEMORY.md
+- **签名**: cron command 连败 "command timed out"，lastDurationMs 全部 = 某整百秒 ±0.1s（如 1800.1s）。
+- **根因**: 生效超时 = **job 级 payload.timeoutSeconds**（或 600s 默认），argv 内嵌不升格；代码链路唯一上限 2147e6 ms，无隐藏 cap。落库位置 sqlite `cron_jobs.job_json`。
+- **诊断口诀**: 失败 run 的 durationMs 若聚集在某整百秒 ±200ms，该值就是当时生效 cap；改超时必须 `cron edit --timeout-seconds N` + `cron get` 复核落库。
+
+## ERR-20261130-CronInferenceAccountGate（retro-registered 2026-12-01，来源 memory/2026-11-29/30.md）
+- **日期**: 2026-11-29~30 | **RC**: 2（11-17 首例 + 11-29/30 普查 13 例同签名）| **状态**: 已普查 pin 完毕（0 个 model 空洞）
+- **签名**: cron 触发的 agentTurn 报 `Automation has no recorded inference account` 整单拒绝（非凭据失效）。
+- **根因**: 2026.11.x 新门禁——未显式 pin model（无 authProfileBinding）的 agentTurn 模型解析落到 live profile 即拒跑。
+- **修复**: `openclaw cron edit <jobId> --model <model>@<profile>` 显式绑定（免费端点如 amd-radeon 实证不触发门禁）；注意 MCP_AUTHORIZATION_RETIRED 时 `cron add --model` 也会被拒，绕开 = 不带 --model 重建依赖默认免费链。
+
+## ERR-20261201-FlClashKernelPanicAndSigbus（retro-registered 2026-12-01，来源 memory/2026-12-01.md）
+- **日期**: 2026-12-01 | **RC**: 1（单日 2 起：05:27 panic + 20:12 SIGBUS）| **状态**: 监控已上线，根治待用户拍板（降级/换客户端）
+- **签名**: 05:27:50 kernel panic `submitToRing: Work queue failure detected @IGHardwareRingBuffer.cpp:1545`，panicked task = FlClash 0.9.0（pid 4911），Gateway 同刻异常退出；20:12:39 FlClash 0.9.5 主进程 SIGBUS 崩溃（dart:io EventHandler 线程），crash 文件 `FlClash-2026-12-01-201239.ips`。20:35 的整机重启经用户澄清为**手动操作**（改设置后代理异常→重启恢复），与 FlClash 崩溃无因果。
+- **根因**: FlClash 0.9.x 在 macOS 15.8.3 上不稳定——0.9.0 触发内核 panic、0.9.5 仍有 SIGBUS；升级未解决问题。与 OpenClaw 无关。
+- **已做**: 升级 0.9.0→0.9.5 未果；`scripts/flclash_watchdog.py` + cron `flclash-watchdog`(f1e405e1, 每 10 分钟) 上线——检测进程存活/新 panic/新 crash，异常推 Telegram；proxy-watchdog 每 3 分钟出口测速为第二道防线。21:03 核验：0.9.5 稳定 26min+、无新 panic/crash、代理出口 204/302 正常。
+- **规约**: 单一来源（FlClash）当日 2 次崩溃 + 1 次 kernel panic = 系统级风险，候选处置：降级 0.9.4/更早稳定版、或换客户端（Clash Verge Rev / Mihomo Party）；监控不撤，稳定性小结明早交付。
