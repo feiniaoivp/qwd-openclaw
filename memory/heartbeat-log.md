@@ -97,3 +97,17 @@
 - **修复**：该分支改为 return None → 计入 跳过，exit 0
 - **commit**: 8cb91d6
 - **影响**：明天 12-01 16:00 两个 data-lake cron 无论 baostock 是否已发布、CSV 是否已最新，都 exit 0
+
+## 2026-12-01 10:48 — cron 扫描：两个 LLM 型 job 重复超时
+- cron 86 enabled，4 error：cron-health-scan(a5df9450) ce4 timeout(10:22, glm-5.3-flash@nvidia) / error-pattern-injector(9e0923dc) ce2 timeout(09:05, deepseek-chat) / data-lake×2 ce1（11-30 16:00 旧 run，修复已落盘未到下一窗口 12-01 16:00）。
+- auction-feed-0915 今 09:15 ok（11-30 挂死临时验证点通过）；daily-premarket-analysis-cmd 06:00 ok；daily-a-share-telegram-push 11-30 18:30 ok（ce 清零）。
+- ⚠️ 两个 LLM 型 job 均停在 last phase=model-call-started，与本 run 同一时段（10:2x/09:0x）同签名 → 疑本机默认模型链/账户路由拥塞，非 job 逻辑。暂不 push（无用户面影响、ce<3 升级线），下窗口复看：仍 timeout 则按已知先例改 payload model 或降超时。
+- 网络 TG 302 正常。
+- 更新时间: 2026-12-01 10:48
+
+## 2026-12-01 11:20 — 心跳：4 error 实核根因（均非新故障）
+- cron-health-scan(a5df9450) ce=4：不是 job 逻辑问题，是 nvidia/z-ai/glm-5.3-flash 在 271523ms 处 TypeError/SocketError（provider 连接被断），正好打满 600s → 每轮必 timeout。建议把该 job 换到稳定写作模型（不写代码，glm 只做 JSON 扫描报告）或降到 deepseek-chat；11:13 首条失败告警已由调度器自动发出，不再重复告警。
+- error-pattern-injector(9e0923dc) ce=2：900s 内多次 chat 调用超时（正常跑约 5min），是本机 chat 模型链路慢的连带，非脚本 bug。下一自然 run 明日 06:00；若 ce=3 再升级。
+- data-lake×2 ce=1：11-30 16:00 旧 run，8cb91d6 幂等修复已落盘，验证点今日 16:00。
+- 盘中链路全绿：auction 三件套、intraday AM/PM、watch10-intraday-push、daily-a-share-push 均 ok ce=0。nextRun 无逾期。
+- 结论：无需用户动作，静默。
