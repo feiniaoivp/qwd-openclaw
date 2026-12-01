@@ -37,14 +37,29 @@ def run_and_push():
     _bak(log_path + ".err")
     with open(log_path, "w", encoding="utf-8") as logf, \
             open(log_path + ".err", "w", encoding="utf-8") as errf:
-        result = subprocess.run(
-            [sys.executable, "analysis/backtest_strategies.py"],
-            cwd=WORKSPACE,
-            stdout=logf,
-            stderr=errf,
-            text=True,
-            timeout=1800  # 回测可能需要较长时间（2026-10-02: 600s 在 akshare 降级链下不够用）
-        )
+        try:
+            result = subprocess.run(
+                [sys.executable, "analysis/backtest_strategies.py"],
+                cwd=WORKSPACE,
+                stdout=logf,
+                stderr=errf,
+                text=True,
+                timeout=1800  # 回测可能需要较长时间（2026-10-02: 600s 在 akshare 降级链下不够用）
+            )
+        except subprocess.TimeoutExpired:
+            # 2026-11-25/26 教训：超时抛异常时整脚本 traceback 退出，已写出的
+            # stdout 里其实可能已经有完整结果。改为：先看落盘结果是否完整，完整就继续推送。
+            logf.close()
+            errf.close()
+            with open(log_path, encoding="utf-8") as f:
+                _partial = f.read()
+            if "=====BACKTEST_RESULT=====" not in _partial or "=====BACKTEST_END=====" not in _partial:
+                error_msg = "❌ backtest_strategies 超时且结果不完整（1800s）"
+                print(error_msg)
+                send_with_retry(error_msg, parse_mode='')
+                return False
+            print("⚠️ backtest_strategies 超时，但落盘结果完整，继续解析推送")
+            result = type("R", (), {"returncode": 0})()
 
     with open(log_path, encoding="utf-8") as f:
         stdout_text = f.read()
