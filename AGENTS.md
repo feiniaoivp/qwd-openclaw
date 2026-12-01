@@ -883,7 +883,14 @@ Starting point — add your own conventions as you learn what works.
     **exec 短 timeout 只留给确定秒级返回的调用**：预估 >2min 或耗时受外部源健康度影响的任务（含降级链，
     按「最坏腿 × 票数」估，不按 happy path）一律 nohup detached + 轮询日志，禁止放 exec 前台。
     （实证：3 个新闻 cron 静默停摆 21 天；quant_push.py 10-09 stdout 丢失；10-26 PPO/CCI 复扫 300s 前台被杀成孤儿，同族第 3 次）
+    **同一脚本链内多层 subprocess 超时必须单调不减（外层 ≥ 内层）**，改任何一层预算前先 grep 另一层；wrapper 超时 ≠ 任务失败，先查落盘哨兵（日志含 `=====BACKTEST_RESULT=====` 等）再定性，完整则照常推送。
+    （实证：3 个新闻 cron 静默停摆 21 天；quant_push.py 10-09 stdout 丢失；10-26 PPO/CCI 复扫 300s 前台被杀成孤儿；11-25/26 quant_push 超时裸退丢推送、12-01 news_push 外层 180s<内层 600s，同族第 5 次）
     Source: .learnings/LEARNINGS.md#cron.silent-noop-fake-ok / .learnings/ERRORS.md#ERR-20261009-QuantPushDetachedOutputLost
+*   **agentTurn 类 cron/automation 建完必须显式 pin 推理账户**：新建/改造后用
+    `--model <model>@<provider:profile>` 绑定（profile 用 auth.profiles 完整键，如 `deepseek:default`，裸名会被拒），
+    并 `cron get` 复核 payload.model 落库；免费端点不触发门禁不是免检理由。
+    （实证：`Automation has no recorded inference account` 三案——11-17 data-source-sentry 连败 10 次被自动禁用 / 11-29~30 普查 13 例 / 12-01 error-pattern-injector 复发）
+    Source: .learnings/ERRORS.md#ERR-20261130-CronInferenceAccountGate
 *   **研究脚本 JSON 键统一 str + 主结果先落盘**。事件研究/统计表用 horizon 等数值键时
     从建表起一律 `str(h)`（`json.dump` 后 int 键必变 str，混用 → 统计全 None 或 KeyError）；
     大计算（>1min）的主结果 `json.dump` 必须放在打印/二次处理之前，避免崩溃白跑。

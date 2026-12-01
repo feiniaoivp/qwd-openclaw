@@ -23,6 +23,14 @@
 ③ 全库 pending 残留 0；同日验证点闭合：kb_variant_merge dry-run 0 组（ERR-20261108-KBDedupeHookPrefixBlindspot 最后验证点，销案）。
 ④ 红线核对：`openclaw_session_sweep` 不在现存 cron 列表（12-01 cron list 85 jobs 复核）→ 历史误报维持，仅 warn，未新增条目。
 
+## [2026-12-02 每日维护 · 自查（新晋升 1 条 + RC bump 1 条）]
+① **新晋升**：`cron.inference-account-gate` RC 2→3（12-01 error-pattern-injector 复发第二案实锤，本 job 自身 pin 后首次自然 run 成功）→ AGENTS.md 配套铁律「agentTurn cron/automation 建 job 后必须显式 pin 推理账户 + cron get 复核落库」，源条 ERR-20261130-CronInferenceAccountGate 升 promoted。
+② **RC bump**：`exec.timeout-orphan-child.cron-longrunning` RC 3→5（11-25/26 quant_push TimeoutExpired×2 + 12-01 news-monitor-afternoon 外层180s<内层600s 同构第三根因形态）；已修 quant_push 超时哨兵兑底（d056298）+ news_push 外层 180→600，规则并入 AGENTS.md 铁律（多层 subprocess 超时单调不减 + 超时先查落盘哨兵）。
+③ ERR-20261201-FlClash 观察点闭合（0.9.5 ≥9h 零崩溃，watchdog 全绿，监控保持）；ERR-20261108-KB 去重季节性复核有效（3 周零复发，终态维持）；GatewayThinkingFieldFamilyContract 零复发保持观察。
+④ 全库 pending 残留 0；stderr-sweep 新增 0 条（Triage-Outcome 样板条目与旧 resolved 条目维持原判）。
+⑤ 红线核对：cron list 85 jobs，`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑥ 观察轨记录（不立条，避免误报噪声）：昨 19:06 news-monitor-afternoon error 与 20:30 quant-backtest-daily error（gateway 重启中断，回测本体 183s 完成、报告已落盘、仅提醒未发）——二者已在 ②处置/②兑底范围内，ce 重置待今日自然 run。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -298,10 +306,15 @@ cron `daily-premarket-analysis-cmd` 运行 `analysis/premarket_pipeline.py`。�
 2. Before relaunching, ALWAYS `pgrep -f quant_push.py` — SIGKILL on the parent does not necessarily kill the child backtest run.
 3. Consider adding stdout tee-to-log inside quant_push.py so the JSON block is always persisted.
 **Pattern-Key**: exec.timeout-orphan-child.cron-longrunning
-**Recurrence-Count**: 3（共享计数：10-09 quant_push / 10-19 同 cron 复发 / 10-26 PPO-CCI 复扫；跨 quant-backtest、ppo-cci-rescan 两任务，30 天窗口内；2026-10-27 维护 bump）
+**Recurrence-Count**: 5（共享计数：10-09 quant_push / 10-19 同 cron 复发 / 10-26 PPO-CCI 复扫 / 11-25+11-26 quant_push TimeoutExpired×2 / 12-01 news-monitor-afternoon 外层 180s<内层 600s 同构；跨 quant-backtest、ppo-cci-rescan、news-monitor-afternoon 三任务，30 天窗口内；2026-12-02 维护 bump）
 **First-Seen**: 2026-10-09
-**Last-Seen**: 2026-10-26
+**Last-Seen**: 2026-12-01
 **Promoted**: AGENTS.md「🧠 教训固化原则 · 配套铁律」(2026-10-10, Source: .learnings/ERRORS.md#ERR-20261009-QuantPushDetachedOutputLost)
+
+### Follow-up (2026-12-02 每日维护) — 超时分层的根因补齐 + 双修复落地（RC 3→5 bump）
+- 11-25/11-26 quant_push.py 两连败（cron runs 逐日坐实）：内层 backtest 降级链慢于 1800s → wrapper `TimeoutExpired` **裸 traceback 退出**，而 `logs/backtest_run_YYYYMMDD.log` 里常已含完整 `=====BACKTEST_RESULT=====`——推送本可 salvage，与 10-19「落盘防御救回推送」同构但无兜底代码。同族新变体：**cron news-monitor-afternoon（7e0dc37b）12-01 19:06**：`news_push.py` 外层 `timeout=180` < 内层 `news_monitor.py` 允许的 600s → 内层慢时外层先炸（run trace 坐实 TimeoutExpired @180s）。「同一脚本链条、外层超时 < 内层预算」是此前条目未点名的第三种根因形态。
+- 已修（commit d056298，fault-injection 两分支实测通过）：quant_push.py 超时后检查落盘日志哨兵，完整则照常推送、不完整才红告警——不再因 wrapper 超时直接丢推送。news_push.py 外层 180→600（对齐内层预算，12-01 19:06 自然 run 为验证点）。
+- 规约补强（并入既有 AGENTS.md 铁律，不另立）：**同一脚本链内多层 subprocess 超时必须单调不减（外层 ≥ 内层）**，改动任何一层预算前先 grep 另一层；wrapper 超时 ≠ 任务失败，先查落盘哨兵再定性。
 
 ### Maintenance (2026-10-27 每日维护) — RC 2→3 升格促发条件命中，规则已在前位
 - 10-26 PPO/CCI 复扫第三次命中同模式（见 ERR-20261026-PpocciExecTimeoutOrphan，共享计数）：exec timeout=300 前台跑 → 父死子孤儿。与前两次的区别：本次落盘+孤儿处置规约当场执行（detached 重跑 ~1min 完成），零损失。
@@ -1219,12 +1232,14 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **Fix**: commit b28af5b——news_monitor 钩子 v2 复用 kb_append_guard.strip_candidate 全块处理（单一口径，覆盖全部标题形态+空组头清理+块内去重）；variant_merge .bak 改写前无条件刷新（陈旧快照 bug 连带修复）。
 - **规约**: ①防重/过滤钩子按行前缀圈覆盖面时，必须先枚举全部写入形态（枚举表进钩子注释）；②「增量状态(LRU)+高频抓取源」组合必须有落盘侧第二道防重，不能只信抓取侧状态；③防线工具（守卫）建好后必须绑定到**全部**写入路径，只绑手工路径 = cron 自动路径裸奔。
 - **Status**: resolved (2026-11-08, source+pipeline 双执法；下交易日 cron 自然验证 + 周六 0ae 存量复核)
+- **Maintenance (2026-12-02 每日维护)**: 季节性复核 —— 自 11-08 修复后 KB 连续 3 周无新增重复组报告（周六 0ae 监测零告警），修复持续有效；本条保持 resolved 终态，不再逐周复核。
 
 ## ERR-20261112-GatewayThinkingFieldFamilyContract
 - **日期**: 2026-11-12 | **RC**: 2（04:00-08:35 跨 6+ runs；同日 openrouter 清理共用根因排查链）| **状态**: resolved
 - **签名**: LLM request rejected: "thinking" is not supported on /v1/chat/completions... Use "reasoning_effort"（unsupported_parameter），仅 cron/automation 派发路径触发，交互轮（会话级 reasoning=off 钉扎）不触发。
 - **根因**: OpenClaw 2026.11.3 对 DeepSeek-V4/MiMo 族模型在 openai-completions 自定义路由上强制注入 `thinking:{type:"disabled"}`（off 也不例外，Z.AI 系原生合同）；amd-radeon 上游拒收该字段。两层：①thinkingDefault=off 启动期加载（/restart 解决）②字段发射层按模型族合同（compat.thinkingFormat 豁免）。
 - **修法**: model defs compat 追加 `"thinkingFormat": "openrouter"`（注入器跳过 + sanitizer 删字段）。**热加载生效，无需重启。**
+- **Maintenance (2026-12-02 每日维护)**: RC=2 观察条零复发（12-01 cron 全链多模型无同签名报错），保持观察；同日新发现的 GatewayThinkingField 三形态（endpoint 缺省未知参数 / reasoning_effort 非法值 / thinkingFormat 类型合同）未达 RC=3，暂不立条。
 - **教训**: ①「配置加载了 ≠ 参数不发了」——排查注入类问题必须分清「解析层」（何时决定值）与「发射层」（按 provider/model 合同决定发什么字段），dist 源码 grep 载荷赋值点（`payload.thinking =`）是最短路径；②cron/automation 派发不带会话模型钉扎（session-events 走 config 默认解析），交互轮正常 ≠ 定时任务正常，升级后验收必须含一次 force-run；③auth profile 冷却状态跨重启持久化，链上候选跳过原因要看 `candidate_failed` 而非只看 provider-error。
 
 ## [ERROR] 竞价产物路径双源分裂（2026-11-12 发现）
@@ -1299,9 +1314,19 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **根因**: 2026.11.x 新门禁——未显式 pin model（无 authProfileBinding）的 agentTurn 模型解析落到 live profile 即拒跑。
 - **修复**: `openclaw cron edit <jobId> --model <model>@<profile>` 显式绑定（免费端点如 amd-radeon 实证不触发门禁）；注意 MCP_AUTHORIZATION_RETIRED 时 `cron add --model` 也会被拒，绕开 = 不带 --model 重建依赖默认免费链。
 
+### Follow-up (2026-12-02 每日维护) — RC 2→3 达阈值；最小必要防治规则入 AGENTS.md，本条升 promoted
+- **第二案实锤（12-01，memory/2026-12-01.md）**：error-pattern-injector(9e0923dc) 06:05 `no recorded inference account`（nvidia/z-ai/glm-5.3-flash@nvidia:default 未绑定）+ 09:20 同日 timeout，双签名复发；已 `automations edit 9e0923dc --model nvidia/z-ai/glm-5.3-flash@nvidia:default` 写入。**12-02 06:00 本 job 自然 run 成功 = pin 生效验证点通过**（跑在 pin 后模型上）。
+- 达阈：RC=3（11-17 首例 / 11-29~30 普查 13 例 / 12-01 injector 复发），跨 ≥2 任务、30 天窗口内，规则此前未沉淀到行为文件。
+- 写入（AGENTS.md「配套铁律」最小必要一条）：**新建/改造 agentTurn 类 cron 或 automation 后，必须 `--model <model>@<provider:profile>` 显式 pin 推理账户（profile 用 auth.profiles 完整键），并以 `cron get` 复核 payload.model 落库**——免费端点不触发门禁不是免检理由。
+- **Status: promoted** (2026-12-02 → AGENTS.md 配套铁律)。
+
 ## ERR-20261201-FlClashKernelPanicAndSigbus（retro-registered 2026-12-01，来源 memory/2026-12-01.md）
 - **日期**: 2026-12-01 | **RC**: 1（单日 2 起：05:27 panic + 20:12 SIGBUS）| **状态**: 监控已上线，根治待用户拍板（降级/换客户端）
 - **签名**: 05:27:50 kernel panic `submitToRing: Work queue failure detected @IGHardwareRingBuffer.cpp:1545`，panicked task = FlClash 0.9.0（pid 4911），Gateway 同刻异常退出；20:12:39 FlClash 0.9.5 主进程 SIGBUS 崩溃（dart:io EventHandler 线程），crash 文件 `FlClash-2026-12-01-201239.ips`。20:35 的整机重启经用户澄清为**手动操作**（改设置后代理异常→重启恢复），与 FlClash 崩溃无因果。
 - **根因**: FlClash 0.9.x 在 macOS 15.8.3 上不稳定——0.9.0 触发内核 panic、0.9.5 仍有 SIGBUS；升级未解决问题。与 OpenClaw 无关。
 - **已做**: 升级 0.9.0→0.9.5 未果；`scripts/flclash_watchdog.py` + cron `flclash-watchdog`(f1e405e1, 每 10 分钟) 上线——检测进程存活/新 panic/新 crash，异常推 Telegram；proxy-watchdog 每 3 分钟出口测速为第二道防线。21:03 核验：0.9.5 稳定 26min+、无新 panic/crash、代理出口 204/302 正常。
 - **规约**: 单一来源（FlClash）当日 2 次崩溃 + 1 次 kernel panic = 系统级风险，候选处置：降级 0.9.4/更早稳定版、或换客户端（Clash Verge Rev / Mihomo Party）；监控不撤，稳定性小结明早交付。
+
+### Maintenance (2026-12-02 每日维护) — 观察点闭合 ✅，稳定性窗口收口
+- 复核 `logs/flclash_watchdog.log`：12-01 21:03 起 0.9.5 连续稳定，12-02 00:00→06:10 每 10 分钟 tick 全 ok（pid 683 / core 770 未变，无新 panic/crash 文件）；无第三起事件。
+- 结论：0.9.5 短期稳定（≥9h 零崩溃），降级/换客户端暂缓，监控链（flclash-watchdog 每 10min + proxy-watchdog 每 3min 出口测速）保持；若复发再回候选处置清单。本条维持 RC=1，稳定性小结不再另发（用户已从 Telegram 收到 21:03 恢复通报）。
