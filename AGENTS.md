@@ -435,6 +435,17 @@ python3 scripts/verify_market_data.py --date 2026-09-27 --metric 成交额 --val
 
 ---
 
+## 🔴 批量代码改写禁止文本正则定位（2026-12-01 由 .learnings 提升）
+
+> **为什么强制**：`refactor.text-regex-codemod-punctured` 家族 RC=5（10-31 四例：备份语句落入字符串/续行/表达式中间等吸收类损伤，靠行数算术自查拦下；11-05 路径迁移字符串 grep 自判漏掉多参 `os.path.join` 与 `DATA_DIR` 派生路径 → 双写分叉一天）。文本级定位必然被击穿，且语法检查（py_compile）无法发现「语法止但语义已错」。
+
+**铁律：批量 codemod/路径迁移/代码插入，禁止以「文本正则命中」当作定位与验证：**
+1. 插入点用 **AST 语义定位**（顶层结构 + end_lineno），改写后**顶层结构保序对照**；
+2. 写点/路径迁移先**枚举全仓写点**（`open('w')`/`json.dump`/`os.path.join` 聚合），不做字符串 grep 自判；
+3. 自检必含：真实 `import` 冒烟 + **行数算术验证**（吸收类损伤最高性价比探测器）+ 有备份/可回滚。
+
+Source: .learnings/ERRORS.md#ERR-20261105-RuntimeMigrationSplitBrain（家族链：memory/2026-10-31.md codemod 三版迭代 ×4 + 11-05 路径迁移）
+
 ## 🔴 长跑 pipeline 卡死判定规则（2026-10-07 由 .learnings 提升）
 
 > **为什么强制**：`ops.silent-orchestrator-misjudged-as-hang` 复发 3 次（weekly_full_pipeline 09-26、premarket_pipeline 10-06）——静默编排器（subprocess `capture_output=True`）运行中零输出是**正常设计**，被误判卡死而误杀。

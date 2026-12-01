@@ -17,6 +17,12 @@
 > ERR-20261105-BaostockProbeOrphanSpin(孤儿家族第 3 例变体，RC=1 首证)、ERR-20261105-CommitSweptStagedIndex(RC=1) —— 均未达阈值，维持观察。
 > ④ 无 pending 残留；红线核对：`openclaw_session_sweep` 不在现存 cron 列表（11-05 cron list 复核）→ 历史误报维持，仅 warn。
 
+## [2026-12-01 每日维护 · 自查（本轮零新晋升）]
+① RC≥3 存量 9 家族 grep 复核防治规则全部在位（本轮唯一新晋升「批量代码改写禁止文本正则定位」见 ERR-20261105-RuntimeMigrationSplitBrain 尾注；其余 8 家族零新复发、零 RC bump、promoted 终态维持）。
+② RC=2 观察条复核零复发：cron.mcp-add-delivery-override（多例新建/改造 job 已带 add→复核 delivery 流程）、GatewayThinkingFieldFamilyContract（nvidia 模型 pin 后 cron-health-scan/error-pattern-injector 复发同签名已闭环 pin，证据 memory/2026-12-01.md）。
+③ 全库 pending 残留 0；同日验证点闭合：kb_variant_merge dry-run 0 组（ERR-20261108-KBDedupeHookPrefixBlindspot 最后验证点，销案）。
+④ 红线核对：`openclaw_session_sweep` 不在现存 cron 列表（12-01 cron list 85 jobs 复核）→ 历史误报维持，仅 warn，未新增条目。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1187,6 +1193,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
   单一路径模块（analysis/paths.py SSOT）收口，不再散点迁移；④符号链接兼容层是廉价可靠的过渡手段
   （新旧拼写同 inode），可在冻结窗口不可得时先行止血。
 - **计数**: 批量文本 codemod 家族 RC=5（10-31 四例 + 本例）；目录迁移在活跃写入期执行 = 首例。
+- **Promotion (2026-12-01 每日维护)**: 家族 RC=5（跨 ≥2 任务、首次 10-31 在 30 天窗口外但持续同型复发，10-31→11-05 连续两案实证规则必要）→ AGENTS.md「🔴 批量代码改写禁止文本正则定位」（AST 语义定位 + 写点枚举 + import 冒烟/行数算术自检，2026-12-01 grep 验证在位）。**Status: promoted**。
 
 ## ERR-20261106-E2ERegressionAfterRuntimeMigration（e2e 资产被同日生产变更击穿，回归验证缺位）
 - **日期**: 2026-11-06
