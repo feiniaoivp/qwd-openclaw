@@ -158,8 +158,14 @@ def main():
     for i, (code, sym) in enumerate(W36.items(), 1):
         ok, msg = update_one_stock(code, sym, force=args.force)
         if ok is None:
-            status = "⏭️"
-            skipped += 1
+            # 2026-12-01: 目标日数据尚未发布（盘中/收盘后早期 run）等同于跳过，
+            # 不能计入 failed，否则 16:00 那轮必然 exit 1 冒红。
+            if "未出" in msg or "无新数据" in msg:
+                status = "⏳"
+                skipped += 1
+            else:
+                status = "⏭️"
+                skipped += 1
         elif ok:
             status = "✅"
             updated += 1
