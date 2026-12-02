@@ -168,3 +168,16 @@
 - **修复**：`cron edit fcc72df6 --model amd-radeon/DeepSeek-V4-Flash`（与 13 个健康 job 同款免费端点），已 force run 验证中
 - **顺带**：gate-runner-daily 20:21 自愈 ok；obsidian-notes ce=1 已 force run；两者同为 nvidia 兜底穿透签名，观察明日自然调度
 - **最终状态（20:47 复核）**：proactivity-review model 现为 `deepseek/deepseek-chat@deepseek:default`（可能与强制运行重序列化或我 edit 竞态有关；两种 pin 都是健康通道，保留不折腾）。强制运行已入队、被 quant-backtest/universe-build 两个重 job 排队阻塞，将在队列空闲时执行。自然调度 23:13。
+
+## 20:48 心跳（2026-12-02）
+- ✅ 两个待验证项今晚全绿：news-monitor-afternoon 19:06 exit 0（184s，TG 已发）；quant-backtest-daily 20:30 exit 0（564s，TG 已发）→ 12-01 遗留 error 全部销账。
+- market-context-generate 仅剩 ce=1（15:35 瞬时新浪分页失败，已补跑修复，明 15:35 自然验证）。
+- proactivity-review 仍 ce=3 但 lastRun=20:14（修复前那跑）；现 pin `deepseek/deepseek-chat@deepseek:default`（健康通道），自然调度 23:13 验证。
+- 全局 84 job：仅上述 2 项 error，nextRun 无逾期。无新事项。
+
+## 2026-12-02 20:55 — proactivity-review 强制运行两次静默未执行
+- **现象**：`cron run` 两次返回 enqueued ok（20:30/20:38），但 runs 列表与 job state 均无新条目（10 分钟轮询全 PENDING）
+- **推断**：enqueue 去重（同 job 已有 pending run）或 command 型 forced run 需要队列窗口；quant-backtest 20:39 结束后仍未执行，原因未明
+- **处置**：不再折腾强制运行。模型 pin 已改（deepseek/deepseek-chat@deepseek:default，14 个健康 job 同款），自然调度 23:13 验证
+- **已设一次性 automation** `verify-proactivity-review-fix`（23:20 自动检查 23:13 结果并回报）
+- **教训**：`cron run` enqueued ≠ 会执行；验证修复优先等自然调度或看 runs 端点确认，勿信 enqueue 回执
