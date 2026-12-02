@@ -65,6 +65,11 @@ def run_and_push(mode="盘前"):
 def format_summary(data: dict, mode: str) -> str:
     """格式化新闻简报 (纯文本)"""
     from datetime import datetime
+    # 2026-12-02: 抓取结果有时把 notices/stock_news 包成 {"notices": [...]} / {"news": [...]}
+    for _k in ("notices", "stock_news"):
+        _v = data.get(_k)
+        if isinstance(_v, dict):
+            data[_k] = _v.get(_k) or _v.get("news") or []
     
     today = datetime.now().strftime("%Y-%m-%d")
     lines = []
