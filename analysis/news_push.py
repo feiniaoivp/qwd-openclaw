@@ -17,13 +17,21 @@ from send_telegram import send_with_retry
 
 def run_and_push(mode="盘前"):
     # 运行 news_monitor.py
-    result = subprocess.run(
-        [sys.executable, "analysis/news_monitor.py", "--mode", mode],
-        cwd=WORKSPACE,
-        capture_output=True,
-        text=True,
-        timeout=180
-    )
+    try:
+        result = subprocess.run(
+            [sys.executable, "analysis/news_monitor.py", "--mode", mode],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            timeout=600
+        )
+    except subprocess.TimeoutExpired:
+        msg = f"⚠️ news_monitor 超时 (>600s, mode={mode})，本轮跳过推送"
+        print(msg)
+        r = send_with_retry(msg, parse_mode='')
+        # 2026-12-02: 超时已推送告警 = 降级成功, 不再 exit 1 让 cron 记 error
+        return bool(r.get('ok', False))
+
     
     if result.returncode != 0:
         error_msg = f"❌ news_monitor 执行失败 ({mode}):\n{result.stderr[-2000:]}"

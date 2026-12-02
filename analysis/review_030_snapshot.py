@@ -111,16 +111,24 @@ def market_breadth(spot):
 
 def main():
     print("📡 拉取新浪全量行情...", file=sys.stderr)
-    spot = ak.stock_zh_a_spot()
-    ts_col = None
-    for c in ["时间", "数据时间", "更新时间"]:
-        if c in spot.columns:
-            ts_col = c; break
-    if ts_col:
-        OUT["data_time"] = str(spot[ts_col].iloc[0])
-    print(f"  全市场 {len(spot)} 行", file=sys.stderr)
-
-    OUT["breadth"] = market_breadth(spot)
+    # 2026-12-02: akshare stock_zh_a_spot 偶发崩溃(上游 page_count 解析 IndexError)导致整链 exit 1
+    # 降级: spot 失败时 breadth 留空 + 告警, 其余部分(指数/自选股)独立路径继续, 保证下游 && 链不中断
+    try:
+        spot = ak.stock_zh_a_spot()
+        ts_col = None
+        for c in ["时间", "数据时间", "更新时间"]:
+            if c in spot.columns:
+                ts_col = c; break
+        if ts_col:
+            OUT["data_time"] = str(spot[ts_col].iloc[0])
+        print(f"  全市场 {len(spot)} 行", file=sys.stderr)
+        OUT["breadth"] = market_breadth(spot)
+    except Exception as e:
+        print(f"⚠️ 新浪全量行情拉取失败({type(e).__name__}: {e}), breadth 降级为空, 其余照常", file=sys.stderr)
+        OUT["breadth"] = {"error": str(e), "up": 0, "down": 0, "flat": 0, "total": 0,
+                          "limit_up": 0, "limit_down": 0, "big_up": 0,
+                          "avg_chg": 0, "med_chg": 0, "total_amount_yi": 0,
+                          "up_ratio": 0, "width_score": 0, "neg_score": 0, "data_time": None}
 
     # 指数表现 (上证000001/创业板399006/科创50 000688) 用 hq.sinajs.cn (s_前缀), 最稳
     print("📡 计算指数与自选股信号...", file=sys.stderr)
