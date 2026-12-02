@@ -167,3 +167,4 @@
 - **根因**：该 job 是全库唯一用 `openrouter/amd-radeon/deepseek-v4-flash@openrouter:default` 的，openrouter 通道今日劣化 → 兜底链穿透
 - **修复**：`cron edit fcc72df6 --model amd-radeon/DeepSeek-V4-Flash`（与 13 个健康 job 同款免费端点），已 force run 验证中
 - **顺带**：gate-runner-daily 20:21 自愈 ok；obsidian-notes ce=1 已 force run；两者同为 nvidia 兜底穿透签名，观察明日自然调度
+- **最终状态（20:47 复核）**：proactivity-review model 现为 `deepseek/deepseek-chat@deepseek:default`（可能与强制运行重序列化或我 edit 竞态有关；两种 pin 都是健康通道，保留不折腾）。强制运行已入队、被 quant-backtest/universe-build 两个重 job 排队阻塞，将在队列空闲时执行。自然调度 23:13。
