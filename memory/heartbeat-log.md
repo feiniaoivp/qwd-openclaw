@@ -186,3 +186,23 @@
 1. **proactivity-review thinking 参数**：job 级+payload 均确认无 thinking 字段，仍显式 `--clear-thinking` 兜底（10-06 教训：非空即触发）；delivery mode=announce channel=telegram 复核完好。模型 pin=deepseek/deepseek-chat@deepseek:default，23:13 自然调度验证（automation 23:20 已挂）
 2. **market-context-generate exit 1 根因**：15:35 cron 错误（6.5s 快败）发生在 18:59 commit 2b5ecf3 之前——根因是 akshare stock_zh_a_spot 上游崩溃，已由 2b5ecf3 修复（breadth 降级）。本次补封同文件最后一个裸网络点：hq 兜底 urlopen 无 try/except（bacfe59）。全路径 smoke（禁窗口守卫跑真实链）：baostock 晚间劣化→hq 兜底→36 只全落→exit 0 ✅
 3. 附带产出：review_030_snapshot.json 刷新至 12-02 21:25（5224 行宽度+36 股信号）、market_context_2026-12-02.json 重新生成
+
+## 23:48 心跳（2026-12-02）
+- ✅ proactivity-review(fcc72df6) 23:13 自然调度 ok（65.6s，ce=0，silent）→ deepseek pin + clear-thinking 修复验证通过，销案；20:19-21:26 三次失败（no inference account / 600s 超时 / thinking 不支持）闭环。
+- 唯一 error：market-context-generate(96ce82c1) ce=1（15:35 瞬时，代码已修），12-03 15:35 自然 run 验证。
+- nextRun 无逾期，无新事项。
+
+## 00:18-00:22 心跳（2026-12-03）
+- **market-context-generate 修复全路径验证通过**：sed 改守卫行无效（守卫是三行块 + `sys.exit(0)`，改用替换 `if not _check_eod_window():` 为 `if False:` 的临时副本 `analysis/_smoke_review_snapshot.py`，跑完即删）。实测：新浪 spot 不可用 → hq 兜底接管 → 36 只自选股全部落数据（EXIT=0），证明 2b5ecf3+bacfe59 双修复有效。
+- 教训补充：该脚本的 guard 用 `if not _check_eod_window(): sys.exit(0)` 形式，单行 sed `sys.exit(0)` 替换会破坏语法/无效，需改条件行。
+- 全局 84 job：仅 market-context-generate ce=1（12-02 15:35 瞬时，代码已修），今日 15:35 自然跑应为 ok。nextRun 无逾期，无其他事项，静默。
+
+## 2026-12-03 04:57 — daily-skill-auto-update thinking 拒绝根治（用户 04:36 报告的第 2 项）
+- **现象**：12-03 04:00 起 amd-radeon 端点拒绝 thinking 参数（12-02 04:00 同配置 ok，端点侧行为变化），daily-skill-auto-update ce=2；11 个 amd-radeon agentTurn job 全部处于风险
+- **根因**：`agents.defaults.thinkingDefault='off'` 被 gateway 序列化为请求里的 `thinking` 字段发给 amd-radeon（openai-completions 通道），端点要求改用 reasoning_effort → 400 unsupported_parameter
+- **修复（两层）**：
+  1. 6 个 amd 模型加 `agents.defaults.models[...].params.thinking=false`（04:45 热重载确认，但该值仍被序列化，不够）
+  2. **移除 `agents.defaults.thinkingDefault='off'`**（04:50 热重载确认）——docs fallback #7 保证 reasoning:false 模型（全部 amd 端点）解析为 off 且**不发送任何 thinking 字段**
+- **验证**：daily-skill-auto-update 强制复跑 04:51:01 **ok**（ce=0）✅
+- **备份**：~/.openclaw/backups/config/openclaw.json.bak.20261203-0450
+- **遗留观察**：11 个 amd-radeon job 将随各自自然调度逐个验证；cron run 的 enqueue 有 5-7 分钟延迟（多次实测），非即时执行
