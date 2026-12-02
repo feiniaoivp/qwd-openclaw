@@ -145,3 +145,25 @@
 - **顺手修根因**：11-25/26 两次 `quant_push.py` 失败=1800s `TimeoutExpired` 直接 traceback 退出，而 stdout 常已含完整 BACKTEST_RESULT。已加超时兜底：超时后检查落盘 log 哨兵，完整则照常推送，不完整才红告警。fault-injection 实测两分支均正确；commit d056298。
 - **news-monitor-afternoon 12-01 19:06 error（ce=1）**：news_push.py 外层 timeout=180s 而内层允许 600s → 内层慢时外层先炸。工作区已有未提交的 180→600 改动，本次未动脚本（12-01 06:00 盘前同脚本刚被改过），列为观察：今日 19:06 自然 run 若再 error 按 ce=3 升级处理并跑实测。
 - data_lake 现状：840 文件 804 只仍停在 11-30，属「全池数据源未推进」而非增量脚本问题，与上述跳过一致；今日 17:45 单次 run 会自动补齐。
+
+## 08:48 心跳（2026-12-02）
+- cron 84 job 扫描：仅 2 error（news-monitor-afternoon 12-01 19:06 timeout / quant-backtest-daily 12-01 20:30 重启打断），均为已知历史项，08:18 已处理并补发；nextRun 无逾期。
+- 网络 TG=302 / google=302 正常；data-lake 重复 job 仍 disabled；无新事项，静默。
+
+## 11:18 心跳（2026-12-02）
+- cron 84 job：仍仅 2 error（news-monitor-afternoon 12-01 19:06 / quant-backtest-daily 12-01 20:30 网关重启打断，报告 19.9KB 已在盘），均为已知历史项；nextRun 无逾期。网络 tg=302 google=302。无新事项，静默。
+
+## 13:18 心跳（2026-12-02）
+- cron 84 job：仅 2 error（news-monitor-afternoon 12-01 19:06 timeout / quant-backtest-daily 12-01 20:30 网关重启打断），均为已知历史项，下一跑今晚 19:06 / 20:30（17:00 后验证点）；nextRun 无逾期。
+- 网络 tg=302 google=302；无新事项，静默。
+
+## 17:18 心跳（2026-12-02）
+- **market-context-generate 15:35 error（ce=1）**：akshare `stock_zh_a_spot()` 拉新浪分页数失败（瞬时）。实测 sinajs=200、Market_Center 返回 5581 → 源正常。已绕过 EOD 窗口强制重跑 `review_030_snapshot` 成功（17:22，上涨比 67.2%，涨停 86/跌停 1，成交 18178 亿），并补生成 `data/context/market_context_2026-12-01.json`。明日 15:35 应自然自愈。
+- **proactivity-review 15:13 error**：lastDiagnostics = "Automation has no recorded inference account"（job 用 amd-radeon/DeepSeek-V4-Flash 但无 modelAccount）。`openclaw automations edit --model ...@amd-radeon:default` 对 command-kind job 报 "payload.kind=agentTurn requires message"（CLI/网关校验 bug），未能修；需用户拍板（Control UI 改或先修校验）。
+- 其余：84 job，仅上述 2 项新 error + 2 项已知 12-01 历史项；nextRun 无逾期。
+
+## 2026-12-02 20:35 — proactivity-review 连败3次修复（用户报「主动审查连续失败2次超时」）
+- **实际错误链**（比报告更复杂）：07:13/11:13 ok → 15:13 「no recorded inference account」（openrouter 通道降级 nvidia 兜底）→ 19:46 超时 600s（model-call-started 卡死）→ 20:14 「thinking not supported」（openrouter 端点拒绝参数）
+- **根因**：该 job 是全库唯一用 `openrouter/amd-radeon/deepseek-v4-flash@openrouter:default` 的，openrouter 通道今日劣化 → 兜底链穿透
+- **修复**：`cron edit fcc72df6 --model amd-radeon/DeepSeek-V4-Flash`（与 13 个健康 job 同款免费端点），已 force run 验证中
+- **顺带**：gate-runner-daily 20:21 自愈 ok；obsidian-notes ce=1 已 force run；两者同为 nvidia 兜底穿透签名，观察明日自然调度
