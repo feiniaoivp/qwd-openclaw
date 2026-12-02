@@ -181,3 +181,8 @@
 - **处置**：不再折腾强制运行。模型 pin 已改（deepseek/deepseek-chat@deepseek:default，14 个健康 job 同款），自然调度 23:13 验证
 - **已设一次性 automation** `verify-proactivity-review-fix`（23:20 自动检查 23:13 结果并回报）
 - **教训**：`cron run` enqueued ≠ 会执行；验证修复优先等自然调度或看 runs 端点确认，勿信 enqueue 回执
+
+## 2026-12-02 21:26 — proactivity-review thinking 清除 + market-context-generate exit 1 定位（用户指令）
+1. **proactivity-review thinking 参数**：job 级+payload 均确认无 thinking 字段，仍显式 `--clear-thinking` 兜底（10-06 教训：非空即触发）；delivery mode=announce channel=telegram 复核完好。模型 pin=deepseek/deepseek-chat@deepseek:default，23:13 自然调度验证（automation 23:20 已挂）
+2. **market-context-generate exit 1 根因**：15:35 cron 错误（6.5s 快败）发生在 18:59 commit 2b5ecf3 之前——根因是 akshare stock_zh_a_spot 上游崩溃，已由 2b5ecf3 修复（breadth 降级）。本次补封同文件最后一个裸网络点：hq 兜底 urlopen 无 try/except（bacfe59）。全路径 smoke（禁窗口守卫跑真实链）：baostock 晚间劣化→hq 兜底→36 只全落→exit 0 ✅
+3. 附带产出：review_030_snapshot.json 刷新至 12-02 21:25（5224 行宽度+36 股信号）、market_context_2026-12-02.json 重新生成
