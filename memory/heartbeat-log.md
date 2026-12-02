@@ -206,3 +206,10 @@
 - **验证**：daily-skill-auto-update 强制复跑 04:51:01 **ok**（ce=0）✅
 - **备份**：~/.openclaw/backups/config/openclaw.json.bak.20261203-0450
 - **遗留观察**：11 个 amd-radeon job 将随各自自然调度逐个验证；cron run 的 enqueue 有 5-7 分钟延迟（多次实测），非即时执行
+
+## 2026-12-03 05:30 — ClawHub 指纹时代迁移完成（25 技能，用户提议试点→全量）
+- **试点**（用户指定 hf-mem/x-search）：capture 到确切 blocker——「installed before OpenClaw recorded file fingerprints」；--force 更新后 origin.json 出现 `fileTreeSha256` 字段 → 非 force 更新立即可用
+- **批量**：`skills update --all --agent main --force` 一次跑完 23 个剩余；结果 24 already-at + 1 真更新（investment-advisor-digital-employee 2.0.4→2.0.8，安全声明细化无代码）
+- **防线**：pre-batch tag `guard/skill-fingerprint-batch-pre` + 供应链扫描 ✅无致命高危 + stock-watcher 未动（已除名）+ 逐项 diff 复核
+- **假回归澄清**：prismfy-search _meta.json 1.3.8→1.2.1 不是版本回退——SKILL.md 哈希 pre/post 一致（本来就是 1.2.1），只是 meta 标签此前是错的，force 更新纠正了标签
+- **结论**：25/25 进入指纹时代，今后 daily-skill-auto-update 无需 --force（本地改动检测恢复工作）；回滚点：git checkout guard/skill-fingerprint-batch-pre -- skills/
