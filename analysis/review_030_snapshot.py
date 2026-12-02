@@ -191,8 +191,13 @@ def main():
         print(f"📡 hq兜底拉{len(pending)}只...", file=sys.stderr)
         codes = [("sh" if c[0] in "69" else "sz") + c for c, _n in pending]
         url = "http://hq.sinajs.cn/list=" + ",".join(codes)
-        req = urllib.request.Request(url, headers={"Referer": "https://finance.sina.com.cn"})
-        raw = urllib.request.urlopen(req, timeout=12).read().decode("gbk")
+        try:
+            req = urllib.request.Request(url, headers={"Referer": "https://finance.sina.com.cn"})
+            raw = urllib.request.urlopen(req, timeout=12).read().decode("gbk")
+        except Exception as e:
+            # 2026-12-02: hq兜底本身也可能失败(TLS潮汐/接口拦截)，不能让整链 exit 1
+            print(f"⚠️ hq兜底拉取失败({type(e).__name__}: {e}), 未覆盖股票留空", file=sys.stderr)
+            raw = ""
         for line in raw.splitlines():
             val = line.split('"')[1].split(',')
             if len(val) < 10: continue
