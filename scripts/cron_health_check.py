@@ -177,17 +177,21 @@ def _gateway_request(action: str, payload: Dict = None) -> Any:
         log.warning(f"[旧HTTP API 已404] gateway cron {action} 不可用(预期内): {type(e).__name__}")
         return None
 
-def _cli_cron(args: List[str], retries: int = 2) -> Any:
+def _cli_cron(args: List[str], retries: int = 1) -> Any:
     """通过 openclaw CLI 调 gateway cron API（权威路径：本地 CLI 自动带 token 走 WebSocket）。
-    CLI 在 gateway 事件循环拥堵时可能间歇性失败/返回空/结构异常——重试 2 次，仍失败才降级。
-    每次失败必须 log.warning 可见（TOOLS.md「except Exception 禁止静默」）。"""
+    CLI 在 gateway 事件循环拥堵时可能间歇性失败/返回空/结构异常——重试 1 次，仍失败才降级。
+    每次失败必须 log.warning 可见（TOOLS.md「except Exception 禁止静默」）。
+
+    2026-12-04 预算收紧（600s 整轮不超时）：本地 CLI 调用正常 <2s，90s 超时已过度宽容；
+    旧预算最坏 = 每调用 3 尝试×90s ≈ 270s × 多次调用 >> 600s 外层超时（12-04 实证拖死整轮）。
+    新预算：45s/次 × 2 尝试 = 90s/调用，配合 main() 全轮 deadline 有界。"""
     import subprocess
     last_err = ""
     for attempt in range(1, retries + 2):
         try:
             proc = subprocess.run(
                 ["openclaw", "cron"] + args,
-                capture_output=True, text=True, timeout=90,
+                capture_output=True, text=True, timeout=45,
             )
             if proc.returncode != 0:
                 last_err = f"退出码 {proc.returncode}: {proc.stderr[:200]}"
@@ -476,24 +480,95 @@ def analyze_job_health(job_id: str, config: Dict, gw_job: Dict = None) -> Dict:
     }
 
 
+# 数据源健康检查子进程隔离硬超时（2026-12-04）。
+# 背景：health_check → router.baostock → ensure_login 在 baostock 服务端 EOF 故障时
+# 会触发 socketutil.py recv() busy-loop（挂死，超时护栏失效）→ 600s 外层超时连坐整轮。
+# 隔离后：单源挂死最多损失 45s，主进程永不挂；配合 bs_session 的 EOF 守卫双保险。
+DS_CHECK_TIMEOUT = float(os.getenv("HEALTH_CHECK_DS_TIMEOUT_SEC", "45"))
+
+# 全轮软 deadline（2026-12-04）：超过后跳过剩余 job 级检查，保 JSON/历史落盘必达。
+# 预算：7×90s(CLI) + 45s(DS) + 本地检查 ≈ 510s < 600s cron 外层超时。
+MAIN_DEADLINE_SECONDS = float(os.getenv("HEALTH_CHECK_DEADLINE_SEC", "420"))
+
+_DS_WORKER_CODE = """
+import sys, os, json
+WS = os.environ.get(\"WORKSPACE\", \"/Users/duguke/.openclaw/workspace\")
+for p in (WS, os.path.join(WS, \"analysis\")):
+    if p not in sys.path:
+        sys.path.insert(0, p)
+try:
+    from analysis.data_layer.router import get_router
+    h = get_router().health_check()
+    print(\"__HEALTH_JSON__\" + json.dumps(h, ensure_ascii=False, default=str))
+except Exception as e:
+    print(\"__HEALTH_JSON__\" + json.dumps({\"overall\": False, \"worker_error\": f\"{type(e).__name__}: {e}\"}, ensure_ascii=False))
+    raise
+"""
+
+
 def check_data_sources() -> Dict:
-    """检查关键数据源健康状态"""
+    """检查关键数据源健康状态（2026-12-04 改为子进程隔离执行）。
+
+    旧实现在主进程内直调 router.health_check()，baostock 登录挂死时
+    （EOF busy-loop，超时护栏失效）拖死整轮 600s。现改为：
+    - 子进程执行健康检查（独立进程，EOF 守卫随 bs_session import 自动安装）
+    - 硬超时 DS_CHECK_TIMEOUT（默认 45s）
+    - 失败/超时均返回 overall=False + error 字段（可见告警，不静默）
+    """
+    import subprocess
+    started = time.time()
+    env = {**os.environ, "WORKSPACE": WORKSPACE}
     try:
-        from analysis.data_layer.router import get_router
-        router = get_router()
-        health = router.health_check()
+        proc = subprocess.run(
+            [sys.executable, "-c", _DS_WORKER_CODE],
+            capture_output=True, text=True, timeout=DS_CHECK_TIMEOUT, env=env,
+        )
+        elapsed = time.time() - started
+        marker = "__HEALTH_JSON__"
+        health = None
+        for line in reversed((proc.stdout or "").splitlines()):
+            if line.startswith(marker):
+                try:
+                    health = json.loads(line[len(marker):])
+                except json.JSONDecodeError as je:
+                    log.warning(f"数据源 worker JSON 解析失败: {je}")
+                break
+        if health is not None:
+            # worker 返回扁平 dict：{源名: bool, ..., "baostock_session": {...}, 可能 "worker_error": str}
+            # 归并为主进程旧形状 {sources: {源名: bool}, overall: bool}（2026-12-04 修正首版 setdefault 误判）
+            sources = {k: v for k, v in health.items() if isinstance(v, bool)}
+            result = {
+                "timestamp": datetime.now().isoformat(),
+                "sources": sources,
+                "overall": all(sources.values()) if sources else False,
+                "elapsed_sec": round(elapsed, 1),
+            }
+            for extra_key in ("baostock_session", "worker_error"):
+                if extra_key in health:
+                    result[extra_key] = health[extra_key]
+            return result
+        # 无标记输出：worker 异常退出
+        err_tail = ((proc.stderr or "")[-300:] or f"退出码 {proc.returncode}").strip()
+        log.warning(f"数据源健康检查 worker 异常({elapsed:.1f}s): {err_tail}")
         return {
             "timestamp": datetime.now().isoformat(),
-            "sources": health,
-            "overall": all(health.values()) if health else False,
+            "sources": {}, "overall": False,
+            "error": f"worker 异常: {err_tail}", "elapsed_sec": round(elapsed, 1),
+        }
+    except subprocess.TimeoutExpired:
+        elapsed = time.time() - started
+        log.warning(f"数据源健康检查子进程硬超时({DS_CHECK_TIMEOUT:.0f}s)——单源挂死已隔离，不再拖死整轮")
+        return {
+            "timestamp": datetime.now().isoformat(),
+            "sources": {}, "overall": False,
+            "error": f"worker 硬超时 {DS_CHECK_TIMEOUT:.0f}s（单点挂死已隔离）",
+            "elapsed_sec": round(elapsed, 1),
         }
     except Exception as e:
-        log.warning(f"数据源健康检查失败: {e}")
+        log.warning(f"数据源健康检查失败: {type(e).__name__}: {e}")
         return {
             "timestamp": datetime.now().isoformat(),
-            "sources": {},
-            "overall": False,
-            "error": str(e),
+            "sources": {}, "overall": False, "error": f"{type(e).__name__}: {e}",
         }
 
 
@@ -560,6 +635,7 @@ def send_alert(message: str):
 
 
 def main():
+    t_main = time.time()
     log.info("=== Cron 健康度检查开始 ===")
     
     os.makedirs(CRON_STATE_DIR, exist_ok=True)
@@ -567,18 +643,30 @@ def main():
     # 1. 检查各监控任务
     job_results = {}
     alerts = []
+    deadline_hit = False
     
     # gateway 权威清单（lastRunAtMs/nextRunAtMs 用于陈旧度校验，不依赖 runs 历史）
     gw_jobs_index = {j.get("id"): j for j in cron_list()}
+    log.info(f"[阶段计时] cron_list 耗时 {time.time()-t_main:.1f}s")
     if not gw_jobs_index:
         # 监控数据链路整体失效（CLI+HTTP 均不可用）——这正是曾静默 10 天的元故障，必须响
         send_alert("🚨 [Cron健康告警] 监控数据链路失效：gateway 任务清单获取失败（CLI+HTTP 均不可用），本次检查结果不可信")
     log.info(f"gateway 任务清单: {len(gw_jobs_index)} 个")
     
     for job_id, config in MONITORED_JOBS.items():
+        # 2026-12-04 全轮 deadline：超时后跳过剩余 job 检查，保 JSON/历史落盘必达
+        if time.time() - t_main > MAIN_DEADLINE_SECONDS:
+            deadline_hit = True
+            log.warning(f"[阶段计时] 全轮 deadline({MAIN_DEADLINE_SECONDS:.0f}s) 已过，跳过剩余 job 检查 "
+                        f"(未检: {config['name']})")
+            alerts.append({"job_id": "deadline", "message":
+                f"⏱️ [Cron健康检查] 全轮 deadline({MAIN_DEADLINE_SECONDS:.0f}s) 已过，本次仅覆盖部分 job "
+                f"（数据链路可能拥塞；已保产物检查与落盘）", "level": "warning"})
+            break
         # 2026-11-18: job 重建后 id 会变——配置 id 不在 gateway 清单时，按 name_hint 重映射
         # （MCP_AUTHORIZATION_RETIRED 的唯一修复是删旧建新，监控侧必须跟随新 id，否则拿旧 runs
         #  历史 + gw_job=None 持续报 degraded 假告警）
+        t_job = time.time()
         eff_id = job_id
         gw_job = gw_jobs_index.get(job_id)
         if gw_job is None and config.get("name_hint"):
@@ -594,7 +682,7 @@ def main():
         log.info(f"  {config['name']}: {result['status']} "
                  f"(成功率={result['success_rate']}, 连续失败={result['consecutive_failures']}, "
                  f"半失败={result['delivery_failures']}/连续={result['consecutive_delivery_failures']}, "
-                 f"总运行={result['total_runs']})")
+                 f"总运行={result['total_runs']}) [阶段计时] {time.time()-t_job:.1f}s")
         
         if should_alert(job_id, result["status"]):
             rate_str = f"{result['success_rate']:.1%}" if result.get("success_rate") is not None else "N/A"
@@ -616,9 +704,10 @@ def main():
             alerts.append({"job_id": job_id, "message": msg, "level": "warning"})
             send_alert(msg)
     
-    # 2. 检查数据源
+    # 2. 检查数据源（2026-12-04 起子进程隔离，单源挂死最多损失 DS_CHECK_TIMEOUT 秒）
     ds_health = check_data_sources()
-    log.info(f"数据源健康: {ds_health['overall']} | 详情: {ds_health.get('sources', {})}")
+    log.info(f"[阶段计时] 数据源检查耗时 {time.time()-t_main:.1f}s (累计) | "
+             f"健康: {ds_health['overall']} | 详情: {ds_health.get('sources', {})}")
     
     if not ds_health["overall"] and should_alert("data_sources", "degraded"):
         msg = f"🚨 [数据源告警] 关键数据源不可用\n详情: {json.dumps(ds_health.get('sources', {}), ensure_ascii=False)}"
@@ -642,6 +731,8 @@ def main():
     # 3. 汇总报告
     summary = {
         "timestamp": datetime.now().isoformat(),
+        "elapsed_sec": round(time.time() - t_main, 1),
+        "deadline_hit": deadline_hit,
         "jobs": job_results,
         "data_sources": ds_health,
         "products_missing": products_missing,
@@ -660,7 +751,7 @@ def main():
     except Exception:
         pass
     
-    log.info(f"=== Cron 健康度检查完成，触发 {len(alerts)} 条告警 ===")
+    log.info(f"=== Cron 健康度检查完成，总耗时 {time.time()-t_main:.1f}s，触发 {len(alerts)} 条告警 ===")
     
     # 非零退出码表示有告警（可被外层监控感知）
     sys.exit(1 if alerts else 0)

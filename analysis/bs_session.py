@@ -63,6 +63,74 @@ def _harden_socket() -> None:
 
 log = logging.getLogger(__name__)
 
+# ══ baostock EOF 死循环守卫（2026-12-04 定性，RC≥3 家族收口）══════════════
+# 根因：baostock/util/socketutil.py::send_msg 的 `while True: recv()` 循环
+# **没有 EOF 判断**——服务端 accept 后立即 close（EOF）时 recv() 秒回 b''，
+# 循环以 CPU 全速空转且**永不阻塞** → socket 超时（net_guard / 常驻钉住）
+# 永远不触发。实证：2026-12-03 哨兵挂死（/tmp probe 日志 67MB 全是 b'' 累积）、
+# 2026-12-04 cron_health_check 数据源健康检查被 600s 外层超时连坐（pid 13174）。
+# 修复：包装 SocketUtil.connect（单例），给每条 baostock 连接换上 EOF 感知代理——
+# recv() 返回 b''（EOF）时改返回协议分隔符 _EOF_SENTINEL，send_msg 的循环按
+# 「读到消息边界」自然退出；残缺报文走 baostock 既有解析错误路径（"网络接收错误"），
+# 登录/查询**快速失败**而非挂死。覆盖面：全部 baostock 模块均以 `sock.send_msg(...)
+# 动态属性调用（源码 grep 坐实 40+ 调用点），patch 单例 connect 即全链路生效。
+_EOF_SENTINEL = b"<![CDATA[]]>\n"  # 协议消息分隔符（send_msg 循环的退出判据）
+_bs_eof_guard_installed = False
+
+
+class _EofGuardSocket:
+    """socket 代理：EOF（recv 返回 b''）时返回分隔符，杜绝上层 while True 空转。
+    其余属性全部委托内层真实 socket（send/settimeout/close/...，_harden_socket
+    对 wrapper 调 gettimeout/settimeout 也经 __getattr__ 透传）。"""
+
+    def __init__(self, inner):
+        self._inner = inner
+
+    def recv(self, bufsize: int):
+        data = self._inner.recv(bufsize)
+        if data == b"":
+            # EOF：服务端已关闭连接。返回分隔符让 send_msg 循环立即退出，
+            # 残缺报文由 baostock 既有解析路径报错（快速失败，不挂死不空转）。
+            return _EOF_SENTINEL
+        return data
+
+    def __getattr__(self, name):
+        return getattr(self._inner, name)
+
+    def __enter__(self):
+        self._inner.__enter__()
+        return self
+
+    def __exit__(self, *exc):
+        return self._inner.__exit__(*exc)
+
+
+def _install_baostock_eof_guard() -> None:
+    """给 baostock 单例 SocketUtil.connect 包一层 EOF 守卫（幂等；失败仅告警不阻断，
+    退化为仅超时护栏层，由 cron_health_check 的子进程隔离兜底）。"""
+    global _bs_eof_guard_installed
+    if _bs_eof_guard_installed:
+        return
+    try:
+        import baostock.util.socketutil as _bs_sockutil
+        import baostock.common.context as _bs_ctx
+        _orig_connect = _bs_sockutil.SocketUtil.connect
+
+        def _eof_guard_connect(sock_util_self):
+            _orig_connect(sock_util_self)
+            raw = getattr(_bs_ctx, "default_socket", None)
+            if raw is not None and not isinstance(raw, _EofGuardSocket):
+                setattr(_bs_ctx, "default_socket", _EofGuardSocket(raw))
+
+        _bs_sockutil.SocketUtil.connect = _eof_guard_connect
+        _bs_eof_guard_installed = True
+        log.info("[BS] EOF 死循环守卫已安装（SocketUtil.connect 包装）")
+    except Exception as e:
+        log.warning(f"[BS] EOF 守卫安装失败（降级为仅超时护栏）: {e}")
+
+
+_install_baostock_eof_guard()
+
 _bs_lock = threading.RLock()  # 2026-11-04 T2-3: Lock→RLock，支持查询全程持锁（内嵌 ensure_login 不死锁）
 _bs_logged_in = False
 _last_login_time = 0.0
@@ -213,6 +281,9 @@ def query_history_k_data_plus_retry(*args, max_retries: int = 3, wait_seconds: f
     return None
 
 
+# 注：本文件曾有第二个简化版 force_relogin 定义在文件尾部，遮蔽本实现（等于
+# 负缓存清理+logout 全部失效的潜伏 bug）；2026-12-04 已删除遮蔽版，恢复本实现。
+
 # 进程退出时自动登出
 atexit.register(logout)
 
@@ -276,11 +347,3 @@ def get_session_status() -> dict:
             "last_login_time": _last_login_time,
             "ttl_remaining_sec": max(0, _LOGIN_TTL - (time.time() - _last_login_time)) if _bs_logged_in else 0,
         }
-
-
-def force_relogin() -> bool:
-    """强制重新登录（用于连接异常后的恢复）"""
-    with _bs_lock:
-        global _bs_logged_in
-        _bs_logged_in = False
-        return _do_login()
