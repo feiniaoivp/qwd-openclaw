@@ -15,7 +15,7 @@ You wake up fresh each session. These files are your continuity:
 - **Long-term:** `MEMORY.md` — curated memories. **ONLY load in main session** (security: don't leak personal context to strangers); read/edit/update freely there. Distill daily notes into it over time.
 - **Self-improving:** `~/self-improving/` — execution-quality memory (preferences, workflows, style, what improved/worsened outcomes). Tentative until human validation. Before non-trivial work: read `memory.md`, list domain/project files, read up to 3 matching `domains/*.md` (+ `projects/<project>.md` if clearly active). Never read unrelated domains "just in case".
 - **Proactivity:** `~/proactivity/` — read `memory.md` + `session-state.md` before non-trivial or proactive work; `memory/working-buffer.md` only when context is long/fragile/recovery risk high. Working style: anticipate needs, check missing steps, follow through, recover local state before asking the user to repeat work, leave one clear next move in state.
-- **产出写盘纪律**：凡涉及多条目/多阶段产出的任务（尤其是子代理），必须执行「逐条落盘」，禁止在最终回复轮一次性写盘，以防超时丢稿。(Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work, 2026-11-03)
+- **产出写盘纪律**：凡涉及多条目/多阶段产出的任务（尤其是子代理），必须执行「逐条落盘」，禁止在最终回复轮一次性写盘，以防超时丢稿。**写盘后必须以 `git status`/`git log` 交叉自证落盘**（12-03 维护 run 在 memory note 声称 3 处写盘实未落盘，次日 git 考古才发现）。(Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work, 2026-11-03；2026-12-04 补自证条款)
 
 If inferring a new rule, keep it tentative until human validation.
 
@@ -542,17 +542,22 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
 > `install_default_timeout()`；②resolver/框架层自带无限等待。已 4 次实证
 > 表现为 `sock_recv/sock_read → internal_select` 永久挂死、CPU≈0、无产出。
 
-**规则（三条判据）**：
+**规则（四条判据）**：
 1. **入口装 net_guard ≠ 全链路免疫**。被循环/回测反复调用的「刷新/取数」函数，
    必须在函数体内自带 `with network_timeout_guard(<sec>)`，不能只靠进程级默认值。
 2. **超时必须有降级路径**：超时 → 用旧缓存/上一有效值 + **可见告警**（fail-safe），
    禁止静默重试或无限等待。
 3. **诊断挂死用 `/usr/bin/sample <pid> 5`**（看真实栈，如 SSL 读阻塞），
    不用反复 kill 重启试探。
+4. **socket 级超时对已建长连接无效**（库内部 select/poll 可屏蔽 setdefaulttimeout/settimeout，
+   进程级 guard 也只管新建连接）：哨兵/探测/长跑取数入口必须再加 SIGALRM/setitimer
+   硬看门狗兜底，超时计为失败并入降级链。
 
 参考实现：`analysis/portfolio_core.py::RiskGuard.refresh()`（`network_timeout_guard(15)`，commit fc625ed）；
+`scripts/data_source_sentry.py::probe_with_timeout`（SIGALRM 硬看门狗，commit 5068775/8b33508）；
 排查清单：`analysis/net_guard.py`、`analysis/bs_session.py`
-   （常驻连接缺口已于 91d005e 闭环：socket 超时显式钉住 + 登录/查询函数体内 `network_timeout_guard`）。
+   （91d005e 曾以「socket 超时显式钉住 + 函数体 guard」宣布常驻连接缺口闭环，
+   2026-12-03 被 baostock 双任务 sock_recv 挂死证伪——已建连接上两类超时均不触发，判据④补 SIGALRM）。
 Source: .learnings/ERRORS.md#err.dist-io-no-timeout
 
 ---
@@ -891,6 +896,12 @@ Starting point — add your own conventions as you learn what works.
     并 `cron get` 复核 payload.model 落库；免费端点不触发门禁不是免检理由。
     （实证：`Automation has no recorded inference account` 三案——11-17 data-source-sentry 连败 10 次被自动禁用 / 11-29~30 普查 13 例 / 12-01 error-pattern-injector 复发）
     Source: .learnings/ERRORS.md#ERR-20261130-CronInferenceAccountGate
+*   **模型族 thinking 兼容修复必须一次覆盖该族全部 def**：上游合同收紧（`thinking is not supported` 400）时，
+    compat 修复必须覆盖该模型族在**所有 provider 下**的全部 model def（双 provider × Flash/Vision/V4.1 等），
+    只修单 def = 换 provider 即复发；改后热加载 + 次日自然 run 验收。
+    （实证：11-12 首修只落 MiMo；12-02 amd-direct 手工配置后 DeepSeek-V4 族 6 def 仍旧值，
+    universe-build 等 4 job 连环 400；12-03 六 def 全量改 `thinkingFormat:"openrouter"` 闭环 ec661e9）
+    Source: .learnings/ERRORS.md#ERR-20261112-GatewayThinkingFieldFamilyContract
 *   **研究脚本 JSON 键统一 str + 主结果先落盘**。事件研究/统计表用 horizon 等数值键时
     从建表起一律 `str(h)`（`json.dump` 后 int 键必变 str，混用 → 统计全 None 或 KeyError）；
     大计算（>1min）的主结果 `json.dump` 必须放在打印/二次处理之前，避免崩溃白跑。

@@ -31,6 +31,14 @@
 ⑤ 红线核对：cron list 85 jobs，`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
 ⑥ 观察轨记录（不立条，避免误报噪声）：昨 19:06 news-monitor-afternoon error 与 20:30 quant-backtest-daily error（gateway 重启中断，回测本体 183s 完成、报告已落盘、仅提醒未发）——二者已在 ②处置/②兑底范围内，ce 重置待今日自然 run。
 
+## [2026-12-04 每日维护 · 自查（补落 12-03 丢失写盘 3 处 + 新入账 2 条）]
+① **12-03 维护丢失写盘修复（llm.final-response-failure 家族第 4 实证，RC 3→4）**：12-03 06:2x 维护的 memory note 声称 3 处写盘，实际 ERRORS.md/AGENTS.md 零落盘（git log 末次 12-02 6b67a08、status clean 坐实）。本轮补齐：(a) ERR-20261112 RC 2→3 + promoted + Follow-up；(b) AGENTS.md 配套铁律「模型族 thinking 兼容修复必须一次覆盖该族全部 def」；(c) ERR-20261202-MarketContextSinaSpotParseCrash retro 条目。AGENTS.md 产出写盘纪律补「写盘后 git status/log 自证」条款。
+② **新入账**：ERR-20261203-BaostockPersistentConnRecvHang（RC=2 同日跨 2 任务：universe-build 取数 + sentry tick；err.dist-io-no-timeout 家族变体——socket 级超时对已建长连接无效）。已修 5068775+8b33508（SIGALRM 硬看门狗 + net_guard 前移 import 期）；AGENTS.md 铁律补判据④ + 修正 91d005e「已闭环」表述（被 12-03 实证证伪）。
+③ RC≥3 存量 10 家族 grep 复核防治规则在位；RC=2 观察条（datasource-failover / StopGatewayScriptSelfKill / late-start 等）零新复发，维持观察。Pattern-Key 查重：4 组双条目（runtime.failure / silent-orchestrator / timeout-orphan-child / datasource-failover）均为已注记共享计数，无未登记重复。
+④ 全库 pending 残留 0。
+⑤ 红线核对：cron list 实跑——近期失败事件 job 名全部在列（cron健康度检查 b5943dcf、blogwatcher-health dbaf7fb3、universe-build-daily 138bcb9a running、data-source-sentry ab1c8d58 ok、market-context 96ce82c1 ok=12-03 15:35 验证点通过、news-monitor 7e0dc37b ok=19:06 验证点通过）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn。
+⑥ 观察轨（不立条）：cron健康度检查 12-04 04:13/24/39 三连「job execution timed out (tool-execution-started)」（04:00 重 job 窗口疑似挤兑；00:03/04:03 计划 run 均 ok，交 08:03 自然 run 复核）；universe-build-daily 05:10 run 进行中（12-03 thinkingFormat 修复验收点，timeout 5400s）。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1043,8 +1051,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - Source: cron（每日维护 06:00 巡检发现）
 - Reproducible: yes（长 run + 免费模型 + 唯一成果=最终回复即复现丢稿）
 - Pattern-Key: llm.final-response-failure.loses-context-only-work（家族键，本条为第 3 次实证）
-- Recurrence-Count: 3 [Promoted] (2026-11-03 → AGENTS.md「产出写盘纪律」)
-- See Also: ERR-20261022-HeartbeatFinalTurnIdleTimeout（家族第 1 实证）、ERR-20261027-KbBackfillSubagentTimeoutLostWork（家族第 2 实证）、AGENTS.md「免费快速模型不许跑长任务」
+- Recurrence-Count: 4 [Promoted] (2026-11-03 → AGENTS.md「产出写盘纪律」；2026-12-04 bump：12-03 维护 run 在 memory note 声称 3 处写盘实未落盘，git log 末次 12-02 + status clean 坐实，属「声称写盘 ≠ 写盘」真丢稿——AGENTS.md 产出写盘纪律已补「写盘后 git status/log 自证」条款)
+- See Also: ERR-20261022-HeartbeatFinalTurnIdleTimeout（家族第 1 实证）、ERR-20261027-KbBackfillSubagentTimeoutLostWork（家族第 2 实证）、12-03 每日维护丢稿（家族第 4 实证，memory/2026-12-03.md 06:2x 节 vs git log）、AGENTS.md「免费快速模型不许跑长任务」
 - Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work
 - Maintenance (2026-10-29 每日维护): ①**缺口销账 ✅** —— 10-27 归纳缺口无需人工补扫：10-28 19:30 自然 run status=ok（382s，delivered），产物 `wiki/sources/investment-philosophy-2026-10-28.md`（19:36 落盘 2.2KB）按 48h 窗口已覆盖 10-27 区间（Vault 0 篇命中、无积压，会话核实）→「缺口补扫待用户决定」关闭，本条终态。②**观察项（不 bump RC）**：10-28 深夜~10-29 凌晨 dashboard webchat 会话（8eadc40c）出现 ≥6 次 `[assistant turn failed before producing content]`（amd-radeon 端点，用户多次「继续」恢复）——属最终轮失败簇，但已完成工作经会话续跑全部找回、**无确证丢稿**，按「无确证不虚增」纪律 RC 维持 3；若后续出现同簇真丢稿则 bump 至 4 并复核端点健康。
 
@@ -1235,11 +1243,17 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **Maintenance (2026-12-02 每日维护)**: 季节性复核 —— 自 11-08 修复后 KB 连续 3 周无新增重复组报告（周六 0ae 监测零告警），修复持续有效；本条保持 resolved 终态，不再逐周复核。
 
 ## ERR-20261112-GatewayThinkingFieldFamilyContract
-- **日期**: 2026-11-12 | **RC**: 2（04:00-08:35 跨 6+ runs；同日 openrouter 清理共用根因排查链）| **状态**: resolved
+- **日期**: 2026-11-12 | **RC**: 3（11-12 首发跨 6+ runs；12-03 universe-build-daily ×2 同签名复发，跨 ≥2 任务、30 天内）| **状态**: promoted (2026-12-03 → AGENTS.md 配套铁律)
 - **签名**: LLM request rejected: "thinking" is not supported on /v1/chat/completions... Use "reasoning_effort"（unsupported_parameter），仅 cron/automation 派发路径触发，交互轮（会话级 reasoning=off 钉扎）不触发。
 - **根因**: OpenClaw 2026.11.3 对 DeepSeek-V4/MiMo 族模型在 openai-completions 自定义路由上强制注入 `thinking:{type:"disabled"}`（off 也不例外，Z.AI 系原生合同）；amd-radeon 上游拒收该字段。两层：①thinkingDefault=off 启动期加载（/restart 解决）②字段发射层按模型族合同（compat.thinkingFormat 豁免）。
 - **修法**: model defs compat 追加 `"thinkingFormat": "openrouter"`（注入器跳过 + sanitizer 删字段）。**热加载生效，无需重启。**
 - **Maintenance (2026-12-02 每日维护)**: RC=2 观察条零复发（12-01 cron 全链多模型无同签名报错），保持观察；同日新发现的 GatewayThinkingField 三形态（endpoint 缺省未知参数 / reasoning_effort 非法值 / thinkingFormat 类型合同）未达 RC=3，暂不立条。
+
+### Follow-up (2026-12-03 生产复发 → RC 2→3 达阈；2026-12-04 维护补落盘，12-03 写盘丢失)
+- **第二案实锤（12-03）**：universe-build-daily(138bcb9a) 05:10/05:53 连败 ×2，签名逐字同（`thinking not supported` 400）。根因链：12-02 晚 openclaw.json 手工写入 amd-direct 模型块后上游合同收紧波及 DeepSeek-V4 族——amd-direct 12-02 19:35 首报 4 连 400，amd-radeon 04:00 起跟进（daily-skill-auto-update×3、heartbeat×2、universe-build-daily×2）。11-12 首修只落 MiMo，DeepSeek-V4 族 6 def（双 provider × Flash/Vision/V4.1）仍 `thinkingFormat:"deepseek"`。
+- **修复**：6 def 全量改 `openrouter`（ec661e9 + 备份 `backups/config/openclaw.json.bak.20261203-pre-thinkingformat`）；06:28:39 gateway 日志确认 hot reload applied。
+- **写入（AGENTS.md 配套铁律最小必要一条，2026-12-04 维护补落盘）**：**模型族 thinking 兼容修复必须一次覆盖该族全部 def**（只修单 def = 换 provider 即复发；改后热加载 + 次日自然 run 验收）。
+- **Status: promoted** (2026-12-03 → AGENTS.md 配套铁律；规则本体 12-04 补落盘并 grep 验证在位)。
 - **教训**: ①「配置加载了 ≠ 参数不发了」——排查注入类问题必须分清「解析层」（何时决定值）与「发射层」（按 provider/model 合同决定发什么字段），dist 源码 grep 载荷赋值点（`payload.thinking =`）是最短路径；②cron/automation 派发不带会话模型钉扎（session-events 走 config 默认解析），交互轮正常 ≠ 定时任务正常，升级后验收必须含一次 force-run；③auth profile 冷却状态跨重启持久化，链上候选跳过原因要看 `candidate_failed` 而非只看 provider-error。
 
 ## [ERROR] 竞价产物路径双源分裂（2026-11-12 发现）
@@ -1330,3 +1344,22 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ### Maintenance (2026-12-02 每日维护) — 观察点闭合 ✅，稳定性窗口收口
 - 复核 `logs/flclash_watchdog.log`：12-01 21:03 起 0.9.5 连续稳定，12-02 00:00→06:10 每 10 分钟 tick 全 ok（pid 683 / core 770 未变，无新 panic/crash 文件）；无第三起事件。
 - 结论：0.9.5 短期稳定（≥9h 零崩溃），降级/换客户端暂缓，监控链（flclash-watchdog 每 10min + proxy-watchdog 每 3min 出口测速）保持；若复发再回候选处置清单。本条维持 RC=1，稳定性小结不再另发（用户已从 Telegram 收到 21:03 恢复通报）。
+
+## ERR-20261202-MarketContextSinaSpotParseCrash（retro：12-03 声称入账实未落盘，2026-12-04 维护补录，来源 memory/2026-12-02.md）
+- **日期**: 2026-12-02 | **RC**: 1 | **状态**: resolved（当日修复，12-03 15:35 自然 run 验证通过）
+- **签名**: market-context-generate(96ce82c1) 12-02 15:35 exit 1——`review_030_snapshot.py:114` 裸调 `ak.stock_zh_a_spot()`，上游 `_get_zh_a_page_count` 解析不到数字抛 IndexError，整条 `&&` 链中断，情绪上下文 snapshot 未落盘。
+- **根因**: 单一外部源裸调无 try/except 降级，且串在 `&&` 主链上——akshare 东财 spot 接口瞬时异常直接炸穿全链。
+- **修复**: commit 178f5ca（12-02 18:59）——spot 调用 try/except 降级：失败时 breadth 置空 + 告警，指数/自选股独立路径照常，snapshot 仍落盘；同 commit 顺带修 news_push 超时告警后不再 exit 1。另 18e5e35 补 hq fallback urlopen 守卫（TLS 潮汐时兑底失败不再整链 exit 1）。附带发现的 format_summary dict 包裹结构 KeyError 同日已修（e293e9c）。
+- **验证**: 12-03 15:35 自然 run ok（cron list 96ce82c1 status=ok）✅。
+- **Pattern-Key**: data.external-source-bare-call-no-degradation（同族 data.datasource-failover；规则面见 AGENTS.md 配套铁律「数据源返回类型必须容错」）
+- **教训**: 外部源调用一律 try/except 降级 + 独立路径隔离，禁止单点裸调串在 `&&` 主链上——降级的意义是把「源抖动」限制在单个字段，而不是让整个 snapshot 消失。
+
+## ERR-20261203-BaostockPersistentConnRecvHang（err.dist-io-no-timeout 家族变体，2026-12-04 维护入账，来源 memory/2026-12-03.md）
+- **日期**: 2026-12-03 | **RC**: 2（同日两案、跨 2 任务：universe-build-daily 取数路径 + data-source-sentry tick）| **状态**: resolved（sentry 侧已修+对抗自测；universe-build 侧挂死风险待 SIGALRM 模式推广接入，暂由脚本熔断注释 + run_agent 人工杀进程兑底）
+- **签名**: 进程卡死 `sock_recv → internal_select → poll`，CPU≈0，socket 默认超时与钉住超时**均不触发**，状态文件零更新、零告警（哨兵自身静默失效）。
+- **两案**: ①12-03 06:2x universe-build-daily 手动重跑 ×2 均挂死在 `fetch_members` 前段（elapsed 2-9 分钟仅 0-2 CPU 秒，20s 默认超时未触发；12-03/12-02 报告双缺失，数据湖滞后 2 交易日）；②12-03 21:58 sentry tick 挂死 30+ 分钟（`data/sentry_state.json` mtime 停在 21:29）。
+- **根因**: baostock 常驻长连接上，库内部 select/poll 屏蔽 socket 超时——`setdefaulttimeout` 只对**新建**连接生效，对已建立连接的阻塞 recv 无效；91d005e 的「socket 超时显式钉住 + 函数体 network_timeout_guard」对此场景不充分（AGENTS.md 铁律①的又一实证：入口装 guard ≠ 全链路免疫）。
+- **修复**: commit 5068775（`probe_with_timeout()`：SIGALRM + setitimer 硬看门狗，`SENTRY_PROBE_TIMEOUT` 默认 60s，阻塞 I/O 也能中断，超时计为失败；对抗自测：挂死 30s 假 probe 3s 内被打断）+ 8b33508（net_guard 前移到 import 期，service import 之前，确保 baostock 建连前已生效）。22:43 tick 90s 内正常完成。
+- **规约（AGENTS.md「网络调用超时铁律」判据④，本轮落盘）**: socket 级超时对已建长连接无效（库内部 select/poll 可屏蔽）——哨兵/探测/长跑取数入口必须再加 SIGALRM/setitimer 硬看门狗兑底，超时计为失败并入降级链。
+- **Pattern-Key**: err.dist-io-no-timeout.persistent-conn-recv-hang（家族主键 err.dist-io-no-timeout，promoted RC=4 @2026-11-10；本条为家族变体首立条）
+- **教训**: 「已闭环」声明必须可证伪——91d005e 修复只覆盖新建连接路径；凡声称补丁闭环的并发场景（已建连接、库内 select）要有人为挂死对抗自测，否则闭环声明只是未验证的乐观。
