@@ -488,7 +488,7 @@ DS_CHECK_TIMEOUT = float(os.getenv("HEALTH_CHECK_DS_TIMEOUT_SEC", "45"))
 
 # 全轮软 deadline（2026-12-04）：超过后跳过剩余 job 级检查，保 JSON/历史落盘必达。
 # 预算：7×90s(CLI) + 45s(DS) + 本地检查 ≈ 510s < 600s cron 外层超时。
-MAIN_DEADLINE_SECONDS = float(os.getenv("HEALTH_CHECK_DEADLINE_SEC", "420"))
+MAIN_DEADLINE_SECONDS = float(os.getenv("HEALTH_CHECK_DEADLINE_SEC", "180"))
 
 _DS_WORKER_CODE = """
 import sys, os, json
@@ -522,6 +522,7 @@ def check_data_sources() -> Dict:
         proc = subprocess.run(
             [sys.executable, "-c", _DS_WORKER_CODE],
             capture_output=True, text=True, timeout=DS_CHECK_TIMEOUT, env=env,
+            stdin=subprocess.DEVNULL, start_new_session=True,
         )
         elapsed = time.time() - started
         marker = "__HEALTH_JSON__"
@@ -604,16 +605,10 @@ def should_alert(job_id: str, status: str) -> bool:
 
 def send_alert(message: str):
     """发送告警（尝试多种渠道）"""
-    # 1. 尝试 sessions_send 到主会话
-    try:
-        from sessions_send import sessions_send
-        sessions_send(message=message)
-        log.info("告警已通过 sessions_send 发送")
-        return True
-    except Exception as e:
-        log.debug(f"sessions_send 失败: {e}")
-    
-    # 2. 尝试 Telegram（如果配置了）
+    # 2026-12-04: 移除 sessions_send 尝试——本脚本在 isolated cron 的无网络/无模块上下文中
+    # import sessions_send 必抛异常且无界等待，是 12-04 连续 4 次 600s 超时的嫌疑点之一。
+    # 告警统一走 Telegram；失败则落盘。
+    # 1. 尝试 Telegram（如果配置了）
     try:
         from send_telegram import send_telegram
         send_telegram(message)
