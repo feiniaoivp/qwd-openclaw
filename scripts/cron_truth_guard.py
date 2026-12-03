@@ -50,6 +50,7 @@ TRUTH_MAP = {
     "b954c808-fde1-46de-b2b4-8f83bb59d07d": ("static", "data/runtime/portfolio_equity.csv"),           # portfolio-sim-daily
     "fbba023a-8caf-4194-abf8-7fb097599c61": ("file", "analysis/daily/{{date}}_dual.md"),       # evening-dual-refresh-and-shadow
     "bd9843f1-2a6f-44e6-8bf2-8f3aa5b9bca3": ("file", "analysis/backtest/{{date}}.md"),   # quant-backtest-daily
+    "875f4736-ee51-4222-bad8-b2b73f02d7ef": ("file", "data/market_breadth_history.json"),   # breadth-history-weekly (2026-12-03 五步对抗分析补充: 此前仪器盲区——全市场家数静默断档无告警)
     
     # 非交易日/全天候链（无需 is_trading_day 校验）
     "a07898c0-c659-45d0-823b-93e744f9a417": ("file", "memory/dreaming/daily-report-{{date}}.md"),  # Memory Dreaming Promotion
