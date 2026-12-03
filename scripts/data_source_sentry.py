@@ -31,6 +31,14 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "scripts"), os.path.join(WORKSPACE
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+# 进程级 socket 默认超时必须最先安装：baostock 的常驻长连接一旦建立，
+# 之后再 setdefaulttimeout 对既有 socket 无效（2026-12-03 哨兵挂死事故）。
+try:
+    from analysis.net_guard import install_default_timeout as _install_default_timeout
+    _install_default_timeout()
+except Exception as _e:  # 可见告警，不静默
+    print(f"⚠️ 网络超时兜底安装失败: {_e}")
+
 # 交易日判定 SSOT（2026-10-01 立项，单一事实来源；日历序列 2026-10-22 第五轮）
 from analysis.service import is_trading_day, get_trading_days
 
