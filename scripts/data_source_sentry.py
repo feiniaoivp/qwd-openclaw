@@ -23,6 +23,7 @@ import sys
 import json
 import time
 import socket
+import signal
 from datetime import datetime
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
@@ -41,6 +42,68 @@ MIRROR_CSV = os.path.join(WORKSPACE, "data", "runtime", "daily_equity_mirror.csv
 ALERT_THRESHOLD = int(os.getenv("SENTRY_FAIL_THRESHOLD", "3"))
 NO_PUSH = "--no-push" in sys.argv
 CONCURRENT_TEST = "--concurrent-test" in sys.argv
+
+# 单 probe 硬看门狗秒数。为什么必须（2026-12-03 事故）：
+#   network_timeout_guard 只改 socket 默认超时，对**已存在**的常驻连接无效
+#   —— baostock 复用 analysis.bs_session 的全局长连接，查询 sock_recv 可永久挂死
+#   （实测 21:58 tick 卡在 sock_recv/internal_select 30+ 分钟，状态零更新、无告警）。
+#   SIGALRM 在进程内无条件抛异常打断阻塞 I/O，是唯一对老连接有效的兜底。
+PROBE_TIMEOUT = float(os.getenv("SENTRY_PROBE_TIMEOUT", "60"))
+
+
+class ProbeTimeout(Exception):
+    pass
+
+
+def _alarm(signum, frame):
+    raise ProbeTimeout(f"probe 超过 {PROBE_TIMEOUT:.0f}s 未返回（看门狗中断）")
+
+
+def probe_with_timeout(probe):
+    """在 SIGALRM 看门狗下执行 probe，返回 (ok, detail)。"""
+    use_alarm = hasattr(signal, "SIGALRM")
+    prev = None
+    if use_alarm:
+        prev = signal.signal(signal.SIGALRM, _alarm)
+        signal.setitimer(signal.ITIMER_REAL, PROBE_TIMEOUT)
+    try:
+        return probe()
+    except ProbeTimeout as e:
+        return False, str(e)
+    finally:
+        if use_alarm:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, prev)
+
+
+def _run_probe(probe):
+    """统一入口：看门狗包裹 + 异常归一为失败。"""
+    try:
+        return probe_with_timeout(probe)
+    except Exception as e:
+        return False, f"probe 异常: {type(e).__name__}: {str(e)[:100]}"
+
+
+_NET_GUARDED = False
+
+
+def _install_net_guard():
+    """进程级 socket 默认超时兜底（幂等）。
+
+    为什么必须在本脚本装（2026-12-03）：
+    analysis/bs_session.py 的 `network_timeout_guard` **只在登录瞬间**设 socket
+    默认超时，登录后就恢复原值（默认 None）；baostock 的常驻连接后续 recv
+    因此永久等待 —— 实测 21:58 tick 卡在 sock_recv 30+ 分钟无产出。
+    """
+    global _NET_GUARDED
+    if _NET_GUARDED:
+        return
+    try:
+        from analysis.net_guard import install_default_timeout
+        install_default_timeout()
+    except Exception as e:
+        print(f"⚠️ 网络超时兜底安装失败: {e}")
+    _NET_GUARDED = True
 
 
 def _load_state():
@@ -241,16 +304,14 @@ SOFT_CHECKS = {"sim_state": check_sim_state}
 
 
 def run_tick():
+    _install_net_guard()
     state = _load_state()
     sources = state.setdefault("sources", {})
     alerts, recoveries = [], []
 
     for name, probe in PROBES.items():
         t0 = time.time()
-        try:
-            ok, detail = probe()
-        except Exception as e:
-            ok, detail = False, f"probe 异常: {e}"
+        ok, detail = _run_probe(probe)
         dur = round(time.time() - t0, 2)
         rec = sources.setdefault(name, {"consecutive_fails": 0, "last_ok_ts": None,
                                         "incident_alerted": False, "last_detail": ""})
@@ -273,7 +334,7 @@ def run_tick():
     # 软检查（不计数，面板展示；交易日 >24h 升级为 Warning 推送）
     for name, chk in SOFT_CHECKS.items():
         try:
-            ok, detail = chk()
+            ok, detail = _run_probe(chk)
         except Exception as e:
             ok, detail = False, str(e)[:80]
         rec = sources.setdefault(name, {"consecutive_fails": 0, "last_ok_ts": None,
