@@ -1363,3 +1363,11 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **规约（AGENTS.md「网络调用超时铁律」判据④，本轮落盘）**: socket 级超时对已建长连接无效（库内部 select/poll 可屏蔽）——哨兵/探测/长跑取数入口必须再加 SIGALRM/setitimer 硬看门狗兑底，超时计为失败并入降级链。
 - **Pattern-Key**: err.dist-io-no-timeout.persistent-conn-recv-hang（家族主键 err.dist-io-no-timeout，promoted RC=4 @2026-11-10；本条为家族变体首立条）
 - **教训**: 「已闭环」声明必须可证伪——91d005e 修复只覆盖新建连接路径；凡声称补丁闭环的并发场景（已建连接、库内 select）要有人为挂死对抗自测，否则闭环声明只是未验证的乐观。
+
+## ERR-20261204-BaostockEofBusyLoop（socket 超时护栏对「EOF 空转」免疫的机制盲区）
+- **日期**: 2026-12-03~04 | **RC**: 2（12-03 哨兵挂死 + 12-04 cron_health_check 600s 连坐；同根因跨 2 任务）| **状态**: resolved（commit c85ff06）
+- **签名**: baostock 调用进程 CPU 全速空转、无网络阻塞、无产出；socket 超时（net_guard 20s / login guard 15s / 常驻连接钉住）全部不触发；probe/日志以 MB 级增长（12-03 /tmp probe 67MB）。
+- **根因**: `baostock/util/socketutil.py:67` `send_msg()` 的 `while True: recv()` **无 EOF 判断**——服务端 accept 后立即 close（EOF 潮汐）时 `recv()` 秒回 `b''`，循环以 CPU 全速空转且**永不阻塞** → 一切基于「阻塞等待」的超时机制（socket timeout / SIGALRM 外层 / 子进程 timeout）只能事后杀进程，无法让循环自己退出。鉴别测试：原生 baostock login 15s 硬顶内挂死，EOF 守卫版 5s 快速失败（`网络接收错误`）。
+- **修复（三层）**: ① `analysis/bs_session.py::_install_baostock_eof_guard()`——包装 `SocketUtil.connect`（单例，全库 40+ 调用点均经 `sock.send_msg` 动态属性命中），给连接换 EOF 感知代理：`recv()==b''` 时改返回协议分隔符 `_EOF_SENTINEL`，循环按消息边界退出，残缺报文走既有解析错误路径快速失败；② `cron_health_check.check_data_sources()` 子进程隔离（45s 硬超时，对抗性挂死实测准时切断）+ `_cli_cron` 90s→45s×2；③ main() 阶段计时 + 420s 全轮 deadline（保 JSON/落盘必达）。
+- **规约（机制盲区，超家族「网络超时铁律」新增一条）**: **挂死 ≠ 全是阻塞等待**。排查 CPU 全速空转型挂死时，先确认库内 recv 循环有无 EOF 判断——「`while True: recv()` 不检查 `b''`」的代码在服务端半关闭/EOF 时会绕过一切 socket 超时。对不可控第三方库，在**连接创建点**（如单例 connect）包装 EOF 感知代理，而非依赖超时护栏。
+- **顺手修复**: `bs_session.py` 文件尾部第二份简化版 `force_relogin`（无负缓存清理+logout，且遮蔽首个 TTL-aware 实现）已删除——文件内重名函数后定义遮蔽前定义，属潜伏 bug 家族（同「共用字段/开关=静默失效温床」）。

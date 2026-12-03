@@ -542,7 +542,7 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
 > `install_default_timeout()`；②resolver/框架层自带无限等待。已 4 次实证
 > 表现为 `sock_recv/sock_read → internal_select` 永久挂死、CPU≈0、无产出。
 
-**规则（四条判据）**：
+**规则（四条判据 + 2026-12-04 第五条）**：
 1. **入口装 net_guard ≠ 全链路免疫**。被循环/回测反复调用的「刷新/取数」函数，
    必须在函数体内自带 `with network_timeout_guard(<sec>)`，不能只靠进程级默认值。
 2. **超时必须有降级路径**：超时 → 用旧缓存/上一有效值 + **可见告警**（fail-safe），
@@ -552,12 +552,20 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
 4. **socket 级超时对已建长连接无效**（库内部 select/poll 可屏蔽 setdefaulttimeout/settimeout，
    进程级 guard 也只管新建连接）：哨兵/探测/长跑取数入口必须再加 SIGALRM/setitimer
    硬看门狗兜底，超时计为失败并入降级链。
+5. **挂死 ≠ 全是阻塞等待（EOF 空转型，ERR-20261204）**：库内 `while True: recv()`
+   不检查 `b''`（baostock socketutil.py 实证）在服务端 EOF 时以 CPU 全速空转、
+   **永不阻塞**，绕过一切 socket 超时/SIGALRM/子进程 timeout。对不可控第三方库：
+   在**连接创建点**包装 EOF 感知代理（recv 返回 b'' 时改为让上层循环自然退出的返回值）；
+   关键监控链路再加子进程隔离（单点挂死最多损失一个 timeout 预算）。
+   参考：`analysis/bs_session.py::_install_baostock_eof_guard`（c85ff06）、
+   `scripts/cron_health_check.py::check_data_sources`（子进程隔离 45s）。
 
 参考实现：`analysis/portfolio_core.py::RiskGuard.refresh()`（`network_timeout_guard(15)`，commit fc625ed）；
 `scripts/data_source_sentry.py::probe_with_timeout`（SIGALRM 硬看门狗，commit 5068775/8b33508）；
 排查清单：`analysis/net_guard.py`、`analysis/bs_session.py`
    （91d005e 曾以「socket 超时显式钉住 + 函数体 guard」宣布常驻连接缺口闭环，
-   2026-12-03 被 baostock 双任务 sock_recv 挂死证伪——已建连接上两类超时均不触发，判据④补 SIGALRM）。
+   2026-12-03 被 baostock 双任务 sock_recv 挂死证伪——已建连接上两类超时均不触发，判据④补 SIGALRM；
+   2026-12-04 进一步证伪「超时万能」：EOF 空转型挂死绕过全部超时，判据⑤ EOF 感知代理 c85ff06）。
 Source: .learnings/ERRORS.md#err.dist-io-no-timeout
 
 ---
