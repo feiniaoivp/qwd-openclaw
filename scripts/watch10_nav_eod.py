@@ -43,11 +43,42 @@ def _bak(path):
         shutil.copy2(path, path + ".bak")
 
 
+def _audit_last():
+    if not os.path.exists(AUDIT_PATH):
+        return None
+    try:
+        last = None
+        with open(AUDIT_PATH, encoding="utf-8") as f:
+            for line in f:
+                if line.strip():
+                    last = json.loads(line)
+        return (last or {}).get("snapshot")
+    except Exception:
+        return None
+
+
 def load_state():
+    st = None
     if os.path.exists(STATE_PATH):
-        return json.load(open(STATE_PATH, encoding="utf-8"))
-    return {"entered": False, "entry_date": None, "cash": NOTIONAL,
-            "positions": {}, "pending": {}, "nav_history": []}
+        try:
+            st = json.load(open(STATE_PATH, encoding="utf-8"))
+        except Exception:
+            st = None
+    snap = _audit_last()
+    if snap:
+        h_state = (st or {}).get("nav_history") or []
+        h_audit = (snap.get("nav_history") or [])
+        if len(h_audit) > len(h_state):
+            # state 落后于审计 = 被外部回滚/截断 → 以审计末快照自愈
+            log(f"🔴 nav_state 落后审计（state {len(h_state)} 行 < audit {len(h_audit)} 行）→ 以审计快照自愈")
+            st = snap
+    if st is None:
+        st = {"entered": False, "entry_date": None, "cash": NOTIONAL,
+              "positions": {}, "pending": {}, "nav_history": []}
+    return st
+
+
+AUDIT_PATH = os.path.join(WORKSPACE, "data", "watch10", "nav_audit.jsonl")
 
 
 def save_state(state):
@@ -57,6 +88,15 @@ def save_state(state):
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(state, f, ensure_ascii=False, indent=1)
     os.replace(tmp, STATE_PATH)
+    # 🔴 追加式保存审计（2026-11-29）：nav_state 曾被未知外部进程回滚（12-01~03 的
+    # 减仓事件与逐日行被清，cron 全绿无痕）。审计 jsonl = 每次保存的完整快照，
+    # load_state 对账：state 落后于 audit → 以 audit 末快照自愈 + 告警。
+    try:
+        with open(AUDIT_PATH, "a", encoding="utf-8") as f:
+            f.write(json.dumps({"ts": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+                                "snapshot": state}, ensure_ascii=False) + "\n")
+    except Exception as e:
+        log(f"⚠️ 审计写入失败（不影响状态）: {e}")
 
 
 def atr14_before(code, before_date):
