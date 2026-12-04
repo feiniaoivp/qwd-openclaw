@@ -35,7 +35,7 @@ def send_alert(text):
 
 def check_route(name, path):
     try:
-        r = requests.get(f"{RSSHUB_BASE}{path}", timeout=10)
+        r = requests.get(f"{RSSHUB_BASE}{path}", timeout=25)
         if r.status_code != 200:
             return f"❌ {name}: HTTP {r.status_code}"
         if "<?xml" not in r.text[:200] and "<rss" not in r.text[:500]:

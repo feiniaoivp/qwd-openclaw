@@ -492,13 +492,37 @@ def scan_all_new_files() -> List[Dict]:
         if key not in seen:
             seen.add(key)
             unique.append(ann)
-    
     return unique
+
+
+
+def filter_dedup(announcements: List[Dict]) -> List[Dict]:
+    """推送前按去重状态过滤（采集阶段会先写入 dedup_state，因此不能依赖采集时的判断）"""
+    now_ts = time.time()
+    out = []
+    seen = set()
+    for ann in announcements:
+        key = f"{ann['code']}:{ann['title']}"
+        if key in seen:
+            continue
+        title_hash = hashlib.md5(key.encode()).hexdigest()[:16]
+        last = dedup_state.get(title_hash)
+        if last and now_ts - last.get("ts", 0) < 24 * 3600:
+            last["count"] = last.get("count", 1) + 1
+            continue
+        seen.add(key)
+        out.append(ann)
+    return out
 
 
 def push_announcements(announcements: List[Dict]):
     """批量推送公告到 Telegram"""
     if not announcements:
+        return
+
+    announcements = filter_dedup(announcements)
+    if not announcements:
+        log.info("📭 全部为24h内已推送公告，跳过")
         return
     
     # 按严重度排序：CRITICAL > HIGH > MEDIUM > LOW

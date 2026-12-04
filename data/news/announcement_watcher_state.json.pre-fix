@@ -1,0 +1,53 @@
+{
+  "dedup": {
+    "6299a7612fdcaf5e": {
+      "ts": 1796086812.039692,
+      "count": 1
+    },
+    "8557e02e1f24da82": {
+      "ts": 1796086812.039765,
+      "count": 1
+    },
+    "16544814a12e26de": {
+      "ts": 1796086812.039841,
+      "count": 1
+    },
+    "df21e11748ed4cad": {
+      "ts": 1796086812.03988,
+      "count": 1
+    },
+    "5fb75c06348c26dc": {
+      "ts": 1796086812.0399191,
+      "count": 1
+    },
+    "b98b4192436c5d48": {
+      "ts": 1796086812.040113,
+      "count": 1
+    }
+  },
+  "positions": {
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-03_盘后.json": 166443,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-04_盘前.json": 184743,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-05_盘前.json": 194547,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-06_盘前.json": 184809,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-09_盘前.json": 130535,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-10_盘前.json": 125884,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-11_盘前.json": 189918,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-11_盘后.json": 182524,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-12_盘前.json": 189344,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-16_盘前.json": 191105,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-17_盘前.json": 181333,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-18_盘前.json": 181306,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-19_盘前.json": 183676,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-20_盘前.json": 180170,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-23_盘前.json": 193331,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-24_盘前.json": 184356,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-25_盘前.json": 183267,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-25_盘后.json": 193718,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-26_盘前.json": 197739,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-27_盘前.json": 201625,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-11-30_盘前.json": 182485,
+    "/Users/duguke/.openclaw/workspace/data/news/raw/2026-12-01_盘前.json": 185347
+  },
+  "updated": "2026-12-01T09:00:26.206671"
+}

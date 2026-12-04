@@ -1,0 +1,15 @@
+{
+ "last_check": 1796379600.3416378,
+ "known_panics": [
+  "Kernel-2026-12-01-052750.panic"
+ ],
+ "last_crash_mtime": 1796127159.5815763,
+ "flclash_pids": [
+  "683"
+ ],
+ "core_pids": [
+  "770"
+ ],
+ "resource": "0.2  0.9 02-21:42:31",
+ "last_alerts": []
+}

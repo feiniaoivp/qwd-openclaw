@@ -1,34 +1,33 @@
 {
-  "date": "2026-11-27",
-  "regime": "trend_down",
-  "regime_probability": 0.205,
+  "date": "2026-12-04",
+  "regime": "sideways",
+  "regime_probability": 0.41975308641975306,
   "regime_duration": 1,
   "factor_weights": {
-    "EMA_cross_12_26": -0.25,
-    "MACD_hist": -0.20833333333333334,
-    "RSI_14": -0.16666666666666669,
-    "BB_pos_20": -0.08333333333333334,
-    "ATR_14": 0.08333333333333334,
-    "KDJ_K": 0.125,
-    "CCI_20": 0.08333333333333334
+    "BB_pos_20": 0.3,
+    "RSI_14": -0.25,
+    "KDJ_K": 0.2,
+    "CCI_20": 0.15,
+    "volume_ratio_5_20": 0.1,
+    "MACD_hist": 0.0
   },
-  "max_position_pct": 0.05,
-  "position_sizing": "equal",
-  "stop_loss_pct": 0.04,
-  "take_profit_pct": 0.1,
+  "max_position_pct": 0.08,
+  "position_sizing": "vol_target",
+  "stop_loss_pct": 0.03,
+  "take_profit_pct": 0.08,
   "rebalance_freq": "D",
   "gate_adjustments": {
-    "oversold_bounce": {
-      "threshold": 30.0,
+    "bb_squeeze": {
+      "threshold": 0.1,
+      "action": "warn"
+    },
+    "rsi_range": {
+      "low": 30.0,
+      "high": 70.0,
       "action": "pass"
     }
   },
   "regime_history": {
-    "2026-11-02 00:00:00": "trend_down",
-    "2026-11-03 00:00:00": "trend_down",
-    "2026-11-04 00:00:00": "trend_down",
-    "2026-11-05 00:00:00": "trend_down",
-    "2026-11-06 00:00:00": "sideways",
     "2026-11-09 00:00:00": "sideways",
     "2026-11-10 00:00:00": "sideways",
     "2026-11-11 00:00:00": "sideways",
@@ -43,9 +42,14 @@
     "2026-11-24 00:00:00": "trend_down",
     "2026-11-25 00:00:00": "trend_down",
     "2026-11-26 00:00:00": "trend_down",
-    "2026-11-27 00:00:00": "trend_down"
+    "2026-11-27 00:00:00": "trend_down",
+    "2026-11-30 00:00:00": "trend_down",
+    "2026-12-01 00:00:00": "trend_down",
+    "2026-12-02 00:00:00": "sideways",
+    "2026-12-03 00:00:00": "sideways",
+    "2026-12-04 00:00:00": "sideways"
   },
-  "signal_date": "2026-11-27",
-  "generated_at": "2026-11-27T15:42:53.525353",
+  "signal_date": "2026-12-04",
+  "generated_at": "2026-12-04T15:59:47.715675",
   "n_symbols": 27
 }

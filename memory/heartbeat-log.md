@@ -213,3 +213,15 @@
 - **防线**：pre-batch tag `guard/skill-fingerprint-batch-pre` + 供应链扫描 ✅无致命高危 + stock-watcher 未动（已除名）+ 逐项 diff 复核
 - **假回归澄清**：prismfy-search _meta.json 1.3.8→1.2.1 不是版本回退——SKILL.md 哈希 pre/post 一致（本来就是 1.2.1），只是 meta 标签此前是错的，force 更新纠正了标签
 - **结论**：25/25 进入指纹时代，今后 daily-skill-auto-update 无需 --force（本地改动检测恢复工作）；回滚点：git checkout guard/skill-fingerprint-batch-pre -- skills/
+
+## 2026-12-04 07:18 心跳
+- rsshub-health-check 07:15 error(rc=1)：仅 /cls/depth read timeout=10（6/7），直连 curl 0.08s 200 正常 → 判定 RSSHub 缓存构建慢于脚本阈值。timeout 10→25（已备份），连跑 3 次 7/7 ok。验证点 07:45 自然 run。
+- cron-health-check(b5943dcf) 06:00 仍 timeout 600s ce=4（早间排队结构性），timeoutSeconds→1800 待用户拍板，08:00 晨报提一次。
+
+## 09:24 心跳（2026-12-04）
+- blogwatcher-health-check(dbaf7fb3) 09:05 error(ce=1)：cls/depth context deadline exceeded，12/13 feeds。手动复跑健康检查脚本 → 13/13 ok exit 0，单次瞬时不立条，10:05 自然 run 观察。
+- 其余 job 状态无 new error；cron-health-check（原 b5943dcf）已不在 job 列表（疑已重建，id 变更），下次全扫时按 name 复核。
+
+## 16:48 心跳（2026-12-04）
+- rsshub-health-check(d93c1625) 16:45 error(ce=1)：财联社深度 localhost:1200 read timeout=25s（6/7）。手动复跑 7/7 通过 exit 0 → 判定 RSSHub 缓存构建瞬时慢，单次不立条，17:15 自然 run 观察。
+- 85 job，除上条无其他 error；nextRun 无逾期。cron-health-check 仍不在 job 列表（09:24 已注意，待下次全扫按 name 复核）。
