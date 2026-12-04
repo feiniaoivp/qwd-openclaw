@@ -557,8 +557,12 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
    **永不阻塞**，绕过一切 socket 超时/SIGALRM/子进程 timeout。对不可控第三方库：
    在**连接创建点**包装 EOF 感知代理（recv 返回 b'' 时改为让上层循环自然退出的返回值）；
    关键监控链路再加子进程隔离（单点挂死最多损失一个 timeout 预算）。
-   参考：`analysis/bs_session.py::_install_baostock_eof_guard`（c85ff06）、
+   参考：`analysis/bs_session.py::_install_baostock_socket_patch`（12-04 晚终态：物理口旁路+EOF 包裹，c85ff06 后续）、
    `scripts/cron_health_check.py::check_data_sources`（子进程隔离 45s）。
+   **12-04 晚定性升级（务必先读）**：baostock「EOF 空转」不是服务端潮汣，而是**服务端拒绝代理出口 IP**——
+   本机 Clash 尾规则 Match->GLOBAL 全量走代理且无 baostock 直连条目，TUN 路径登录报文即被拒；
+   家宽物理口(bind en0+真实 IP)完全正常(0.2s login)。已改为连接创建点自动旁路（DoH+en0 bind，
+   回退链保底，杀接开关 `BAOSTOCK_PHYS_BYPASS=0`）；排查同类「上游故障」前先做 bind-物理口 vs TUN 路径对照实验。
 
 参考实现：`analysis/portfolio_core.py::RiskGuard.refresh()`（`network_timeout_guard(15)`，commit fc625ed）；
 `scripts/data_source_sentry.py::probe_with_timeout`（SIGALRM 硬看门狗，commit 5068775/8b33508）；

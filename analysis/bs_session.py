@@ -75,7 +75,12 @@ log = logging.getLogger(__name__)
 # 登录/查询**快速失败**而非挂死。覆盖面：全部 baostock 模块均以 `sock.send_msg(...)
 # 动态属性调用（源码 grep 坐实 40+ 调用点），patch 单例 connect 即全链路生效。
 _EOF_SENTINEL = b"<![CDATA[]]>\n"  # 协议消息分隔符（send_msg 循环的退出判据）
-_bs_eof_guard_installed = False
+_bs_socket_patch_installed = False
+
+# 物理口旁路缓存
+_bs_bind_ip_cache = {"ip": None, "ts": 0.0}
+_bs_real_ip_cache = {"ip": None, "ts": 0.0}
+_BYPASS_REAL_IP_TTL = 3600  # DoH 解析缓存 1h
 
 
 class _EofGuardSocket:
@@ -105,31 +110,118 @@ class _EofGuardSocket:
         return self._inner.__exit__(*exc)
 
 
-def _install_baostock_eof_guard() -> None:
-    """给 baostock 单例 SocketUtil.connect 包一层 EOF 守卫（幂等；失败仅告警不阻断，
-    退化为仅超时护栏层，由 cron_health_check 的子进程隔离兜底）。"""
-    global _bs_eof_guard_installed
-    if _bs_eof_guard_installed:
+# ══ 物理口旁路（2026-12-04 深究定性，连接创建点修复）══════════════
+# 根因：baostock 服务端(114.94.20.42:10030)拒绝代理出口 IP——TUN 路径 TCP 能建连
+# 但登录报文即被掐（connect 5s + 服务端立即 EOF → 客户端报「网络接收错误/
+# 接收数据异常」）；家宽物理口(en0)出站正常（connect 1s、服务端正常等待请求、
+# 完整 bs.login() 0.2s 成功）。本机 Clash 仅 11 条规则且尾规则 Match->GLOBAL
+# 全量走代理、无 baostock 直连条目 → 12-03 21:28 节点/路由形态变化后 baostock
+# 连续失败 51 次/20h（sentry 实锤）。
+# 方案：在 SocketUtil.connect 包装层做旁路——
+#   1) DoH 解析真实 IP（本机系统 DNS 被 fake-ip 污染，直接解析只会拿到 198.18.x.x）；
+#   2) socket bind 物理口 IP（ipconfig getifaddr en0），强制出站走家宽；
+#   3) 创建即 settimeout（铁律③：超时在创建那一刻冻结）；
+#   4) 包 EOF 感知代理（继承 12-04 上午 EOF 死循环守卫语义）。
+# 回退链：旁路连接失败 → 原生路径（域名/TUN）+ EOF 包裹，不比现状差；
+# 杀接开关：BAOSTOCK_PHYS_BYPASS=0 完全关闭旁路；BAOSTOCK_BIND_IP/BAOSTOCK_REAL_IP 可手动钉死。
+
+def _get_physical_bind_ip() -> str | None:
+    """探测物理口 IP（macOS: ipconfig getifaddr en0；env BAOSTOCK_BIND_IP 优先）。失败返回 None=不旁路。"""
+    env_ip = _os.getenv("BAOSTOCK_BIND_IP")
+    if env_ip:
+        return env_ip
+    c = _bs_bind_ip_cache
+    if c["ip"] and time.time() - c["ts"] < 600:
+        return c["ip"]
+    try:
+        import subprocess as _sp
+        r = _sp.run(["ipconfig", "getifaddr", "en0"], capture_output=True, text=True, timeout=5)
+        ip = (r.stdout or "").strip()
+        if ip:
+            c.update(ip=ip, ts=time.time())
+            return ip
+    except Exception:
+        pass
+    return None
+
+
+def _resolve_baostock_real_ip() -> str:
+    """DoH 解析 baostock 真实 IP（系统 DNS 被 fake-ip 污染不可用）。失败回退原域名（现状路径）。"""
+    env_ip = _os.getenv("BAOSTOCK_REAL_IP")
+    if env_ip:
+        return env_ip
+    c = _bs_real_ip_cache
+    if c["ip"] and time.time() - c["ts"] < _BYPASS_REAL_IP_TTL:
+        return c["ip"]
+    import urllib.request as _ur, json as _json
+    for doh in ("https://dns.alidns.com/resolve?name=public-api.baostock.com&type=A",
+                "https://cloudflare-dns.com/dns-query?name=public-api.baostock.com&type=A"):
+        try:
+            req = _ur.Request(doh, headers={"accept": "application/dns-json"})
+            d = _json.loads(_ur.urlopen(req, timeout=5).read())
+            ips = [a["data"] for a in d.get("Answer", []) if a.get("type") == 1]
+            if ips:
+                c.update(ip=ips[0], ts=time.time())
+                return ips[0]
+        except Exception:
+            continue
+    return "public-api.baostock.com"
+
+
+def _install_baostock_socket_patch() -> None:
+    """包装 baostock 单例 SocketUtil.connect：物理口旁路 + EOF 守卫（幂等；失败仅告警不阻断）。"""
+    global _bs_socket_patch_installed
+    if _bs_socket_patch_installed:
         return
     try:
+        import socket as _socket
         import baostock.util.socketutil as _bs_sockutil
         import baostock.common.context as _bs_ctx
+        import baostock.common.contants as _ct
         _orig_connect = _bs_sockutil.SocketUtil.connect
+        bypass_enabled = _os.getenv("BAOSTOCK_PHYS_BYPASS", "1") != "0"
 
-        def _eof_guard_connect(sock_util_self):
-            _orig_connect(sock_util_self)
-            raw = getattr(_bs_ctx, "default_socket", None)
+        def _wrap_eof(raw):
             if raw is not None and not isinstance(raw, _EofGuardSocket):
-                setattr(_bs_ctx, "default_socket", _EofGuardSocket(raw))
+                return _EofGuardSocket(raw)
+            return raw
 
-        _bs_sockutil.SocketUtil.connect = _eof_guard_connect
-        _bs_eof_guard_installed = True
-        log.info("[BS] EOF 死循环守卫已安装（SocketUtil.connect 包装）")
+        def _patched_connect(sock_util_self):
+            if not bypass_enabled:
+                _orig_connect(sock_util_self)
+                setattr(_bs_ctx, "default_socket", _wrap_eof(getattr(_bs_ctx, "default_socket", None)))
+                return
+            bind_ip = _get_physical_bind_ip()
+            target_ip = _resolve_baostock_real_ip() if bind_ip else _ct.BAOSTOCK_SERVER_IP
+            s = None
+            try:
+                s = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+                if bind_ip:
+                    s.bind((bind_ip, 0))
+                s.settimeout(_SOCKET_TIMEOUT)  # 铁律③：超时在创建那一刻被冻结，必须创建即钉
+                t0 = time.time()
+                s.connect((target_ip, _ct.BAOSTOCK_SERVER_PORT))
+                setattr(_bs_ctx, "default_socket", _wrap_eof(s))
+                log.info(f"[BS] 连接成功: {target_ip}:{_ct.BAOSTOCK_SERVER_PORT} bind={bind_ip or 'default'} ({time.time()-t0:.2f}s)")
+            except Exception as e:
+                try:
+                    if s is not None:
+                        s.close()
+                except Exception:
+                    pass
+                # 旁路失败回退原生路径（域名/TUN）+ EOF 包裹，保证不比现状差
+                log.warning(f"[BS] 物理口旁路连接失败({e})，回退原生路径")
+                _orig_connect(sock_util_self)
+                setattr(_bs_ctx, "default_socket", _wrap_eof(getattr(_bs_ctx, "default_socket", None)))
+
+        _bs_sockutil.SocketUtil.connect = _patched_connect
+        _bs_socket_patch_installed = True
+        log.info("[BS] socket patch 已安装（物理口旁路 + EOF 死循环守卫，SocketUtil.connect 包装）")
     except Exception as e:
-        log.warning(f"[BS] EOF 守卫安装失败（降级为仅超时护栏）: {e}")
+        log.warning(f"[BS] socket patch 安装失败（降级为仅超时护栏）: {e}")
 
 
-_install_baostock_eof_guard()
+_install_baostock_socket_patch()
 
 _bs_lock = threading.RLock()  # 2026-11-04 T2-3: Lock→RLock，支持查询全程持锁（内嵌 ensure_login 不死锁）
 _bs_logged_in = False

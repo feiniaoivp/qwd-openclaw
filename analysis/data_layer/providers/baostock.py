@@ -22,7 +22,10 @@ class BaostockProvider:
     """Baostock 历史日线、指数、财务"""
     
     def __init__(self):
-        self._healthy = True
+        # 2026-12-04 深究修复：初始值 True 是「从未探测就报健康」的谎报源——
+        # cron_health_check 06:48 报 four/4 ok，同刻 baostock 实际已停摆 20h
+        # (ensure_login 连败 51 次)。改为 None=未知，is_healthy 未知时真探测。
+        self._healthy = None
         self._consecutive_failures = 0
         self._max_rows = 5000
     
@@ -233,6 +236,11 @@ class BaostockProvider:
         return None
     
     def is_healthy(self) -> bool:
+        # 未知态(从未真实拉取过)不允许默认报健康：做一次轻量真实探测
+        # (ensure_login，5s 级、带负缓存)。探测失败会写 _LAST_LOGIN_FAIL_TIME,
+        # 后续探测走负缓存不重复发报。
+        if self._healthy is None:
+            self._healthy = bool(ensure_login())
         return self._healthy
     
     def get_session_status(self) -> dict:
