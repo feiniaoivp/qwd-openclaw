@@ -369,6 +369,9 @@ def run_tick():
                 if detail != prev or flipped or prev_ok is None:
                     alerts.append(f"⚠️ {name}: {detail}")
             elif flipped or prev_ok is None:
+                # 2026-12-04：ok=False 必然「不新鲜」（文案两种：⚠️ 真滞后 / 无 ⚠️ 的缺失或未过判定），
+                # 因此「首次见到该状态」也要推；prev_ok is None 只在状态文件缺键时出现（如迁移/重写后），
+                # 若跳过会让一个持续不新鲜的状态永久静默（旧版每轮都推）。
                 alerts.append(f"🟡 {name}: {detail}")
 
     _save_state(state)
