@@ -20,6 +20,42 @@ if WORKSPACE not in sys.path:
 from send_telegram import send_with_retry
 
 
+def run_market_health_score():
+    """运行 030 市场健康度评分并落盘 data/market_health_<date>.json。
+
+    2026-12-04 接线：signal_audit/daily-supervision-review(19:03) 读当日
+    market_health json，但生产者从未接入任何 cron（最后落盘 2026-10-18），
+    审计常期显示"市场分 -"。挂在 close_scan 成功后跑（需要收盘行情上下文）；
+    失败仅告警不阻断推送（主产物 close_scan 已完成）。
+    """
+    try:
+        result = subprocess.run(
+            [sys.executable, "analysis/market_health_score.py"],
+            cwd=WORKSPACE,
+            capture_output=True,
+            text=True,
+            # 实测全量耗时 3~4min（新浪全A spot 70页分页拉取），留足余量；
+            # 失败/超时均不阻断主推送，仅打印告警（19:03 审计侧自带缺失容错）。
+            timeout=540,
+        )
+        marker = "=====MARKET_HEALTH_SCORE====="
+        if result.returncode == 0 and marker in result.stdout:
+            import re as _re
+            m = _re.search(rf"{marker}(.*?)=====MARKET_HEALTH_END=====", result.stdout, _re.DOTALL)
+            if m:
+                score = json.loads(m.group(1)).get("summary", {}).get("total_score")
+                print(f"market_health_score 完成: total={score}")
+                return True
+        print(f"⚠️ market_health_score 未产出有效结果 rc={result.returncode}(不阻断)，stderr尾: {result.stderr[-300:]}")
+        return False
+    except subprocess.TimeoutExpired:
+        print("⚠️ market_health_score 超时(>540s)，跳过(不阻断收盘推送)")
+        return False
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠️ market_health_score 异常(不阻断): {type(e).__name__}: {e}")
+        return False
+
+
 # ── 2026-10-11 新增：产物落盘 + 数据滞后可见化 ─────────────────────────────
 # 背景：收盘扫描此前只推 Telegram 不落盘，T 日收盘信号无档案可查
 # （10-11 晨引用 10-09_dual.md 时发现其指标实际只到 10-08，被迫手动重跑全池）。
@@ -277,6 +313,10 @@ def run_and_push():
         print(f"已落盘: {persisted}")
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ 落盘失败(不影响推送): {e}")
+
+    # 2026-12-04: 接线 030 市场健康度评分（供 19:03 daily-supervision-review 读当日分），
+    # 失败不阻断推送。
+    run_market_health_score()
 
     staleness = check_staleness(data)
     if staleness:
