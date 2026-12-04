@@ -300,8 +300,9 @@ def logout() -> None:
 
 def force_relogin() -> bool:
     """强制重登（2026-11-05 新增）：TTL 内连接半死时 ensure_login 会误报已登录，
-    批量拉取方遇连续失败应调此函数重建会话（logout + 重新 login，忽略负缓存冷却）。"""
-    global _last_login_time, _LAST_LOGIN_FAIL_TIME
+    批量拉取方遇连续失败应调此函数重建会话（logout + 重新 login，忽略负缓存冷却）。
+    2026-12-05: 补 global _bs_logged_in（缺声明导致 UnboundLocalError，所有调用点连带炸）。"""
+    global _bs_logged_in, _last_login_time, _LAST_LOGIN_FAIL_TIME
     with _bs_lock:
         try:
             if _bs_logged_in:
