@@ -97,7 +97,9 @@ def main():
         rows = []
         while rs.error_code == "0" and rs.next():
             rows.append(rs.get_row_data())
-        return rows
+        # 2026-12-05: 返回错误码供上层区分「真空(停牌)」vs「查询失败」——
+        # append 模式曾把 error_code!=0 一律当 0 行记 append-noop（假成功），CSV 静默滞后。
+        return rows, rs.error_code, rs.error_msg
 
     try:
         for i, (sym, mode) in enumerate(todo):
@@ -111,10 +113,15 @@ def main():
                     start = (pd.Timestamp(_last) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
                 else:
                     start = START
-                rows = _pull(sym, bs, start)
+                rows, err_code, err_msg = _pull(sym, bs, start)
+                # 2026-12-05: 空行+错误码≠0（或空行+success_code 异常）→ 等 2s 重试一次（append/rebuild 都适用）。
+                # 真停牌 = 空行 + error_code==0，不会进重试。
+                if not rows and (err_code not in ("0", "", None) or err_code == "" ):
+                    time.sleep(2)
+                    rows, err_code, err_msg = _pull(sym, bs, start)
                 if mode == "rebuild" and len(rows) < 100:  # 疑似限流: 等 2s 重试一次（仅重建模式；追加模式预期行数少）
                     time.sleep(2)
-                    rows = _pull(sym, bs, start)
+                    rows, err_code, err_msg = _pull(sym, bs, start)
                 if mode == "rebuild" and len(rows) < 100:
                     failed[sym] = f"rows={len(rows)}"
                 else:
@@ -123,9 +130,11 @@ def main():
                         df[c] = pd.to_numeric(df[c], errors="coerce")
                     df = df.dropna(subset=["close"])
                     if mode == "append":
-                        if df.empty:  # 区间无新行情（停牌等）：零写入记成功
+                        if df.empty and err_code in ("0", "", None):  # 真空：区间无新行情（停牌等），零写入记成功
                             done[sym] = {"rows": 0, "mode": "append-noop", "at": datetime.now().isoformat()}
                             failed.pop(sym, None)
+                        elif df.empty:  # 2026-12-05: 查询失败被当停牌 → 显式 failed（下次 run 重试），禁假成功
+                            failed[sym] = f"append查询失败 err={err_code}:{str(err_msg)[:60]}"
                         else:
                             df = df[[c for c in exist_df.columns if c in df.columns]]  # 列对齐既有文件 schema（6/8/9 列互不污染）
                             merged = pd.concat([exist_df, df], ignore_index=True)
