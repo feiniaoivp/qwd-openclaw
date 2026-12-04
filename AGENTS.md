@@ -15,7 +15,7 @@ You wake up fresh each session. These files are your continuity:
 - **Long-term:** `MEMORY.md` — curated memories. **ONLY load in main session** (security: don't leak personal context to strangers); read/edit/update freely there. Distill daily notes into it over time.
 - **Self-improving:** `~/self-improving/` — execution-quality memory (preferences, workflows, style, what improved/worsened outcomes). Tentative until human validation. Before non-trivial work: read `memory.md`, list domain/project files, read up to 3 matching `domains/*.md` (+ `projects/<project>.md` if clearly active). Never read unrelated domains "just in case".
 - **Proactivity:** `~/proactivity/` — read `memory.md` + `session-state.md` before non-trivial or proactive work; `memory/working-buffer.md` only when context is long/fragile/recovery risk high. Working style: anticipate needs, check missing steps, follow through, recover local state before asking the user to repeat work, leave one clear next move in state.
-- **产出写盘纪律**：凡涉及多条目/多阶段产出的任务（尤其是子代理），必须执行「逐条落盘」，禁止在最终回复轮一次性写盘，以防超时丢稿。**写盘后必须以 `git status`/`git log` 交叉自证落盘**（12-03 维护 run 在 memory note 声称 3 处写盘实未落盘，次日 git 考古才发现）。(Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work, 2026-11-03；2026-12-04 补自证条款)
+- **产出写盘纪律**：凡涉及多条目/多阶段产出的任务（尤其是子代理），必须执行「逐条落盘」，禁止在最终回复轮一次性写盘，以防超时丢稿。**写盘后必须以 `git status`/`git log` 交叉自证落盘**（12-03 维护 run 在 memory note 声称 3 处写盘实未落盘，次日 git 考古才发现）。**禁止预写未发生的 commit hash 或结果**——顺序=先执行 + git 自证，后写 memory（12-04 实证：note 预写 commit hash，源码核对未改未提交）。(Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work, 2026-11-03；2026-12-04 补自证条款；2026-12-05 补禁预写条款)
 
 If inferring a new rule, keep it tentative until human validation.
 
@@ -524,6 +524,7 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
 - cron 脚本（send_telegram.py）✅ 2026-10-16 起已内置代理兜底：直连失败 → 自动探测并走 `127.0.0.1:7890`，脚本层自愈（10-15 前的「不带代理静默失败」已修复）。Gateway announce 层仍无代理（fallbackUsed 只是目标解析回退，非传输层），TLS 潮汐窗内 gateway 直接投递仍会 delivered=false（best-effort job 降级 diagnostic，不误标 error）。补推方法：用落盘的 `data/intraday_alert_output.json` 里 `brief` 直接调 `send_message`，不要重跑扫描/不要重复发送。
 - 🔴 **2026-11-08 定性+修复（用户批准）**：send_telegram「三级回退」实为**同一 Clash 隧道的三次尝试**（curl_cffi 与系统 curl 均默认信任 env 代理 7890；③ 的 `--resolve` 在代理模式下失效；en0 物理直连 TG 被 GFW 掐死 → 无绕行路径）→ 节点死时全层齐败是必然非 bug。修复分工：**小时级断流** = proxy-watchdog v2（判据=墙外站通 且 出口必要站 google/TG 通；选点测速 URL 同步换 google → 直连类节点出局；出口退化连续 2 轮才切）；**分钟级抖动** = send_message 分段失败 30s 延迟重试（只重试失败块，无重复风险）。TG 走向：「电报消息」组 → 「美国节点」URLTest 自动故障转移（FlClash 换 profile 后需重设；watchdog 全断切换时可能覆写该组选择）。
 - 🔴 **2026-11-09 节点区域口径（用户拍板）**：任何自主切换（proxy-watchdog 选点）**香港节点硬排除**、**新加坡/美国优先**（候选名 + now 链末端双归类；真实节点名以 🇭🇰/🇸🇬/🇺🇸 旗标 emoji 为主，「香港/新加坡/美国」文字与常见城市名为辅）；无 SG/US 存活候选回退其他非港节点；候选全为港 → 不切换只告警。实现：`scripts/proxy_watchdog.py::pick_node_by_region`（合成单测 8/8 + 真实订阅 768 节点分类核对通过；节点名核对走 `/providers/proxies`，`/proxies` 不含 provider 节点）。
+- 🔴 **2026-12-04 Clash 热重载副作用**：API `PUT /configs` 热重载会把 GLOBAL 组选择**重置为 DIRECT**（代理链瞬断、watchdog 报「出口退化」）→ 热重载后必须检查并恢复 GLOBAL 组原值（`PUT /proxies/GLOBAL {"name":"<原值>"}`）；重载窗内的「出口退化」先查重载副作用再判节点死亡。(Source: .learnings/ERRORS.md#ERR-20261204-ClashHotReloadGlobalReset, d005425)
 
 ---
 
@@ -946,6 +947,11 @@ Starting point — add your own conventions as you learn what works.
     （实证：2026-10-20 `deep.enabled` 兼作 dreaming 总开关 → light/REM 静默停摆；
     2026-10-20 `bucket` 兼作 tier → `bucket=="core"` 40 天永假，commit e9fb539）
     Source: memory/dreaming/daily-report-2026-10-21.md#§5
+*   **告警幂等/新鲜度判据改动必须带对抗性回归**：`prev_ok is None` 之类的判据对状态文件形态变化逐分支脆弱
+    （缺键≠首次见到：ok=True 不推、ok=False 必推；已 armed incident 重推前核对 armed 标志；自然钟跨日/节假日、
+    状态被 copy/rewrite 往返后键序变化均要单测覆盖）。判据三连洞每次窄补不如一次形态回归。
+    （实证：sentry 软检查假告警 11-16/11-17/12-04 三连——自然钟误判/翻转判重缺失/缺键重推，35bfe14/d3ef350/307e6c0）
+    Source: .learnings/ERRORS.md#ERR-20261204-SentrySoftcheckFalseRealert
 *   **凡有价值的 run 产出，禁止只存在于最终回复/上下文**。最终回复轮是 LLM 失败高发区
     （idle timeout / couldn't generate a response / fallback 降级），晚期写入与最终轮共命运。
     防法三选一（按任务形态）：heartbeat 类收尾**前置到 run 第一动作**；多条目产出**任务简报强制逐条写盘**；

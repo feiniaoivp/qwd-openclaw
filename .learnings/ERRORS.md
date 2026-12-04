@@ -39,6 +39,14 @@
 ⑤ 红线核对：cron list 实跑——近期失败事件 job 名全部在列（cron健康度检查 b5943dcf、blogwatcher-health dbaf7fb3、universe-build-daily 138bcb9a running、data-source-sentry ab1c8d58 ok、market-context 96ce82c1 ok=12-03 15:35 验证点通过、news-monitor 7e0dc37b ok=19:06 验证点通过）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn。
 ⑥ 观察轨（不立条）：cron健康度检查 12-04 04:13/24/39 三连「job execution timed out (tool-execution-started)」（04:00 重 job 窗口疑似挤兑；00:03/04:03 计划 run 均 ok，交 08:03 自然 run 复核）；universe-build-daily 05:10 run 进行中（12-03 thinkingFormat 修复验收点，timeout 5400s）。
 
+## [2026-12-05 每日维护 · 自查（新晋升 1 条 + 新入账 6 条）]
+① **新晋升**：`data.sentry-alert-predicate-fragility` RC=3（11-16 / 11-17 / 12-04 三连，同组件 sentry 软检查告警判据、跨 3 个独立判据洞、30 天内）→ AGENTS.md 配套铁律「告警幂等/新鲜度判据改动必须带对抗性回归」，源条 ERR-20261204-SentrySoftcheckFalseRealert 升 promoted。
+② **新入账 6 条**：ERR-20261204-SentrySoftcheckFalseRealert（晋升）、ERR-20261204-PrematureCommitHashClaim（llm.final-response-failure 家族相邻变体「claim-before-execution」，无丢稿不计入家族 RC，AGENTS.md 产出写盘纪律补「禁止预写 commit hash」条款）、ERR-20261204-ClashHotReloadGlobalReset（热重载副作用，AGENTS.md TG/代理节补一条）、ERR-20261204-MarketHealthProducerUnwired、ERR-20261205-ForceReloginGlobalDeclaration、ERR-20261205-DataLakeNoDataAsFailure——均 RC=1 resolved，未达阈。
+③ RC≥3 存量 11 家族 grep 复核防治规则全部在位；RC=2 观察条零新复发维持观察（baostock 家族两变体 12-03/12-04 均 resolved，err.dist-io-no-timeout 家族 RC 维持 4——变体独立计数已注记）。
+④ 全库 pending 残留 0（「状态: resolved」47 处 + promoted，无 pending/待审）。
+⑤ 红线核对：cron list 实跑 85 jobs 全绿（无 non-ok lastStatus、无 consecutiveErrors>0）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。12-04 17:45 data-lake-daily-incremental error（job 在列）已定性为「无新数据计失败」并修复（7e8af6f）。
+⑥ 观察轨（不立条）：cron健康度检查(b5943dcf) 12-04 timeout 簇已自愈——12-05 04:03 自然 run ok/30s；结构性隐患（04:00 重 job 窗口 + timeoutSeconds=600）待用户拍板 600→1800；12-05 08:00 breadth 判决点一按 12-04 落盘口径执行（baostock 停摆期失败≠吞吐证据，判决顺延）。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1374,3 +1382,51 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **【12-04 17:5x 深究重大修正：EOF 是症状不是根因】**：服务端 accept 后立即 close 不是「EOF 潮汐」，而是 **baostock 服务端拒绝代理出口 IP**——本机 Clash 仅 11 条规则且尾规则 `Match -> GLOBAL` 全量走代理，无 baostock 直连条目，TUN 路径 connect 成功(5s)但登录报文即被拒(服务端立即 close → 上游定性为「EOF 空转」)；家宽物理口(en0)出站完全正常（对照实验：TUN 路径 connect 5s+秒 EOF，bind en0 直连真实 IP 114.94.20.42 connect 1s+服务端正常等待请求，完整 `bs.login()` **0.2s 成功**）。12-03 21:28 起 baostock 连败 51 次/20h、而 sina/ths 直连规则正常，正是该定性。**修复**：`bs_session.py::_install_baostock_socket_patch()` 连接创建点物理口旁路（DoH 真实 IP + en0 bind + 创建即 settimeout + EOF 包裹；回退链保底原生路径；杀接开关 `BAOSTOCK_PHYS_BYPASS=0`，实测 off=复现失败/on=查询闭环拉回 600030 三日收盘）。
 - **同场连带修复（假健康谎报）**：`BaostockProvider._healthy` 初始 True=从未探测就报健康——cron_health_check 06:48 报 four/4 ok 同刻 sentry 连败 50+，两探针必有一谎。改 `None=未知`，`is_healthy()` 未知时调 `ensure_login()` 真探测。**规约**：健康探针默认值禁止 True；「初始健康」是谎报温床，未知必须探测。
 - **教训升级（多层根因纪律）**：EOF 守卫让挂死变快速失败是**止血**不是治愈——快速失败连续 51 次本身就是新病灶信号（sentry 连败数据才是真线索）。第一层定性（「服务端 EOF 潮汐」）成立时就停手，会漏掉真正的第一因（路由层）。对「上游不可控」结论保持怀疑：先做**路径对照实验**（bind 物理口 vs TUN）再定「服务端问题」。
+
+## ERR-20261204-SentrySoftcheckFalseRealert（sentry 软检查告警判据第三洞，RC=3 达阈晋升）
+- **日期**: 2026-12-04 16:28 | **RC**: 3（11-16 / 11-17 / 12-04，同组件三连、跨 3 个独立判据洞、30 天内）| **状态**: promoted（2026-12-05 → AGENTS.md 配套铁律「告警幂等/新鲜度判据改动必须带对抗性回归」）
+- **签名**: data_source_sentry 16:28 tick 输出「📨 Critical 已推送: 1 条」后被切——**已 armed 的 baostock 事故被重推**（16:29 前一轮已推过）。
+- **三连洞**: ①11-16（35bfe14）：sim_state 新鲜度按自然钟 >24h 判定 → 每周一/节后上午假告警；②11-17（d3ef350）：软检查按状态翻转判重前，「fresh 却推 Critical」每轮假告警；③12-04（307e6c0）：`prev_ok is None` 被当「首次见到」，但状态文件缺键时即便 ok=False 也恒为 None——armed 事故遇状态往返重写（copy/rewrite 键序变化）→ 假 Critical 重推；且反向风险 = 持续不新鲜永久静默。
+- **修复（307e6c0）**: 缺键/None 时 ok=True 不推、ok=False 必推（防永久静默）；armed incident 重推前核对 incident_alerted。回归：scripts/test_sim_state_tday.py 全 PASS + 缺键/持续缺失分支实测。
+- **教训**: 同一告警判据 18 天内三连洞（自然钟 / 翻转判重 / 缺键语义），每次修复都是窄补丁——**判据类改动必须配套形态对抗回归**（缺键、状态往返重写、自然钟跨日/节假日），逐分支断言推/不推，而不是发现一洞补一洞。
+- **Pattern-Key**: data.sentry-alert-predicate-fragility
+- **Promotion (2026-12-05 每日维护)**: RC=3 达阈（30 天窗口内、同组件跨 3 独立判据洞）→ AGENTS.md 配套铁律新增最小规则一条；grep 验证在位。**Status: promoted**。
+
+## ERR-20261204-PrematureCommitHashClaim（memory 条目预写未发生的 commit hash——「先写后做」违规）
+- **日期**: 2026-12-04 17:58 | **RC**: 1（llm.final-response-failure 家族**相邻变体**：无丢稿，不计入家族 RC）| **状态**: resolved（同会话自查发现并补做）
+- **签名**: memory note 写「已落地修复（commit 5cf8f81）」，实际 `providers/baostock.py` `self._healthy = True` 原样在盘（未改未提交）——claim 先于执行。
+- **根因**: 压缩前赶进度按「将要做的动作」预写结果；写盘顺序颠倒（先 memory 后 git）。
+- **处置**: 同刻读源码证伪 → 更正 memory（保留违规痕迹）→ 补做改动 + py_compile + 真实探测验证；真实 hash 以 git log 为准不预写（18:10 交接核对销账：后以更强方案 None=未知 + is_healthy 真探测完成）。
+- **规约（AGENTS.md 产出写盘纪律补条款）**: memory/回复**禁止预写未发生的 commit hash 或结果**；顺序=先执行 + git 自证，后写 memory。
+- **Pattern-Key**: llm.claim-before-execution（家族键 llm.final-response-failure.loses-context-only-work 的「声称 ≠ 实际」变体）
+
+## ERR-20261204-ClashHotReloadGlobalReset（Clash API 热重载副作用：GLOBAL 组被重置为 DIRECT）
+- **日期**: 2026-12-04 18:32 | **RC**: 1 | **状态**: resolved（18:31 恢复 + d005425 落库）
+- **签名**: Clash API `PUT /configs` 热重载后代理链瞬断（google/telegram 全 000），proxy_watchdog 18:29:37 记「出口退化(1/2)」。
+- **根因**: 热重载把 GLOBAL 组选择**重置为 DIRECT**（API 副作用，非节点死亡）；同时段 baostock DIRECT 规则复测一度被误读为「规则失效」。
+- **处置**: `PUT /proxies/GLOBAL {"name":"Core_Best"}` 恢复原选择；代理态下复测 DIRECT 规则真实生效（hitCount=2 时间戳吻合）。
+- **规约（AGENTS.md TG/代理节补一条）**: 对 Clash 做热重载后**必须检查并恢复 GLOBAL 组选择**（原值从重载前状态/connections 对照记录获取）；proxy_watchdog 在重载窗内的「出口退化」先查重载副作用再判节点死亡。
+- **Pattern-Key**: ops.clash-hotreload-global-reset
+
+## ERR-20261204-MarketHealthProducerUnwired（分析产物上线未接线 cron → 静默断供 47 天）
+- **日期**: 2026-12-04 20:04 | **RC**: 1 | **状态**: resolved（15f6de9 接线 + 当日分数补齐 3.7/10）
+- **签名**: 19:03 signal_audit 报「市场分 -」——market_health_score.py 生产者**自 10-18 起从未接入任何 cron**（纯手工跑过几次），消费方静默读不到。
+- **根因**: 新分析产物上线只做了「能手动跑」，没同时接线定时生产；消费方读缺失文件也无告警。
+- **修复**: 接线进 18:30 收盘推送（close_scan 成功后跑，540s 预算，失败仅告警不阻断）；实测 3~4 分钟必须 detached 跑。
+- **规约**: 新分析产物上线 = 产物脚本 + 定时生产接线 + 消费方缺失降级**三件套同批交付**；「能手动跑」≠「会在盘上」。
+- **Pattern-Key**: cron.producer-never-wired
+
+## ERR-20261205-ForceReloginGlobalDeclaration（重构去重让幸存函数缺陷暴露 → 恢复路径全灭）
+- **日期**: 2026-12-05 05:18 修复 | **RC**: 1 | **状态**: resolved（247aec4 单行修复 + 实跑闭环）
+- **签名**: `bs_session.py::force_relogin` 函数体内对 `_bs_logged_in` 赋值但 global 声明缺失（11-05 引入时即缺）→ UnboundLocalError，**所有恢复路径调用点必炸**。
+- **根因**: 该缺陷此前一直被文件尾部第二份简化版 force_relogin **遮蔽**；12-04 去重删除遮蔽版后暴露为幸存版唯一路径的必炸 bug——去重只做了「删重复」，没做「幸存路径实跑」。
+- **修复**: 补 `global _bs_logged_in`（247aec4）；验证 ensure_login=True、force_relogin=True、sh.600030 五根 K 线闭环。
+- **规约**: 重命名/去重/合并函数后必须对**幸存版本实跑一次**（含异常路径），不能只 py_compile——去重会揭示被遮蔽版掩盖的缺陷（同「共用字段/开关=静默失效温床」的函数级变体）。
+- **Pattern-Key**: refactor.dedup-survivor-unsmoked
+
+## ERR-20261205-DataLakeNoDataAsFailure（「无新数据」被计为失败 → cron error 假信号）
+- **日期**: 2026-12-05 05:18 定性 | **RC**: 1 | **状态**: resolved（7e8af6f 归一化 skip；终验 12-07 自然 run）
+- **签名**: data-lake-daily-incremental(7e014e28) 12-04 17:45 error——非交易日「无新数据/未出」被脚本计为 failure。
+- **修复**: 归一化为 skip（退出 0）；手动复跑 exit 0（更新 0/跳过 36/失败 0）。
+- **规约**: 定时任务对「空结果」要区分**失败**（数据源坏了）与**无货**（今天本来就没有）——cron error 状态是告警语义，混入常态空转会用噪声淹没真故障（cron.silent-noop-fake-ok 的镜像面）。
+- **Pattern-Key**: cron.nodata-as-failure
