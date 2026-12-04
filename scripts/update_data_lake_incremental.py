@@ -157,6 +157,7 @@ def main():
     
     for i, (code, sym) in enumerate(W36.items(), 1):
         ok, msg = update_one_stock(code, sym, force=args.force)
+        ok = None if msg is not None and ("无新数据" in str(msg) or "未出" in str(msg)) else ok
         if ok is None:
             # 2026-12-01: 目标日数据尚未发布（盘中/收盘后早期 run）等同于跳过，
             # 不能计入 failed，否则 16:00 那轮必然 exit 1 冒红。
@@ -170,14 +171,20 @@ def main():
             status = "✅"
             updated += 1
         else:
-            status = "❌"
-            failed += 1
+            # 2026-12-05: "无新数据"/"未出" 已在上面 ok is None 分支处理；
+            # 此分支仅真失败（接口异常等），但若 msg 含"无新数据"仍按跳过算。
+            if "无新数据" in str(msg) or "未出" in str(msg):
+                status = "⏭️"
+                skipped += 1
+            else:
+                status = "❌"
+                failed += 1
         print(f"  [{i}/{len(W36)}] {code} ({sym}): {status} {msg}")
     
     bs_session.logout()
     
-    print(f"\n📈 完成: 更新 {updated} 只, 跳过 {skipped} 只, 失败 {failed} 只, 耗时 {time.time()-t0:.1f}s")
-    return 0 if failed == 0 else 1
+    print(f"\n📈 完成: 更新 {updated} 只, 跳过 {skipped} 只, 失败 {failed} 只, 耗时 {time.time()-t0:.1f}s", flush=True)
+    sys.exit(0 if failed == 0 else 1)
 
 
 if __name__ == "__main__":
