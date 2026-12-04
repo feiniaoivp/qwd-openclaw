@@ -85,21 +85,43 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
         return False, "登录失败"
     
     # 文件不存在时拉全量历史（防 1 行残桩文件：残桩会让下游 len>=2 校验失败反复降级外网）
-    fetch_start = '2024-01-01' if not os.path.exists(f) else target_date
+    # 2026-12-05: 存在时从 last（而非 target）拉到 target —— 补断层
+    # （实测：只拉 target 单日会在漏更日留 11-28|12-04 断层，12-02/03 口径永远不足）
+    if not os.path.exists(f):
+        fetch_start = '2024-01-01'
+    else:
+        try:
+            _last = pd.read_csv(f)['date'].max()
+            fetch_start = _last  # 含 last 当天重拉，drop_duplicates 去重
+        except Exception:
+            fetch_start = target_date
     
-    rs = bs_session.query_history_k_data_plus(
-        sym, 'date,open,high,low,close,volume',
-        start_date=fetch_start,
-        end_date=target_date,
-        frequency='d', adjustflag='3'
-    )
-    
-    if rs is None or rs.error_code != '0':
-        return False, f"查询失败: {rs.error_msg if rs else 'None'}"
-    
-    rows = []
-    while rs.error_code == '0' and rs.next():
-        rows.append(rs.get_row_data())
+    # SIGALRM 硬看门狗（2026-12-05 判据④）：已建长连接上的 socket 超时/EOF 补丁均可能失效
+    # （pass2 实测 sh600427 sock_recv→poll 永久挂死，sample 坐实），子进程隔离太重，
+    # 用 alarm(30) 把挂死转为可见失败，由外层继续下一只。
+    import signal as _signal
+    def _on_alarm(signum, frame):
+        raise TimeoutError(f"baostock 查询挂死 >30s ({sym})")
+    _signal.signal(_signal.SIGALRM, _on_alarm)
+    _signal.alarm(30)
+    try:
+        rs = bs_session.query_history_k_data_plus(
+            sym, 'date,open,high,low,close,volume',
+            start_date=fetch_start,
+            end_date=target_date,
+            frequency='d', adjustflag='3'
+        )
+        
+        if rs is None or rs.error_code != '0':
+            return False, f"查询失败: {rs.error_msg if rs else 'None'}"
+        
+        # alarm 覆盖到行迭代（12-05 实测：rs.next() 行迭代才是真正挂死点，
+        # query 后立刻 alarm(0) 会让迭代挂死绕过看门狗）
+        rows = []
+        while rs.error_code == '0' and rs.next():
+            rows.append(rs.get_row_data())
+    finally:
+        _signal.alarm(0)
     
     if not rows:
         # 目标交易日数据尚未发布（如 16:00 跑、当日 K 线未出）→ skip，不算失败
@@ -138,6 +160,8 @@ def main():
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument('--force', action='store_true', help='强制更新，忽略日期检查')
+    parser.add_argument('--all', action='store_true', help='更新数据湖全部股票（~840 只，~12min），默认仅 36 只关注股')
+    parser.add_argument('--max', type=int, default=0, help='单进程最多处理 N 只后正常退出（0=不限）；配合外层循环做子进程分批，防 500+ 查询后会话死亡挂死')
     args = parser.parse_args()
     
     if not bs_session.ensure_login():
@@ -146,16 +170,39 @@ def main():
     
     os.makedirs(os.path.join(WORKSPACE, "data", "universe", "daily"), exist_ok=True)
     
+    # 2026-12-05: --all 全湖增量（修 breadth 口径缩水根因——非关注股 CSV 冻结在建库日）
+    if args.all:
+        # 双命名格式：sh600000（universe 湖 800 只）+ 600030（关注湖 40 只）
+        universe = {}
+        for f in os.listdir(os.path.join(WORKSPACE, "data", "universe", "daily")):
+            if not f.endswith('.csv'):
+                continue
+            stem = f[:-4]
+            if len(stem) == 6 and stem.isdigit():
+                universe[stem] = ('sh.' if stem[0] in '69' else 'sz.') + stem
+            elif stem[:2] in ('sh', 'sz') and len(stem) == 8 and stem[2:].isdigit():
+                universe[stem] = stem[:2] + '.' + stem[2:]
+        for c, s in W36.items():
+            universe.setdefault(c, s)
+    else:
+        universe = dict(W36)
+    
     target = get_latest_trading_day()
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] === RUN START ===")
     print(f"📅 目标更新日期: {target}")
-    print(f"📊 待更新股票: {len(W36)} 只")
+    print(f"📊 待更新股票: {len(universe)} 只")
     
     t0 = time.time()
     updated = 0
     failed = 0
     skipped = 0
     
-    for i, (code, sym) in enumerate(W36.items(), 1):
+    _processed = 0
+    for i, (code, sym) in enumerate(universe.items(), 1):
+        if args.max and _processed >= args.max:
+            print(f"[max] 已达单进程上限 {args.max}，剩余由下一进程接力")
+            return 2  # 2 = 未跑完（外层循环据此继续）
+        _processed += 1
         ok, msg = update_one_stock(code, sym, force=args.force)
         ok = None if msg is not None and ("无新数据" in str(msg) or "未出" in str(msg)) else ok
         if ok is None:
@@ -179,11 +226,12 @@ def main():
             else:
                 status = "❌"
                 failed += 1
-        print(f"  [{i}/{len(W36)}] {code} ({sym}): {status} {msg}")
+        print(f"  [{i}/{len(universe)}] {code} ({sym}): {status} {msg}")
     
     bs_session.logout()
     
     print(f"\n📈 完成: 更新 {updated} 只, 跳过 {skipped} 只, 失败 {failed} 只, 耗时 {time.time()-t0:.1f}s", flush=True)
+    print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] === RUN END exit={0 if failed == 0 else 1} ===", flush=True)
     sys.exit(0 if failed == 0 else 1)
 
 
