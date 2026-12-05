@@ -25,6 +25,16 @@ PROGRESS_PATH = os.path.join(WORKSPACE, "data", "universe", "fill_csv_progress.j
 START = (datetime.now() - timedelta(days=400)).strftime("%Y-%m-%d")
 
 
+def _err_failed(err_code) -> bool:
+    """2026-12-05(audit ②): 判定查询失败 = error_code 非空且非成功码 '0'。
+
+    baostock 空行+err_code=='0' 常是真停牌/真空（resultset 错误码走 body，EOF/断连多抛异常
+    而非返回非0码）；但空行+err_code 非 '0' 一定是查询失败。单独抽出来，避免调用处 and/or 混排。
+    返回 True = 查询失败（非停牌）；False = 成功或空码（真空/停牌/未知，按成功保守处理，靠外层重试兑底）。
+    """
+    return err_code not in (None, "", "0")
+
+
 def _last_trade_day(days_back=1):
     d = datetime.now() - timedelta(days=days_back)
     while d.weekday() >= 5:
@@ -48,7 +58,7 @@ def _bs_login_with_retry(max_attempts: int = 5):
     raise RuntimeError(f"baostock login 失败(重试{max_attempts}次): {last}")
 
 
-def main():
+def main(stale_only: bool = False, as_of: str = None):
     import time
     import baostock as bs
     import pandas as pd
@@ -59,7 +69,7 @@ def main():
         return
     symbols = l2["scan_universe"]
     names = l2.get("names", {})
-    as_of = l2["as_of"]
+    as_of = as_of or l2["as_of"]  # 2026-12-05(audit ⑤): --as-of 可覆盖 l2.as_of（补数/回填场景）
     progress = json.load(open(PROGRESS_PATH, encoding="utf-8")) if os.path.exists(PROGRESS_PATH) else {"done": {}, "failed": {}}
     done, failed = progress.get("done", {}), progress.get("failed", {})
 
@@ -67,6 +77,9 @@ def main():
     # 事故背景：11-09 21:2x 本脚本把 1763 只 CSV（含 36 关注池 2020+ 全历史）整档截成 400 天窗口，
     # 且 os.replace 轮换会覆盖 .pre-universe.bak（唯一全历史副本）→ 备份只增不毁。
     todo = []  # (sym, mode): rebuild=新建/存根重建 | append=既有文件增量追加
+    # 2026-12-05(audit ⑤): --stale-only 的新鲜度目标 = 最近交易日（如周末/周一上午，数据到周五即 fresh，
+    # 不应因 as_of=流水线构建日(12-05) > 数据末日(12-04) 而把已 fresh 的票误当滞后重拉）。
+    _fresh_target = _last_trade_day() if stale_only else as_of
     for sym in symbols:
         fp = os.path.join(STOCK_DIR, f"{sym}.csv")
         mode = "rebuild"
@@ -74,7 +87,7 @@ def main():
             try:
                 df = pd.read_csv(fp)
                 last = str(df["date"].iloc[-1])[:10] if "date" in df.columns and len(df) else ""
-                if last >= as_of and len(df) > 100:
+                if last >= _fresh_target and len(df) > 100:
                     continue
                 if last and len(df) > 100:
                     mode = "append"
@@ -114,9 +127,9 @@ def main():
                 else:
                     start = START
                 rows, err_code, err_msg = _pull(sym, bs, start)
-                # 2026-12-05: 空行+错误码≠0（或空行+success_code 异常）→ 等 2s 重试一次（append/rebuild 都适用）。
-                # 真停牌 = 空行 + error_code==0，不会进重试。
-                if not rows and (err_code not in ("0", "", None) or err_code == "" ):
+                # 2026-12-05(audit ②): 空行 + 查询失败码(非空非'0') → 等 2s 重试一次。
+                # 真停牌 = 空行 + err_code=='0'(或空码)，不会进重试。EOF/断连多抛异常走外层 except。
+                if not rows and _err_failed(err_code):
                     time.sleep(2)
                     rows, err_code, err_msg = _pull(sym, bs, start)
                 if mode == "rebuild" and len(rows) < 100:  # 疑似限流: 等 2s 重试一次（仅重建模式；追加模式预期行数少）
@@ -130,10 +143,10 @@ def main():
                         df[c] = pd.to_numeric(df[c], errors="coerce")
                     df = df.dropna(subset=["close"])
                     if mode == "append":
-                        if df.empty and err_code in ("0", "", None):  # 真空：区间无新行情（停牌等），零写入记成功
+                        if df.empty and not _err_failed(err_code):  # 真空：区间无新行情（停牌等），零写入记成功
                             done[sym] = {"rows": 0, "mode": "append-noop", "at": datetime.now().isoformat()}
                             failed.pop(sym, None)
-                        elif df.empty:  # 2026-12-05: 查询失败被当停牌 → 显式 failed（下次 run 重试），禁假成功
+                        elif df.empty:  # 2026-12-05(audit ②): 查询失败被当停牌 → 显式 failed（下次 run 重试），禁假成功
                             failed[sym] = f"append查询失败 err={err_code}:{str(err_msg)[:60]}"
                         else:
                             df = df[[c for c in exist_df.columns if c in df.columns]]  # 列对齐既有文件 schema（6/8/9 列互不污染）
@@ -179,4 +192,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    _ap = argparse.ArgumentParser(description="L2 扫描池行情数据补拉 (fill_universe_csv)")
+    _ap.add_argument("--stale-only", action="store_true",
+                     help="只补内容滞后(已存在CSV且last<as_of)或缺失的票；已 fresh 的票不重拉（补数场景提速，避免长跑中途 session 被顶）")
+    _ap.add_argument("--as-of", default=None,
+                     help="覆盖 universe_core.json 的 as_of 截止日期(YYYY-MM-DD)；默认用 l2.as_of")
+    _args, _ = _ap.parse_known_args()
+    main(stale_only=_args.stale_only, as_of=_args.as_of)
