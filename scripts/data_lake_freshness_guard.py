@@ -27,6 +27,10 @@ from data_source_sentry import _sim_state_stale  # 复用同一交易日滞后�
 
 # 配置项
 DATA_DIR = os.path.join(WORKSPACE, "data", "stock_data")
+# 2026-12-05(audit ⑥/深究): 双湖——关键消费者(close_scan/adaptive_dual/signal_scoring)优先读
+# data/universe/daily(weekday 17:45 写，可靠)，stock_data(Sat 06:00 fill_universe 写，单点)兑底。
+# 故真实滞后 = 两湖都滞后；stock_data 单湖滞后但 universe/daily 已 fresh → 降为 WARN(非 ERROR)。
+UNIVERSE_DAILY_DIR = os.path.join(WORKSPACE, "data", "universe", "daily")
 # 2026-11-14 修正：原监控 data/sim_state.json 是 08-02 旧全组合模拟盘遗留孤儿文件
 # （全仓无写入方，停 11-04 误报滞后10d）；生产模拟盘 state = portfolio_sim_state.json
 # （portfolio_core.STATE_FILE，每日 15:40 cron 写）。与 data_source_sentry 对齐。
@@ -50,47 +54,60 @@ def _expected_csv_date(now_dt, tdays):
     prior = [d for d in tdays if d < today]
     return prior[-1] if prior else None
 
+def _csv_last_date(file_path):
+    """读 CSV 最后一行的 date 列（兼容 YYYY-MM-DD / YYYYMMDD）。返回 date 对象；缺失/解析失败返回 None。"""
+    if not os.path.exists(file_path):
+        return None, "缺失文件"
+    try:
+        df = pd.read_csv(file_path)
+        if df.empty or "date" not in df.columns:
+            return None, "无数据或缺 date 列"
+        s = str(df["date"].iloc[-1])
+        last_date = datetime.strptime(s, "%Y%m%d") if (len(s) == 8 and s.isdigit()) else datetime.strptime(s[:10], "%Y-%m-%d")
+        return last_date, None
+    except Exception as e:
+        return None, f"读取失败: {type(e).__name__}"
+
+
 def check_csv_freshness():
-    """检查关注池所有股票的 CSV 文件内容最新日期（读取 date 列）"""
-    stale_stocks = []
+    """2026-12-05(方案A) 检查双湖新鲜度：返回 (errors, warnings)。
+
+    universe/daily(weekday 写, 关键消费者优先读) 滞后 = ERROR；
+    stock_data(Sat 单点写, 兑底) 单湖滞后但 universe/daily 已 fresh = WARN(降噪)。
+    """
+    errors, warnings = [], []
     now = datetime.now()
-    tdays = get_trading_days()  # 交易日 SSOT（2026-11-29 CSV 滞后改交易日口径）
+    tdays = get_trading_days()
     expected = _expected_csv_date(now, tdays)
-    
-    print(f"🔍 检查数据湖新鲜度... (关注池: {len(WATCHLIST)} 只, 应≥{expected})")
-    
+    print(f"🔍 检查双湖新鲜度... (关注池: {len(WATCHLIST)} 只, 应≥{expected})")
+
     for sym, name in WATCHLIST.items():
-        file_path = os.path.join(DATA_DIR, f"{sym}.csv")
-        if not os.path.exists(file_path):
-            stale_stocks.append(f"{name}({sym}) [缺失文件]")
-            continue
-        
-        # 读取 CSV 最后一行的 date 列作为内容最新日期
-        try:
-            df = pd.read_csv(file_path)
-            if df.empty or "date" not in df.columns:
-                stale_stocks.append(f"{name}({sym}) [无数据或缺 date 列]")
-                continue
-            # 取最后一行 date（假设按日期升序）
-            last_date_str = str(df["date"].iloc[-1])
-            # 兼容 YYYY-MM-DD 或 YYYYMMDD
-            if len(last_date_str) == 8 and last_date_str.isdigit():
-                last_date = datetime.strptime(last_date_str, "%Y%m%d")
-            else:
-                last_date = datetime.strptime(last_date_str[:10], "%Y-%m-%d")
-        except Exception as e:
-            stale_stocks.append(f"{name}({sym}) [读取失败: {type(e).__name__}]")
-            continue
-        
-        # 2026-11-29：滞后按交易日计（与 _sim_state_stale 同口径），
-        # 非交易日/交易日 16:00 前 expected=最近交易日，周末不再误报。
-        last_str = last_date.strftime("%Y-%m-%d")
-        if expected is not None and last_str < expected:
-            lag = sum(1 for d in tdays if last_str < d <= expected)
-            if lag >= 1:
-                stale_stocks.append(f"{name}({sym}) [内容滞后 {lag} 个交易日, 最新 {last_str}, 应≥{expected}]")
-            
-    return stale_stocks
+        ud_last, ud_err = _csv_last_date(os.path.join(UNIVERSE_DAILY_DIR, f"{sym}.csv"))
+        sd_last, sd_err = _csv_last_date(os.path.join(DATA_DIR, f"{sym}.csv"))
+
+        # 滞后判定（交易日 SSOT）
+        def _lag(d):
+            if d is None or expected is None:
+                return None
+            ds = d.strftime("%Y-%m-%d")
+            return sum(1 for t in tdays if ds < t <= expected) if ds < expected else 0
+
+        lag_ud = _lag(ud_last)
+        lag_sd = _lag(sd_last)
+
+        # 关键湖 universe/daily 缺失或滞后 → ERROR（关键路径坏）
+        if ud_err:
+            errors.append(f"{name}({sym}) [universe/daily {ud_err}]")
+        elif lag_ud is not None and lag_ud >= 1:
+            errors.append(f"{name}({sym}) [universe/daily 滞后 {lag_ud} 交易日, 最新 {ud_last:%Y-%m-%d}, 应≥{expected}]")
+        # stock_data 单湖滞后：universe/daily 已 fresh 则 WARN，否则已被上面 ERROR 覆盖
+        elif sd_err:
+            warnings.append(f"{name}({sym}) [stock_data {sd_err}; universe/daily fresh, 兑底路径不受影响]")
+        elif lag_sd is not None and lag_sd >= 1:
+            warnings.append(f"{name}({sym}) [stock_data 滞后 {lag_sd} 交易日(最新 {sd_last:%Y-%m-%d}); universe/daily fresh → 降 WARN]")
+
+    return errors, warnings
+
 
 def check_state_freshness():
     """检查模拟盘状态文件更新时间（2026-11-16：滞后按交易日计，复用 data_source_sentry._sim_state_stale；
@@ -103,18 +120,23 @@ def check_state_freshness():
     return []
 
 def main():
-    stale_csv = check_csv_freshness()
-    stale_state = check_state_freshness()
-    
-    all_stale = stale_csv + stale_state
-    
-    if all_stale:
-        print("🔴 [DATA_STALE_ALERT] 检测到数据滞后：")
-        for item in all_stale:
+    csv_errors, csv_warnings = check_csv_freshness()
+    state_stale = check_state_freshness()
+
+    all_errors = csv_errors + state_stale
+
+    if all_errors:
+        print("🔴 [DATA_STALE_ALERT] 检测到关键数据滞后（关键路径 universe/daily 或模拟盘）：")
+        for item in all_errors:
             print(f" - {item}")
-        sys.exit(1) # 触发 cron 告警
+        sys.exit(1)  # 触发 cron 告警
     else:
-        print("✅ 所有核心数据源新鲜。")
+        # 无 ERROR 时，stock_data 兑底湖滞后仅 WARN（降噪，不触发 cron error）
+        if csv_warnings:
+            print("🟡 [DATA_STALE_WARN] stock_data 兑底湖滞后（universe/daily 已 fresh，非关键）：")
+            for item in csv_warnings:
+                print(f" - {item}")
+        print("✅ 关键数据源（universe/daily + 模拟盘）新鲜。")
         sys.exit(0)
 
 if __name__ == "__main__":
