@@ -1489,3 +1489,37 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **处置**: memory/2026-12-06.md 就地纠正（保留原诊断痕迹）；memory dump 备份（backups/cron_memory_backup_2026-12-06.txt）无害保留；0 字节遗物文件不动（删除需 /approve）。
 - **规约**: 判定「存储损坏/数据将失」级 CRITICAL 前三步最小核验：文件 mtime（8 月老文件≠现役）→ 权威读路径实跑（cron list 能否列出全部 jobs）→ 活跃写入证据（主库 mtime/大小）；三者矛盾即降级为遗物误报，禁止触发重注册/迁移类动作。
 - **Pattern-Key**: ops.stale-relic-misread-as-live-storage
+
+## ERR-20261206-TestSandboxHitsProduction — 测试沙箱隔离不全，测试数据写进生产账本
+
+**日期**：2026-12-06
+**签名**：test.sandbox-incomplete-isolation
+**级别**：HIGH（污染生产数据 + 误导审计结论）
+
+### 现象
+`scripts/force_stop_e2e_test.py` 的 T5~T8 运行时，"只重定向三 FILE" 之外的四类路径仍指向生产：
+- `ae.INTENTS_DIR`（import 时定值的模块常量）→ 测试意向写进 `data/runtime/trade_intents/2026-11-20_intents.json`
+- `ae.PLAN_CONFLICTS_DIR` / `ae.REGIME_T1_PATH` → 写入 `data/plan_conflicts/2099-01-01.json`、`data/regime_t1_config.json`
+- `pc.WORKSPACE` 决定 `signal_archive` 与 `trade_plan` 路径 → 测试股 600001 被塞进
+  `data/signal_archive/2026-11-20_signals.json` 与 `2026-12-04_signals.json`（生产归档污染）
+- 另有一层：`tempfile.mkdtemp()` 默认落在 `/var/folders`（与工作区跨设备），沙箱写入在跨设备
+  msync 场景下被打回生产路径（macOS 实测），使"看起来隔离了"的沙箱实际未隔离。
+
+### 判定方法
+跑完任何"沙箱"测试后执行：`find data -newermt "-5 minutes" -type f`。非空 = 隔离破了。
+
+### 修复（三层防线）
+1. **模板**：AGENTS.md「直接调 execute_trade 的测试脚本必须隔离三个 FILE」升级为
+   **必须隔离全部 9 个落点**：pc.{STATE_FILE,TRADES_FILE,EQUITY_FILE,WORKSPACE} +
+   ae.{INTENTS_DIR,PLAN_CONFLICTS_DIR,REGIME_T1_PATH,WORKSPACE}，且 `mkdtemp(dir=工作区内)`。
+2. **门禁**：`scripts/test_isolation_guard.py`（棘轮基线 `data/test_isolation_baseline.json`），
+   缺任一重定向或沙箱不在工作区内 → exit 1。
+3. **接入**：weekly_full_pipeline 步骤 0s2（失败仅告警）。
+
+### 附带清理
+- `data/trade_intents/2026-12-03_intents.json`（测试写入，已清空为 `{}`，原文件留 `.bak-pollution-*`）
+- `data/signal_archive/2026-11-20/2026-08-04/2026-12-04_signals.json`（剔除测试股 600001）
+- `data/plan_conflicts/2099-01-01.json`（移出）
+
+**教训**：模块级常量（`X_DIR = os.path.join(WORKSPACE, ...)`）在 import 时就定值，
+改 `WORKSPACE` 不改常量 = 白改。任何"沙箱"必须按"符号清单"逐项重定向，并为清单本身写门禁。
