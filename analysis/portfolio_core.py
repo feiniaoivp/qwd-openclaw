@@ -1664,6 +1664,9 @@ def run_portfolio_scan(
     if _fs_rearm:
         print("🛑 [force-stop] 再武装: " + "; ".join(_fs_rearm))
 
+    # 2026-12-06：进入主循环前快照「本日武装」——成交后 _stop 复位，事后读会漏报
+    _FS_ARMED_SNAPSHOT = {s: bool(p.get("_stop")) for s, p in state["positions"].items()
+                          if p.get("position")}
     for sym, name in stocks:
         pos = state["positions"].get(sym)
         if pos is None:
@@ -1967,8 +1970,9 @@ def run_portfolio_scan(
             "max_buy_amount": round(position_plan.get("single_stock_max_amount", 100_000) * position_plan.get("buy_signal_multiplier", 1.0), 2),
             "bucket": bucket,
             # 2026-12-06：强制止损状态外显（对账用：_stop=True 但当日无成交 = 拦截空转）
-            "force_stop_armed": bool(pos.get("_stop", False)),
-            "force_stop_passthrough": dict(FORCE_STOP_PASSTHROUGH) if pos.get("_stop") or signal.get("force_stop") else {},
+            "force_stop_armed": bool(_FS_ARMED_SNAPSHOT.get(sym)),
+            "force_stop_passthrough": dict(FORCE_STOP_PASSTHROUGH)
+            if (_FS_ARMED_SNAPSHOT.get(sym) or signal.get("force_stop")) else {},
         })
 
     # 仅在 legacy 模式（AUTO_EXECUTOR=0）下更新 last_signal_date
@@ -2127,6 +2131,23 @@ def generate_human_report(scan_result: Dict) -> str:
         lines.append("📝 **今日成交**")
         lines.extend(all_msgs)
         lines.append("")
+
+    # 2026-12-06：强制止损通道三值对账（有 _stop 却没排队/没成交 = 链断，必须可见）
+    try:
+        _stop_armed = [r for r in results if r.get("position") and r.get("force_stop_armed")]
+        _stop_rearm = list(scan_result.get("force_stop_rearmed") or [])
+        _stop_filled = [r for r in results
+                        if r.get("signal") == "卖出" and r.get("force_stop_passthrough")]
+        if _stop_armed or _stop_rearm or FORCE_STOP_PASSTHROUGH:
+            _pt = ", ".join(f"{k}×{v}" for k, v in FORCE_STOP_PASSTHROUGH.items()) or "—"
+            lines.append(f"🛑 **强制止损对账**: _stop 拦截 {len(_stop_armed)} 只 | "
+                         f"再武装排队 {len(_stop_rearm)} 只 | 本日穿透成交 {len(_stop_filled)} 笔 | 穿透守卫: {_pt}")
+            for _r in _stop_armed:
+                lines.append(f"  - {_r['name']}({_r['symbol']}) _stop=True，持仓 {_r.get('shares')} 股"
+                             + ("（已排队待次日开盘）" if _r['symbol'] in _stop_rearm else "（⚠️ 未排队→链断）"))
+            lines.append("")
+    except (AttributeError, TypeError) as _e:
+        print(f"⚠️ [portfolio-core] 强制止损对账渲染失败: {_e}")
 
     lines.append("📈 **持仓明细**(按收益率排序)")
     held = sorted([r for r in results if r.get("position")], key=lambda x: -x.get("return_pct", 0))
