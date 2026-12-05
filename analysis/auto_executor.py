@@ -239,7 +239,14 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
     d_today, d_intent = _parse_date(today_str), _parse_date(intent_date)
     age_days = (d_today - d_intent).days if (d_today and d_intent) else 9999
     max_age = int(ctx.get("max_age_days") or _max_age_days())
-    if age_days > max_age:
+    # 🔴 2026-12-06：强制止损意向不受 TTL 约束（否则 _stop 排队后 T+N 过期 →
+    # 「拦截永不成交、止损意图丢失」，比不拦更危险）。止损是风控终局动作，只有成交/仓位消失才终结。
+    _is_force_stop_intent = bool(intent.get("force_stop")) or intent.get("type") == "STOP_LOSS"
+    if _is_force_stop_intent and intent.get("action") == "卖出":
+        # 注意：这里不能要求 pos.get("position")——再武装路径依赖「持仓已空则已成交」
+        # 来终止意向；若此处置 EXPIRED，止损会在次日开盘前凭空消失。
+        intent["ttl_exempt"] = True
+    elif age_days > max_age:
         intent["status"] = "EXPIRED"
         intent["expired_reason"] = f"意向 age={age_days}d > 上限 {max_age}d"
         latest["_mutated"] = True
@@ -305,6 +312,10 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         "_symbol": sym,
         "name": name,
     }
+    if _is_force_stop_intent:
+        # 传递到 execute_trade：跳过斐波分批、全仓卖出、成交后复位 pos["_stop"]
+        fill_signal["force_stop"] = True
+        fill_signal["atr_stop"] = None  # 强制止损不走 ATR 分批口径
 
     # 执行日再校验：D3 单日 1 笔硬限等（与信号日门控解耦）
     if not ctx["check_dedup"](fill_signal, pos, today_str):
@@ -427,6 +438,10 @@ def build_pending_intent(name: str, signal: dict, pos: dict, strat, now_iso: str
         "created_at": now_iso,
         "status": "PENDING",
     }
+    if signal.get("force_stop"):
+        # 2026-12-06：强制止损意向打章（消费侧据此豁免 TTL / 人工计划禁卖，并全仓卖出）
+        intent["force_stop"] = True
+        intent["type"] = "STOP_LOSS"
     if isinstance(regime_t1, dict) and regime_t1.get("regime"):
         intent["regime"] = {
             "name": regime_t1.get("regime"),

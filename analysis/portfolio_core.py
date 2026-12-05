@@ -58,6 +58,30 @@ from analysis import auto_executor
 BACKTEST_MODE = False
 
 # ═══════════════════════════════════════════
+# 强制止损（force_stop）通道 —— 2026-12-06
+# ═══════════════════════════════════════════
+# 语义：state 中 pos["_stop"]=True 表示「程序层强制清仓」，优先级最高，
+# 必须能穿透 Tier 过滤 / BUY 钝化 / 单日1笔 dedup / 人工计划禁卖 / 哑铃约束。
+# 历史 bug（2026-12-05）：拦截器只把 action 改成「卖出」，与本策略原生「持有」
+# 完全同形 → 后续任一守卫都能把它改回持有并静默吞掉（000708 12-02 即如此）；
+# 且 execute_trade 卖出分支先查 fib_targets，可能分批只卖 30% 而非清仓。
+# 修法：传递 signal["force_stop"]=True（不落盘，随 signal 流转），
+# execute_trade 见标志即跳过斐波分批、全仓卖出，并在成交后复位 _stop。
+FORCE_STOP_REASON = "🛑 state._stop 强制止损"
+
+# 各守卫对 force_stop 的放行/留痕计数（每轮 run_portfolio_scan 重置）
+FORCE_STOP_PASSTHROUGH: Dict[str, int] = {}
+
+def _fs_note(guard: str):
+    """记录强制止损穿透了哪个守卫（审计用）。"""
+    FORCE_STOP_PASSTHROUGH[guard] = FORCE_STOP_PASSTHROUGH.get(guard, 0) + 1
+
+def _clear_stop_meta(pos: Dict):
+    """成交后清理止损留痕字段（_stop_price/_stop_set_at/_stop_source），保留 _stop=False。"""
+    for _k in ("_stop_price", "_stop_set_at", "_stop_source"):
+        pos.pop(_k, None)
+
+# ═══════════════════════════════════════════
 # 常量与配置
 # ═══════════════════════════════════════════
 COMMISSION = 0.0003
@@ -645,7 +669,11 @@ def _apply_tier_filter(signal: Dict, pos: Dict, tier: str) -> Dict:
             reason = signal.get("reason", "")
             allowed_sell_keywords = ["ATR止损", "止损", "☠️", "🟡", "🔄", "致命风险", "高风险", "策略切换", "基本面", "估值"]
             is_allowed = any(kw in reason for kw in allowed_sell_keywords)
-            if not is_allowed:
+            if signal.get("force_stop"):
+                # 强制止损穿透 tier1「禁用择时卖出」：程序层止损不是择时信号
+                signal["tier1_passthrough"] = "force_stop"
+                _fs_note("tier1")
+            elif not is_allowed:
                 # [2026-10-30] 补留痕：tier1 择时卖出拦截与 tier2/tier3 买入拦截同协议。
                 # 实证：10-27 越秀(000987) MACD死叉卖出被无痕改写为持有，信号审计报
                 # 「0 冲突各源一致」——被吞信号消失导致审计盲区（10-18 协议只覆盖了买入）。
@@ -1046,6 +1074,19 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
     """
     price = signal["price"]
     action = signal["action"]
+    # 🔴 价格合法性守卫（2026-12-06）：NaN/0/负值/None 绝不允许「成交」。
+    # 历史实证：NaN 或 0 会一路算到 shares=0、position=False —— 等于用不存在的价格
+    # 把仓位「卖飞」，且强制止损分支仍会复位 _stop（止损意图与持仓同时消失）。
+    # 强制止损价格异常必须保留 _stop=True，留待次日重排/人工补录。
+    try:
+        _px_ok = price is not None and float(price) == float(price) and float(price) > 0
+    except (TypeError, ValueError):
+        _px_ok = False
+    if not _px_ok:
+        print(f"⚠️ execute_trade 拒绝成交 {pos.get('name', '?')}({pos.get('_symbol', '?')}): "
+              f"价格异常 price={price!r} action={action}"
+              + ("（强制止损保留 _stop=True 待重试）" if signal.get("force_stop") else ""))
+        return None, None
     # 2026-10-20 A 方案：bucket=core/satellite（classify_bucket 驱动），
     # 核心 15% / 卫星 5% 与哑铃 80/20 首次真正生效（修复前恒为卫星 5%）
     # 激进模式(2026-11-03): 单股上限按 _aggr_single_cap_pct 放宽
@@ -1111,9 +1152,11 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
 
     elif action == "卖出" and pos["position"]:
         # ── 斐波那契止盈触发检查（D1: 分批止盈模式 B）──
+        # 🔴 强制止损例外（2026-12-06）：止损是终局动作，禁止被「分批止盈」切成 30%/50%
+        # 否则剩余仓位留在场上、_stop 又已复位 → 止损失效且无人知（本次 000708 即 0 成交的邻类风险）
         fib_targets = pos.get("fib_targets", {})
         tp_hit = None
-        if fib_targets:
+        if fib_targets and not signal.get("force_stop"):
             # 分批比例：1.0=30%, 1.272=50%, 1.618=50%, 2.618=20%（累计150%，按比例卖出）
             # 实际实现：按顺序检查，触及即按对应比例卖出
             tp_ratios = [("1.0", 0.30), ("1.272", 0.50), ("1.618", 0.50), ("2.618", 0.20)]
@@ -1198,10 +1241,16 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
         pos["_buy_streak"] = 0
         pos["_last_action"] = action
         pos["_last_action_date"] = dt
+        if signal.get("force_stop"):
+            # 只有「真成交」才复位 _stop（2026-12-06）：复位写在卖出前是历史事故点
+            # （拦截→后续守卫改回持有→_stop 已清 → 止损意图永久丢失，000708 12-02 实证）
+            pos["_stop"] = False
+            _clear_stop_meta(pos)
+            _fs_note("filled")
         # 判断是否为止损卖出（ATR止损或亏损超过阈值）
         atr_stop = signal.get("atr_stop", 0)
-        is_stop_loss = False
-        if atr_stop and atr_stop > 0 and price <= atr_stop * 1.02:  # 价格接近/触及ATR止损
+        is_stop_loss = bool(signal.get("force_stop"))
+        if not is_stop_loss and atr_stop and atr_stop > 0 and price <= atr_stop * 1.02:  # 价格接近/触及ATR止损
             is_stop_loss = True
         elif pnl < 0 and (pnl / cost_basis) < -0.03:  # 亏损超过3%视为止损性卖出
             is_stop_loss = True
@@ -1216,7 +1265,10 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
                       # 实际股数已存于 _last_sell_shares（本函数上文）
                       "shares": pos.get("_last_sell_shares", 0),
                       "pnl": pnl, "pnl_pct": round((pnl / cost_basis) * 100, 2) if cost_basis else 0.0,
-                      "strategy": strategy})
+                      "strategy": strategy,
+                      # 强制止损留痕（2026-12-06）：台账可区分「程序止损」与策略卖出
+                      **({"reason": signal.get("reason") or FORCE_STOP_REASON}
+                         if signal.get("force_stop") else {})})
         pnl_pct = round((pnl / cost_basis) * 100, 2) if cost_basis else 0
         emoji = "🟢" if pnl > 0 else "🔴"
         return "SELL", f"{emoji} **{pos['name']}({dt}) 卖出**\n价格 ¥{price:.2f} | 盈亏 {pnl_pct:+.2f}% | 理由: {signal['reason']}"
@@ -1477,6 +1529,8 @@ def run_portfolio_scan(
 
     print(f"📡 组合扫描开始 ({today_str})...")
     all_msgs = []
+    FORCE_STOP_PASSTHROUGH.clear()   # 2026-12-06：每轮重置强制止损穿透计数（审计用）
+
 
     # ── B-管道化（2026-11-04 用户拍板）：信号日排队 / T+1 开盘价成交 ──
     _EXEC_ENABLED = auto_executor.auto_executor_enabled()
@@ -1520,6 +1574,7 @@ def run_portfolio_scan(
         except Exception as e:
             print(f"⚠️ 交易意向预载失败（将重建）: {e}")
             intents_buf = {}
+
     audit_path = os.path.join(WORKSPACE, "audit", "trades_audit.jsonl")
     os.makedirs(os.path.dirname(audit_path), exist_ok=True)
     try:
@@ -1570,6 +1625,44 @@ def run_portfolio_scan(
                       f"conf={_REGIME_T1_STAMP.get('regime_probability')})")
         except Exception as _e:
             print(f"⚠️ [regime] T+1 政权配置生成失败（fail-open，意向将无政权章）: {_e}")
+
+    # ── 强制止损再武装（2026-12-06）──
+    # 场景：_stop=True 排队 → 次日意向过期/被计划取消/守卫吞掉/开盘价异常但待补记
+    #       → _stop 只有成交才会复位，持仓仍在 → 此处再排队（幂等，dup 由 PENDING 去重）
+    # 这一步保证「触发过的止损永远不会凭空消失」，也保证 TTL 豁免不会让意向永久滞留：
+    #       已经成交则 pos 为空，不再入队。
+    _fs_rearm = []
+    _fs_rearm_syms: list = []
+    if auto_executor.auto_executor_enabled():
+        _pending_syms = {s for s, ents in _PENDING_INDEX.items()
+                         if any(e["intent"].get("status") == "PENDING" for e in ents)}
+        for _sym, _pos in state["positions"].items():
+            if not (_pos.get("_stop") and _pos.get("position")):
+                continue
+            if _sym in _pending_syms:
+                _fs_rearm.append(f"{_pos.get('name', _sym)}已有待执行意向")
+                continue
+            _fs_sig = {
+                "action": "卖出",
+                "reason": FORCE_STOP_REASON,
+                "price": float(_pos.get("_last_close") or _pos.get("entry_price") or 0),
+                "atr": None, "atr_stop": None, "fib_tp": {},
+                "force_stop": True, "type": "STOP_LOSS",
+                "_symbol": _sym, "name": _pos.get("name", _sym),
+            }
+            _fs_intent = auto_executor.build_pending_intent(
+                _pos.get("name", _sym), _fs_sig, _pos, _pos.get("strategy"),
+                datetime.now().isoformat(), regime_t1=_REGIME_T1_STAMP)
+            intents_buf[_sym] = _fs_intent
+            _fs_rearm_syms.append(_sym)
+            # 同步进入内存待执行索引，使当日扫描即可消费（而非等下一次扫描读文件）
+            _PENDING_INDEX.setdefault(_sym, []).append({
+                "sym": _sym, "date": today_str, "intent": _fs_intent,
+                "path": intents_path, "_mutated": False,
+            })
+            _fs_rearm.append(f"{_pos.get('name', _sym)}已排队强制止损")
+    if _fs_rearm:
+        print("🛑 [force-stop] 再武装: " + "; ".join(_fs_rearm))
 
     for sym, name in stocks:
         pos = state["positions"].get(sym)
@@ -1703,7 +1796,7 @@ def run_portfolio_scan(
         audit_entry["guards"]["streak_damp"] = "OK" if signal["action"] == sig_before["action"] else f"BLOCK({sig_before['action']}->{signal['action']})"
         
         # 5. Resonance Gate (T0-4)
-        if signal["action"] == "买入" and not pos["position"]:
+        if signal["action"] == "买入" and not pos["position"] and not signal.get("force_stop"):
             try:
                 from analysis.three_factor_helper import ResonanceGate
                 ok, info = ResonanceGate().check_buy(str(pos["_symbol"]))
@@ -1752,7 +1845,11 @@ def run_portfolio_scan(
         else:
             data_date = today_str  # fail-open
         sig_before = signal.copy()
-        if not RiskGuard.check_dedup(signal, pos, today_str):
+        if signal.get("force_stop"):
+            # 强制止损必须穿透「单日1笔」去重与「同日不重复同向」：清仓是一次性的终局动作
+            signal["dedup_passthrough"] = "force_stop"
+            _fs_note("dedup")
+        elif not RiskGuard.check_dedup(signal, pos, today_str):
             should_exec = False
             # Dedup is a should_exec block, doesn't necessarily change action
             audit_entry["guards"]["dedup"] = "BLOCK(exec)"
@@ -1788,13 +1885,17 @@ def run_portfolio_scan(
                 intents_buf[sym] = auto_executor.build_pending_intent(
                     name, signal, pos, strat, datetime.now().isoformat(),
                     regime_t1=_REGIME_T1_STAMP)
+                if signal.get("force_stop"):
+                    # 2026-12-06：止损意向打章（不受 TTL 约束 + 不被人工计划禁卖取消 + 全仓卖）
+                    intents_buf[sym]["force_stop"] = True
+                    intents_buf[sym]["type"] = "STOP_LOSS"
                 audit_entry["final_action"] = signal["action"]
                 audit_entry["status"] = "QUEUED"
                 all_msgs.append(f"📨 {name}({sym}) {signal['action']}已排队 → 下一交易日开盘价执行")
             else:
                 audit_entry["final_action"] = signal["action"]
                 audit_entry["status"] = "HOLD"
-        elif should_exec and state.get("last_signal_date") is not None and today_str != state.get("last_signal_date"):
+        elif should_exec and (signal.get("force_stop") or (state.get("last_signal_date") is not None and today_str != state.get("last_signal_date"))):
             # ── legacy 回退路径（AUTO_EXECUTOR=0）：原同 bar 收盘成交 ──
             intents_buf[sym] = {
                 "name": name,
@@ -1865,6 +1966,9 @@ def run_portfolio_scan(
             "position_mult": position_plan.get("buy_signal_multiplier", 1.0),
             "max_buy_amount": round(position_plan.get("single_stock_max_amount", 100_000) * position_plan.get("buy_signal_multiplier", 1.0), 2),
             "bucket": bucket,
+            # 2026-12-06：强制止损状态外显（对账用：_stop=True 但当日无成交 = 拦截空转）
+            "force_stop_armed": bool(pos.get("_stop", False)),
+            "force_stop_passthrough": dict(FORCE_STOP_PASSTHROUGH) if pos.get("_stop") or signal.get("force_stop") else {},
         })
 
     # 仅在 legacy 模式（AUTO_EXECUTOR=0）下更新 last_signal_date
@@ -1971,6 +2075,8 @@ def run_portfolio_scan(
         "details": results,
         "messages": all_msgs,
         "state": state,
+        # 2026-12-06：再武装的强制止损标的（供 e2e/影子演练断言，非业务消费）
+        "force_stop_rearmed": _fs_rearm_syms,
     }
 
 

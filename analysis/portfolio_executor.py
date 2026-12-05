@@ -422,15 +422,27 @@ class PortfolioExecutor:
                                     "position": pos["position"], "strategy": slabel})
                     continue
                 
+                # 🔴 止损拦截 (Stop-loss Override) —— 2026-12-06 重写
+                # 旧实现（12-05）：只把 action 改成「卖出」，与本策略原生「卖出」完全同形，
+                # 后续任一守卫（去重/钝化/非新交易日/哑铃）都能把它改回持有并静默吞掉；
+                # 且「卖出前」就复位 _stop → 没卖掉也丢了止损意图（000708 12-02 实证）。
+                # 新实现：打 signal["force_stop"] 章 → 穿透全部守卫 → execute_trade 全仓清，
+                # 成交后由 execute_trade 内部复位 _stop（未成交保持 True，次日再排）。
+                if pos.get("_stop", False) and pos.get("position"):
+                    signal["action"] = "卖出"
+                    signal["reason"] = "🛑 触发 state._stop 强制止损拦截"
+                    signal["force_stop"] = True
+                    signal["atr_stop"] = None   # 不走 ATR 分批/止盈口径
+                    should_exec = True
                 # 030 风控覆盖（使用缓存）
-                if cached_fatal_risk.get("fatal_triggered", False):
+                if cached_fatal_risk.get("fatal_triggered", False) and not signal.get("force_stop"):
                     if pos.get("position"):
                         signal["action"] = "卖出"
                         signal["reason"] = "☠️ 030致命风险触发：强制清仓"
                     else:
                         signal["action"] = "持有"
                         signal["reason"] = "☠️ 030致命风险触发：禁止买入"
-                elif cached_fatal_risk.get("high_risk_triggered", False):
+                elif cached_fatal_risk.get("high_risk_triggered", False) and not signal.get("force_stop"):
                     if pos.get("position"):
                         signal["action"] = "卖出"
                         signal["reason"] = "🟡 030高风险防御：核心中军≤-3%，减仓止损"
@@ -440,16 +452,21 @@ class PortfolioExecutor:
                 
                 # 策略切换强平
                 signal = RiskGuard.check_strategy_switch(signal, pos)
-                # 重复 BUY 钝化
+                # 重复 BUY 钝化（强制止损时保留 force_stop 章，防钝化把 should_exec 改 False）
+                _fs_hold = bool(signal.get("force_stop"))
                 signal, should_exec = RiskGuard.apply_buy_streak_dampening(signal, pos)
-                # 去重
-                if not RiskGuard.check_dedup(signal, pos, day_str):
+                if _fs_hold and signal.get("action") == "卖出":
+                    should_exec = True
+                # 去重（强制止损穿透：清仓是一次性终局动作）
+                if signal.get("force_stop"):
+                    pass
+                elif not RiskGuard.check_dedup(signal, pos, day_str):
                     should_exec = False
                 
-                # 仅新交易日执行（首个交易日也允许执行）
+                # 仅新交易日执行（首个交易日也允许执行；强制止损不受此限）
                 last_sig_date = self.state.get("last_signal_date")
                 is_new_day = last_sig_date is None or day_str != last_sig_date
-                if should_exec and is_new_day:
+                if should_exec and (is_new_day or signal.get("force_stop")):
                     # 哑铃策略硬约束检查
                     ok, reason = _check_barbell_constraints(pos, signal, cached_position_plan, self.state)
                     if not ok:

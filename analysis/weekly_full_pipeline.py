@@ -554,6 +554,23 @@ def main():
     if not r["success"]:
         print("⚠️ Tier 屏蔽留痕契约被破坏（见上方），被吞信号可能再次静默消失（不阻断流水线）...")
 
+    # 步骤 0s: 强制止损通道端到端门禁（2026-12-06 新增，纯离线沙箱秒级）
+    # 背景：12-05 复盘查出 `_stop` 拦截四处漏洞（卖出前清零/斐波分批/tier1 吞/去重拦），
+    # 以及 12-06 凌晨 e2e 自身把测试意向写进生产（隔离不全）→ 两层一起锁：
+    #   ① force_stop_e2e_test.py（T1~T9：tier1/去重/fib/复位/TTL/计划/再武装/收敛）
+    #   ② test_isolation_guard.py（测试脚本必须重定向三 FILE + PC/AE 全部路径常量 + 沙箱在工作区内）
+    print("\n🚦 步骤 0s/9: 强制止损通道 e2e 门禁 (force_stop_e2e_test.py)")
+    r = run_script("../scripts/force_stop_e2e_test.py", timeout=120)
+    results["force_stop_e2e"] = r
+    if not r["success"]:
+        print("⚠️ 强制止损通道被破坏（见上方），state._stop 拦截可能再次失效（不阻断流水线）...")
+
+    print("\n🚦 步骤 0s2/9: 测试隔离门禁 (test_isolation_guard.py)")
+    r = run_script("../scripts/test_isolation_guard.py", timeout=60)
+    results["test_isolation"] = r
+    if not r["success"]:
+        print("⚠️ 有测试脚本隔离不全（见上方），可能写入生产 data/（不阻断流水线）...")
+
     # 步骤 1: 单窗口回测
     print("\n📊 步骤 1/8: 单窗口回测 (backtest_strategies.py)")
     r = _resume_skip("backtest", resume_record)
