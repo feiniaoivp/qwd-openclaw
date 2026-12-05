@@ -1523,3 +1523,27 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 **教训**：模块级常量（`X_DIR = os.path.join(WORKSPACE, ...)`）在 import 时就定值，
 改 `WORKSPACE` 不改常量 = 白改。任何"沙箱"必须按"符号清单"逐项重定向，并为清单本身写门禁。
+
+## ERR-20261206-ShadowTablePKMergesTrades — 影子库 trades 主键吞掉同日同票多笔
+
+**日期**：2026-12-06
+**签名**：data.sqlite-shadow-pk-merge
+**级别**：MED
+
+### 现象
+`data/sim_state.db` 的 `verify_all` 报「零分叉」，但 `trades` 只有 47 行，源 `portfolio_sim_trades.json` 有 49 笔。
+根因：影子表 `PRIMARY KEY (date, symbol, action)` + `INSERT OR REPLACE` —— 同票同日同向多笔
+（斐波分批卖出，如实证 10-10 中信证券 3 笔 SELL @30.5/26.0/23.0）互相覆盖，只剩最后一笔。
+另外表中还有 1 行源里不存在的幽灵笔（600000 "A" 200@101，2026-11-15 写入的早期测试数据）。
+
+### 为什么校验没抓到
+`verify_all` 是「源 → 影子」方向比较（影子里的每条都能在源里找到），
+**不检反向**（源里有的影子可能缺）。丢笔恰恰是反向缺失。
+
+### 修复
+- PK 改为 `(date, symbol, action, price, shares)`；`_ensure_trades_pk` 自动迁移旧表（RENAME+重建+INSERT OR IGNORE）。
+- 清除 1 行幽灵笔（备份 `backups/sim_state.db.bak-20261206-pre-purge`），现 49↔49 双向零分叉。
+
+### 教训
+1. **影子表 PK 必须是源的超集唯一键**，否则 INSERT OR REPLACE 静默丢数据。
+2. **对账必须双向**：只做 A⊆B 会掩盖 B 的漏项；追加「源行数 == 影子行数 + 逐键差集」。
