@@ -94,3 +94,12 @@ freshness guard **监控错了湖**：它盯的是 Sat 单点写方的 `stock_da
 - **方案C（最小）**：guard 期望日期对 `stock_data` 从"最近交易日"改"最近周六"（写方实际运行日），消除周末误报但掩盖真滞后。
 
 **本轮已落地**：`fill_universe_csv` 修复（假成功→显式 failed + `--stale-only`/`--as-of`）已消除"周六失败静默滞后"的直接根因；`stock_data` 1771 已全部 fresh 至 12-04。结构性双湖错位（方案A/B/C）留待拍板。
+
+---
+## ✅ 方案A 已落实（commit 25dc8bd，用户批准 2026-12-05 09:0x）
+- `data_lake_freshness_guard.py` 改双湖检查：返回 (errors, warnings)。
+  - universe/daily（weekday 17:45 写、36关注池关键消费者读）缺失/滞后 → **ERROR** (exit 1)
+  - stock_data（Sat 06:00 单点写、兑底）单湖滞后但 universe/daily fresh → **WARN** (exit 0 降噪)
+- 验证：当前双湖 fresh → 全绿 exit 0；模拟"stock_data 滞后5交易日 + universe/daily fresh" → WARN exit 0（不再是 ERROR）；lag 判定 5/0 交易日 SSOT 正确。
+- 效果：本次 07:00 触发 alarm 的场景（stock_data 周六失败但 universe/daily fresh）今后不再误报 ERROR，仅 WARN。
+- cron：data-freshness-guard 3383e83d 每日 07:00，enabled，最近 ok 73s，delivery none。

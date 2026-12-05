@@ -1430,3 +1430,19 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **修复**: 归一化为 skip（退出 0）；手动复跑 exit 0（更新 0/跳过 36/失败 0）。
 - **规约**: 定时任务对「空结果」要区分**失败**（数据源坏了）与**无货**（今天本来就没有）——cron error 状态是告警语义，混入常态空转会用噪声淹没真故障（cron.silent-noop-fake-ok 的镜像面）。
 - **Pattern-Key**: cron.nodata-as-failure
+
+## ERR-20261205-PipelineRelPathAssumedRoot（流水线接线用 ../ 前缀猜路径 → 接入即静默失败）
+- **日期**: 2026-12-05 09:45 修复 | **RC**: 1 | **状态**: resolved（当日接线当日审计抓出）
+- **签名**: weekly_full_pipeline.py 新增步骤 0_audit 写 `run_script("../audit/intercept_performance.py")`，实际 run_script 以 ANALYSIS_DIR 拼路径 → 解析到 workspace/audit/（不存在）→ FileNotFound，success=False 被 warn-only 吞成「不阻断」，每周六流水线将永远静默跳过该步骤。
+- **根因**: 同文件存量两种基准混用——门禁类步骤都在 analysis/ 下跑所以用 `../scripts/`，数据供应类用裸名；新接线时**按「workspace 相对路径」直觉加了 ../**，没有先复现 run_script 的路径解析。我的首轮验证是直接 `python3 analysis/audit/intercept_performance.py`（cwd=workspace），与流水线实际调用路径不同构 → 假绿。
+- **修复**: 改 `run_script("audit/intercept_performance.py")` + 注释路径基准；用 subprocess 复现流水线真实调用（cwd=WORKSPACE + 相同 cmd 拼装）验证 returncode=0。
+- **规约**: 往既有编排器接线新步骤，验证必须走**编排器同构调用**（同 cwd + 同拼路径逻辑），不能直接跑目标脚本替代；run_script 的路径基准是 ANALYSIS_DIR 而非 WORKSPACE。
+- **Pattern-Key**: pipeline.wiring-path-basis-mismatch
+
+## ERR-20261205-HorizonCalendarTruncation（T+N 尾部截断给出半截收益 → 审计口径污染）
+- **日期**: 2026-12-05 10:05 修复 | **RC**: 1 | **状态**: resolved（v2 落地即守卫）
+- **签名**: intercept_performance.py 的 T+N 回溯在「N 超出交易日历尾部」时原取 `min(idx+N, len-1)` 兜底——T+20 不足 20 日时会拿 T+14 之类的半截收益冒充 T+20，多 horizon 统计口径静默互不可比。
+- **根因**: 沿用了 v1 的 min() 兜底写法；单 horizon 时「拿最近可得日」尚可接受，多 horizon 对比时不同截断深度混入同一列统计 = 口径污染（同「共用字段/开关」家族的统计变体）。
+- **修复**: 截断时返回 (None, None) 拒绝出数；实测 11-10 拦截 T+20（应 12-08 到期，当前 12-05）正确拒绝，T+10 正常回溯 -6.54%。
+- **规约**: 跨 horizon/跨窗口统计，每列必须「要么满窗、要么缺数」，禁止 min() 兜底凑数（半截样本混入即系统性偏差）。
+- **Pattern-Key**: stats.horizon-calendar-truncation

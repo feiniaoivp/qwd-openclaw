@@ -30,6 +30,8 @@ except ImportError:
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 ANALYSIS_DIR = os.path.join(WORKSPACE, "analysis")
 DATA_DIR = os.path.join(WORKSPACE, "data")
+# 拦截冲突日志目录（步骤 0_audit / 简报第七节共用；与 auto_executor.py 写入方同源）
+CONFLICTS_DIR_G = os.path.join(WORKSPACE, "data", "runtime", "plan_conflicts")
 
 # 确保目录存在
 os.makedirs(ANALYSIS_DIR, exist_ok=True)
@@ -354,6 +356,17 @@ def main():
     results["trading_day_ssot"] = r
     if not r["success"]:
         print("⚠️ 发现交易日判定/日历获取绕过 SSOT（见上方），节假日误判可能复发（不阻断流水线）...")
+
+    # 步骤 0_audit: 拦截效能审计 (intercept_performance.py)
+    # 2026-12-05 新增：量化人工干预（禁买/禁卖）的避坑率
+    # 注意：run_script 以 ANALYSIS_DIR 为基准拼路径（cwd=WORKSPACE），
+    # 脚本位于 analysis/audit/，正确相对路径为 audit/…（勿加 ../，2026-12-05 审计修正）
+    print("\n🛡️ 步骤 0_audit/9: 拦截效能审计 (intercept_performance.py)")
+    r = run_script("audit/intercept_performance.py", timeout=120)
+    results["intercept_audit"] = r
+    if not r["success"]:
+        print("⚠️ 拦截效能审计运行失败（不阻断流水线）...")
+
 
     # 步骤 0n: 簇 flag 触发检查（2026-10-30 新增；缘起 4e2b522 update_flags.C04 无消费方——
     # 簇限仓对失效簇仍全量合并；flagged 成员实际建仓时需人工拍板折算/停用，风控变更须 /approve）
@@ -898,6 +911,37 @@ def build_brief(results=None, as_of=None):
             lines.append("  无候审变更")
     except Exception as e:
         lines.append(f"(候审清单读取失败: {e})")
+    lines.append("")
+
+    # 七、拦截效能审计（2026-12-05 新增；读步骤 0_audit 产出的 audit_<date>.json）
+    # 意义：人工禁买/禁卖计划是否有真实避坑贡献，逐周量化；样本少时仅报样本量不解读。
+    lines.append("七、拦截效能审计(人工计划避坑率)")
+    try:
+        _audit_files = sorted(glob.glob(os.path.join(CONFLICTS_DIR_G, "audit_*.json")), reverse=True)
+        if _audit_files:
+            with open(_audit_files[0], encoding="utf-8") as f:
+                aud = json.load(f)
+            _aud_date = os.path.basename(_audit_files[0]).replace("audit_", "").replace(".json", "")
+            _s5 = aud.get("summary", {}).get("5", {})
+            if _s5.get("total"):
+                lines.append(f"  T+5: 拦截 {_s5['total']} 笔 | 避坑率 {_s5['avoid_rate']:.0%} | 平均后续走势 {_s5['avg_ret']:+.2%} (审计日 {_aud_date})")
+                _s10 = aud.get("summary", {}).get("10", {})
+                _s20 = aud.get("summary", {}).get("20", {})
+                if _s10.get("total"):
+                    lines.append(f"  T+10: 避坑率 {_s10['avoid_rate']:.0%} ({_s10['avg_ret']:+.2%}) | T+20: 避坑率 {_s20.get('avoid_rate', 0) or 0:.0%} ({_s20.get('avg_ret') or 0:+.2%})")
+                _worst = [r for r in aud.get("rows", [])
+                          if (r.get("horizons", {}).get("5", {}) or {}).get("ret") is not None
+                          and ((r["action"] == "买入" and r["horizons"]["5"]["ret"] > 0.03) or
+                               (r["action"] == "卖出" and r["horizons"]["5"]["ret"] < -0.03))]
+                for r in _worst[:3]:
+                    _ret = r["horizons"]["5"]["ret"]
+                    lines.append(f"  ❌ 错失: {r['date']} {r['name']}({r['symbol']}) {r['action']}拦截 -> {_ret:+.2%}")
+            else:
+                lines.append(f"  暂无可回溯样本 (审计日 {_aud_date}; 拦截后未满 T+5 属正常，勿报错)")
+        else:
+            lines.append("  (审计产物未生成，检查步骤 0_audit)")
+    except Exception as e:
+        lines.append(f"  (拦截审计读取失败: {e})")
     lines.append("")
 
     lines.append("—— 由 weekly_full_pipeline.py 自动生成（command cron 直跑，不经 LLM）")

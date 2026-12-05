@@ -31,7 +31,8 @@ BASELINE="${BLOGWATCHER_BASELINE:-$HOME/.blogwatcher/article_baseline.txt}"
 
 # Slow-source feeds: exact blog names (one per line; grep -xF matched).
 # e.g. 财联社深度 (RSSHub http://localhost:1200/cls/depth) — slow at source, 2026-12-04.
-SLOW_FEEDS="财联社深度"
+SLOW_FEEDS="财联社深度
+博客园新闻"
 
 scan_out=$(blogwatcher scan 2>&1)
 scan_rc=$?
