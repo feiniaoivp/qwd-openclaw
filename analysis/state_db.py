@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS trades (
     date TEXT, symbol TEXT, name TEXT, action TEXT, price REAL, shares REAL,
     pnl REAL, pnl_pct REAL, strategy TEXT, reason TEXT, bucket TEXT,
     raw TEXT NOT NULL, updated_at TEXT,
-    PRIMARY KEY (date, symbol, action));
+    PRIMARY KEY (date, symbol, action, price, shares));  -- 2026-12-06：同票同日同向多笔（斐波分批）会被旧 PK 合并丢笔
 CREATE TABLE IF NOT EXISTS equity_curve (
     date TEXT, source TEXT, total_value REAL, cash REAL, market_value REAL,
     return_pct REAL, extra TEXT, updated_at TEXT,
@@ -151,6 +151,32 @@ def import_intents(conn) -> int:
                  json.dumps(it, ensure_ascii=False), _now()))
             n += 1
     return n
+
+
+def _ensure_trades_pk(conn):
+    """2026-12-06：trades 旧 PK(date,symbol,action) 会把同日同票多笔卖出 REPLACE 掉
+    （实证：10-10 中信证券 3 笔 SELL 仅存 1 笔，49→47）。新 PK 加入 price+shares。
+    已存在的旧表无法 ALTER PK → 建新表迁移（保留全部 raw 行，去重按新 PK）。"""
+    try:
+        sql = conn.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='trades'").fetchone()
+        if not sql or "(date, symbol, action, price, shares)" in (sql[0] or ""):
+            return
+        print("🔧 [state-db] trades 表 PK 升级（date,symbol,action,price,shares）")
+        conn.execute("ALTER TABLE trades RENAME TO trades_old")
+        conn.execute("""CREATE TABLE trades (
+    date TEXT, symbol TEXT, name TEXT, action TEXT, price REAL, shares REAL,
+    pnl REAL, pnl_pct REAL, strategy TEXT, reason TEXT, bucket TEXT,
+    raw TEXT NOT NULL, updated_at TEXT,
+    PRIMARY KEY (date, symbol, action, price, shares))""")
+        conn.execute("""INSERT OR IGNORE INTO trades
+    SELECT date,symbol,name,action,price,shares,pnl,pnl_pct,strategy,reason,bucket,raw,updated_at
+    FROM trades_old""")
+        conn.execute("DROP TABLE trades_old")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_trades_date ON trades(date)")
+        conn.commit()
+    except sqlite3.Error as _e:
+        print(f"⚠️ [state-db] trades PK 迁移失败（保持原表）: {_e}")
 
 
 def import_trades(conn) -> int:
@@ -244,6 +270,7 @@ def import_meta(conn) -> int:
 
 
 def sync_all(conn) -> dict:
+    _ensure_trades_pk(conn)
     stats = {
         "positions": import_positions(conn),
         "trade_intents": import_intents(conn),
