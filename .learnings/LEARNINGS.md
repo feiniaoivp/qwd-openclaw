@@ -292,3 +292,8 @@ Source: weekly_pipeline_2026-10-31 step 0f
 - 「网络调用超时铁律」家族新增第 4 条判据：**挂死 ≠ 全是阻塞等待**。`while True: recv()` 不检查 `b''` 的代码（baostock socketutil.py 实证）在服务端 EOF 时以 CPU 全速空转、永不阻塞，绕过一切 socket 超时/SIGALRM/子进程 timeout。
 - 对不可控第三方库：在**连接创建点**包装 EOF 感知代理（recv 返回 b'' 时改为让上层循环自然退出的返回值），不要指望超时护栏兜底。参考实现：`analysis/bs_session.py::_install_baostock_eof_guard`（commit c85ff06，鉴别测试：原生 15s 挂死 vs 守卫 5s 快速失败）。
 - 同场潜伏 bug 顺手清除：文件内重名函数「后定义遮蔽前定义」（bs_session.force_relogin 双定义，遮蔽版缺负缓存清理），属「共用字段/开关」静默失效家族的函数级变体——新增函数前 `grep -n "^def 函数名"` 查重。
+
+## [2026-12-06 周度自省落实：两条可复用防线]
+- **「cron 全绿 ≠ 管道活」→ 台账新数据量门禁**：date-freshness guard 只查「文件日期是否跟得上」，抓不到「job ok 但台账没长新行/被回滚」。本周 market_health 47 天断供 / 数据湖 fill_universe 假成功 / watch10 NAV 回滚 全部在 cron 全绿下发生。落实：`scripts/ledger_volume_guard.py`（NAV nav_history 末行=最近交易日 + nav_audit 追加式审计 + 计划冲突台账），接周流水线 0e2 + 每日 17:30 cron。**通用原则**：任何生产管线要有「产物日期新鲜 + 台账新数据量」双维监控，只查 job 状态必漏静默断供。
+- **整市指数不能引自选池源（类别错误）**：close_scan_v2/dual.md 的 market_overview 实为**关注池 36 只 breadth**，不是全市场指数。用它当「上证指数/沪指/全市场成交额」来源=类别错误（12-06 复盘用 close_scan 反推「上证 3580」事故根因）。落实：pre_response_guard 升级——整市指数关键词出现时，自选池源不构成合法来源标注（sse/sina/baostock 等真整市源才行）。**通用原则**：来源标注不仅要「有来源」，还要「来源类型匹配所声明量的颗粒度」。
+- **教训**：memory 文件更新用 append 勿用 write 覆盖（本轮差点覆盖掉今日 4 条早间心跳记录，已恢复）——写前先读，多条目追加用 >> 。

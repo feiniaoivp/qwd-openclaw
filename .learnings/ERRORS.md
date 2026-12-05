@@ -47,6 +47,14 @@
 ⑤ 红线核对：cron list 实跑 85 jobs 全绿（无 non-ok lastStatus、无 consecutiveErrors>0）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。12-04 17:45 data-lake-daily-incremental error（job 在列）已定性为「无新数据计失败」并修复（7e8af6f）。
 ⑥ 观察轨（不立条）：cron健康度检查(b5943dcf) 12-04 timeout 簇已自愈——12-05 04:03 自然 run ok/30s；结构性隐患（04:00 重 job 窗口 + timeoutSeconds=600）待用户拍板 600→1800；12-05 08:00 breadth 判决点一按 12-04 落盘口径执行（baostock 停摆期失败≠吞吐证据，判决顺延）。
 
+## [2026-12-06 每日维护 · 自查（补录声称已并入的 3 条 + 1 条误报纠正 + 家族 RC bump 1）]
+① **llm.final-response-failure 家族 RC 4→5（第 5 实证）**：12-06 两个 memory 文件（2026-12-06.md 05:00 压缩冲刷节 + 2026-12-06-weekly-retrospective.md §六）声称 close_scan 补跑教训「已并入 ERRORS」，实未落盘（grep 0 命中；git log 末次 12-05 5b9932b 坐实）——「声称写盘 ≠ 写盘」同型复发。本轮补录 3 条完成该次声称的并入；AGENTS.md 产出写盘纪律（git 自证 + 禁预写）规则已在位，无需新规则。
+② **新入账 4 条**（均 RC=1）：ERR-20261206-CloseScanReplayMissingAggregates（11-27 复盘用个股反推大盘指数；补跑型 close_scan 缺大盘聚合字段，guard 已升级 ec56355）、ERR-20261205-FillUniverseAppendNoopFakeOk（cron.silent-noop-fake-ok 家族变体首立条：append-noop 把查询失败当成功，fe41531）、ERR-20261205-Watch10NavStateRollback（状态被未知写者清空，追加式审计自愈防线 3bcbc22；写者未定罪挂观察轨）、ERR-20261206-CronDbRelicMisdiagnosis（🔴 误报纠正非故障入账：8 月遗物 0 字节 cron.db/gateway.db 被误判为活动存储并定性 CRITICAL——cron list 85 jobs 在册 + openclaw.sqlite 141MB 当日活跃 + 遗物 mtime 8 月 + 三次升级重启 jobs 完好，四证推翻；memory/2026-12-06.md 已就地纠正，防「全量重注册」有害动作）。
+③ RC≥3 存量 11 家族 grep 复核防治规则全部在位（12 条规则标记 OK）；Pattern-Key 查重：runtime.failure / datasource-failover 两组双条目均沿用 12-04 已注记共享计数，无未登记重复。
+④ 全库 pending 残留 0。
+⑤ 红线核对：cron list 实跑 85+ jobs 全 ok（无 non-ok lastStatus、无 consecutiveErrors>0）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑥ 观察轨（不立条）：watch10 NAV 回滚写者未定罪（nav_audit 对账防线已上线，若再触发即升级追凶）；cron-health-check timeoutSeconds 600→1800 待用户拍板；10 只策略变更候审待 /approve；「cron 全绿 ≠ 管道活」三起同症状异根因事件（market_health 未接线 / append-noop / NAV 回滚）已由 ledger_volume_guard（周流水线 0e2 + 每日 17:30 cron）结构性覆盖，症状家族不合并计 RC。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1059,8 +1067,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - Source: cron（每日维护 06:00 巡检发现）
 - Reproducible: yes（长 run + 免费模型 + 唯一成果=最终回复即复现丢稿）
 - Pattern-Key: llm.final-response-failure.loses-context-only-work（家族键，本条为第 3 次实证）
-- Recurrence-Count: 4 [Promoted] (2026-11-03 → AGENTS.md「产出写盘纪律」；2026-12-04 bump：12-03 维护 run 在 memory note 声称 3 处写盘实未落盘，git log 末次 12-02 + status clean 坐实，属「声称写盘 ≠ 写盘」真丢稿——AGENTS.md 产出写盘纪律已补「写盘后 git status/log 自证」条款)
-- See Also: ERR-20261022-HeartbeatFinalTurnIdleTimeout（家族第 1 实证）、ERR-20261027-KbBackfillSubagentTimeoutLostWork（家族第 2 实证）、12-03 每日维护丢稿（家族第 4 实证，memory/2026-12-03.md 06:2x 节 vs git log）、AGENTS.md「免费快速模型不许跑长任务」
+- Recurrence-Count: 5 [Promoted] (2026-11-03 → AGENTS.md「产出写盘纪律」；2026-12-04 bump 第 4 实证：12-03 维护 run 声称 3 处写盘实未落盘；2026-12-06 bump 第 5 实证：12-06 两个 memory 文件声称 close_scan 教训「已并入 ERRORS」实未落盘，grep 0 命中 + git log 末次 12-05 5b9932b 坐实，本轮补录 3 条完成并入。家族规则 AGENTS.md 产出写盘纪律「git 自证 + 禁预写」已在位)
+- See Also: ERR-20261022-HeartbeatFinalTurnIdleTimeout（家族第 1 实证）、ERR-20261027-KbBackfillSubagentTimeoutLostWork（家族第 2 实证）、12-03 每日维护丢稿（家族第 4 实证，memory/2026-12-03.md 06:2x 节 vs git log）、12-06 维护核查补录（家族第 5 实证，memory/2026-12-06.md 05:00 节 + weekly-retrospective §六 vs git log）、AGENTS.md「免费快速模型不许跑长任务」
 - Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work
 - Maintenance (2026-10-29 每日维护): ①**缺口销账 ✅** —— 10-27 归纳缺口无需人工补扫：10-28 19:30 自然 run status=ok（382s，delivered），产物 `wiki/sources/investment-philosophy-2026-10-28.md`（19:36 落盘 2.2KB）按 48h 窗口已覆盖 10-27 区间（Vault 0 篇命中、无积压，会话核实）→「缺口补扫待用户决定」关闭，本条终态。②**观察项（不 bump RC）**：10-28 深夜~10-29 凌晨 dashboard webchat 会话（8eadc40c）出现 ≥6 次 `[assistant turn failed before producing content]`（amd-radeon 端点，用户多次「继续」恢复）——属最终轮失败簇，但已完成工作经会话续跑全部找回、**无确证丢稿**，按「无确证不虚增」纪律 RC 维持 3；若后续出现同簇真丢稿则 bump 至 4 并复核端点健康。
 
@@ -1446,3 +1454,38 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **修复**: 截断时返回 (None, None) 拒绝出数；实测 11-10 拦截 T+20（应 12-08 到期，当前 12-05）正确拒绝，T+10 正常回溯 -6.54%。
 - **规约**: 跨 horizon/跨窗口统计，每列必须「要么满窗、要么缺数」，禁止 min() 兜底凑数（半截样本混入即系统性偏差）。
 - **Pattern-Key**: stats.horizon-calendar-truncation
+
+## ERR-20261206-CloseScanReplayMissingAggregates（补跑型 close_scan 缺大盘聚合字段 → 用个股反推指数；retro 2026-12-06，来源 memory/2026-12-06.md 05:00 节）
+- **日期**: 2026-12-06 05:41（事故为 11-27 数据复盘交付）| **RC**: 1 | **状态**: resolved（guard 已升级 ec56355 + 行为纪律在案）
+- **签名**: 「复盘昨天的A股」交付稿：①时间口径自相矛盾（写 12-01 实为 12-06）；②close_scan 补跑产物缺 up/down/amount 大盘聚合字段 → 用 dual.md 个股涨跌反推「上证 ~3580 +1.5%」占位数字——违反 AGENTS.md「交互态市场数据引用红线」（裸数字无来源）。
+- **根因**: 补跑型（次日/隔日）close_scan 常缺大盘聚合字段；引用前未检查 json 的 None 字段，用关注池 36 只 breadth 反推整市指数属「来源颗粒度类别错误」。
+- **修复**: pre_response_guard 升级（ec56355）——整市指数关键词出现时，close_scan/dual.md 等自选池源不再构成合法来源标注，须 sse/sina_hq/baostock 等真整市源；对抗测试 4/4（含反向模式）。
+- **规约**: 补跑型 close_scan 引用前必查 json 的 up/down/amount 是否 None；为 None 在报告明写「大盘数据缺失」，禁止用个股反推指数。来源标注不仅要「有来源」，还要「来源类型匹配所声明量的颗粒度」。
+- **Pattern-Key**: data.replayed-close-scan-missing-aggregates（交互态市场数据引用红线违规首立条）
+- **注**: 12-06 两处 memory 声称「已并入 ERRORS」实未落盘（llm.final-response-failure 家族第 5 实证），本条即该次并入的补录。
+
+## ERR-20261205-FillUniverseAppendNoopFakeOk（数据湖 5 日滞后：append-noop 把查询失败当成功）
+- **日期**: 2026-12-05 07:02 定性 | **RC**: 1（cron.silent-noop-fake-ok 家族变体首立条，家族主键 promoted RC=3 不虚增）| **状态**: resolved（fe41531；12-05 补齐验证 1771/1771 fresh）
+- **签名**: freshness guard 报 000987/002156/002130 滞后 5 交易日（CSV 停在 11-27）；fill_universe_csv append 模式 `_pull` 返回空行 + baostock err_code≠0（11-28 凌晨登录会话异常）被 `if df.empty: 记 append-noop 成功` 吞掉 → 假成功、无 failed 记录、不重试；周六重跑同段 session 异常再次 noop 而过。
+- **根因**: 「空结果」与「查询失败」未区分——脚本层把失败当成功入账（cron.silent-noop-fake-ok 的脚本层变体；「不缓存空值」铁律的写路径面）。
+- **修复**: `_pull` 返回 (rows, err_code, err_msg)；空行+err≠0 等 2s 重试一次；append-noop 仅在 err_code==0（真空/停牌）时记成功，失败显式记 failed 供下轮重试。
+- **规约**: 凡 append/增量写路径，「空结果」入账前必须核对上游错误码；err≠0 的空 = 失败不是无数据，必须显式 failed + 重试路径。
+- **Pattern-Key**: cron.silent-noop-fake-ok.append-noop（家族变体）
+
+## ERR-20261205-Watch10NavStateRollback（watch10 NAV 状态被未知写者清空，cron 全绿无痕）
+- **日期**: 2026-12-04 发现（12-01~03 逐日 NAV 行与建行减仓被清）| **RC**: 1 | **状态**: resolved（防线 3bcbc22；写者未定罪→观察轨）
+- **签名**: 12-01~03 逐日 NAV 行与建行 3900 股减仓记录 12-04 消失；.bak mtime 12-04 05:23 但内容更早已重置；全仓仅 watch10_nav_eod.py 引用 nav_state、无 snapshot restore 痕迹，写入者未定罪。NAV 数学本身逐名 CSV 核对无误（12-04 NAV 修正 1,120,575）。
+- **根因**: 状态文件单份无审计，任何外部进程回滚/覆盖无痕可查（「关键状态必须落文件日志 + 追加式审计」缺口首例）。
+- **修复**: ①data/watch10/nav_audit.jsonl 每存必记完整快照（追加式）；②load_state 对账——state 落后于 audit → 以快照自愈 + 🔴 告警；③真实状态已从逐名 CSV 重建。
+- **规约**: 单文件状态 + 多潜在写者 = 必须配追加式审计 + load 时对账自愈；「状态回滚」不可接受为静默事件。
+- **Pattern-Key**: data.state-external-rollback-unconvicted
+- **观察轨**: 写者未定罪；nav_audit 对账防线已上线，若再触发即升级 RC 并追凶。
+
+## ERR-20261206-CronDbRelicMisdiagnosis（0 字节遗物文件被误判为活动 cron 存储——误报纠正，非故障入账）
+- **日期**: 2026-12-06 03:xx 定性 → 06:1x 维护纠正 | **RC**: 1 | **状态**: resolved（误报，memory 就地纠正，有害动作未执行）
+- **签名**: 12-06 会话在 memory/2026-12-06.md 写「CRITICAL: Cron Storage Failure——cron.db/jobs.db/gateway.db 全 0 字节，重启即丢全部 ~90 jobs」，并规划「自动重注册全部 job」。
+- **核实（本维护轮四证）**: ①`openclaw cron list` 实跑 85+ jobs 全在册且 next-run 正常——0 字节文件存不下 85 jobs；②真身 = state/openclaw.sqlite 141MB（当日 06:02 活跃写入；cron_jobs 落库先例见 ERR-20261130）；③0 字节文件均为 8 月遗物（cron.db mtime 08-15、gateway.db mtime 08-01、jobs.db 不存在）；④「重启即失」被反证：11.3→11.10→11.11 三次升级重启后 jobs 完好。
+- **根因**: 只看文件大小未看 mtime/替代存储，把遗物当现役（「文件考古：异常 ≠ 结论」家族，同 lrn.log-archaeology-absence-fallacy）；定性 CRITICAL 前未做最小核验。
+- **处置**: memory/2026-12-06.md 就地纠正（保留原诊断痕迹）；memory dump 备份（backups/cron_memory_backup_2026-12-06.txt）无害保留；0 字节遗物文件不动（删除需 /approve）。
+- **规约**: 判定「存储损坏/数据将失」级 CRITICAL 前三步最小核验：文件 mtime（8 月老文件≠现役）→ 权威读路径实跑（cron list 能否列出全部 jobs）→ 活跃写入证据（主库 mtime/大小）；三者矛盾即降级为遗物误报，禁止触发重注册/迁移类动作。
+- **Pattern-Key**: ops.stale-relic-misread-as-live-storage
