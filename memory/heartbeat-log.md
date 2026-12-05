@@ -225,3 +225,26 @@
 ## 16:48 心跳（2026-12-04）
 - rsshub-health-check(d93c1625) 16:45 error(ce=1)：财联社深度 localhost:1200 read timeout=25s（6/7）。手动复跑 7/7 通过 exit 0 → 判定 RSSHub 缓存构建瞬时慢，单次不立条，17:15 自然 run 观察。
 - 85 job，除上条无其他 error；nextRun 无逾期。cron-health-check 仍不在 job 列表（09:24 已注意，待下次全扫按 name 复核）。
+
+## 05:18 心跳（2026-12-05，周六）
+- data-lake-daily-incremental error：7e8af6f 已修（无新数据→skip），手动复跑 exit 0（0 更新/36 跳过/0 失败），12-07 17:45 自然 run 终验。
+- 实锤修复 247aec4：bs_session.force_relogin 缺 global _bs_logged_in → UnboundLocalError；实跑 login/relogin/600030 5-bar 闭环通过。
+- sentry 04:58 全绿（baostock 0 fail / sina_hq ok / sim_state 新鲜 13h）；85 job 仅上述 1 error，无逾期。
+- 08:18 心跳（周六）：85 job 全绿（84 ok / 1 未跑），无 error、无逾期；周报 weekly-review-trading 06:00 TG 已送达（本周首个交易日周报）；breadth-history-weekly 08:00 ok（4 连败修复后首验通过）。
+
+## 14:48 心跳（2026-12-05，周六）
+- 85 job 全扫：零 error / 零逾期（含 flclash/代理看门狗、data-source-sentry、rsshub 30m 均 ok）。
+- 拦截效能审计 v2（用户 10:05 批准后落地）此前仅在工作区未入库 → 已 AST/py_compile + 实跑核验（returncode=0，产出 audit_2026-12-05.json，样本未满 T+5 正常拒读）并提交 commit 9655f3d（含 ERRORS.md 两条新缺陷账、blogwatcher 慢源豁免 博客园新闻）。
+- 其余工作区改动仍为数据/研究类产物（research json、nav.csv、weekly_pipeline_2026-12-05.json、plan_conflicts 日志），按既有做法不动。
+- 下周一检查点不变：NAV 首次完整止损循环、tier 台账 T+1、judgment 三轨机械开庭。
+## 15:18 心跳（2026-12-05，周六）
+- 85 job 全扫：零 error / 零逾期；无待办，周未无交易任务。下周一检查点不变。
+
+## 16:52 心跳（2026-12-05，周六）
+- blogwatcher-health-check(dbaf7fb3) 16:05 error(rc=1)：9/13 feeds，失败四家 = A股动态/中国财经证券（news.google.com RSS）+ FT中文网/金十数据快讯（Google 镜像）。直连实测 news.google.com RSS = HTTP 503（9.6s），本机 /cls/depth 200 正常、15:05 刚 13/13 ok → 判定 **Google News 上游瞬时 503**，非本地故障。单次不立条，17:05 自然 run 观察；若持续 24h 再议豁免清单（需用户拍板，不预改）。
+- 其余 84 job 全 ok，零逾期。
+
+## 20:19 心跳（2026-12-05，周六）
+- 自动化列表仅 heartbeat-main（30m，上次 ok/静默）；无 error、无逾期。
+- 工作区唯一未入库项 analysis/backtest/week_deep_dive.py（只读分析脚本，与 12-01 排队/计划协调深究相关）→ 已提交 08cb56c，工作区无遗留未跟踪代码。
+- 其余改动仍为数据/研究产物，按既有做法不动；下周一检查点不变（NAV 止损循环首验 / tier 台账 T+1 / judgment 三轨开庭）。
