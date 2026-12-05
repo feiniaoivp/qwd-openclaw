@@ -606,7 +606,17 @@ import analysis.portfolio_core as pc   # noqa: E402
 pc.STATE_FILE  = os.path.join(_TMPDIR, "state.json")    # 必须
 pc.TRADES_FILE = os.path.join(_TMPDIR, "trades.json")   # 必须
 pc.EQUITY_FILE = os.path.join(_TMPDIR, "equity.csv")    # 必须（最易漏）
+pc.WORKSPACE   = _TMPDIR                                # 必须：signal_archive / trade_plan 派生路径
+ae.WORKSPACE   = _TMPDIR                                # 必须
+ae.INTENTS_DIR = os.path.join(_TMPDIR, "data/runtime/trade_intents")   # 必须：模块级常量
+ae.PLAN_CONFLICTS_DIR = os.path.join(_TMPDIR, "data/runtime/plan_conflicts")
+ae.REGIME_T1_PATH     = os.path.join(_TMPDIR, "data/runtime/regime_t1_config.json")
 ```
+
+⚠️ **沙箱目录必须落在工作区内**：`tempfile.mkdtemp(dir=os.path.join(WORKSPACE, ".openclaw", "tmp"))`。
+默认 `/var/folders` 与工作区跨设备，实测会把写入打回生产路径（2026-12-06 实证）。
+
+**验收**：跑完测试 `find data -newermt "-5 minutes" -type f` 必须为空。
 
 参考实现：`analysis/research/2026-10-20_add_position_avgtp_verify.py`
 （该脚本最初就写对了 STATE/TRADES，但漏了 EQUITY；2026-10-21 门禁首次实扫才抓出来）。
