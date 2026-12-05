@@ -87,6 +87,50 @@ def is_authorized_source(text: str, start: int, end: int, window: int = 120) -> 
     return False
 
 
+# ⚠️ 2026-12-06 周度自省新增：区分「大盘/全市场」vs「自选池/个股」来源。
+# close_scan_v2 / dual.md / adaptive.md / next_day_sim.md 只统计**关注池 36 只**的
+# 涨跌与成交额（market_overview 字段实为 watchlist breadth，非全市场指数）。
+# 用它们当「上证指数 / 沪指 / 全市场成交额」的来源 = 类别错误（12-06 复盘事故根因）。
+# 故：整市关键词 出现时，上述自选池来源不构成合法来源标注。
+WATCHLIST_ONLY_SOURCES = ('close_scan', 'dual.md', 'adaptive.md', 'next_day_sim', 'watchlist', '关注池', '自选')
+# 整市/大盘类关键词（含序号：沪指=上证指数，创指=创业板指等）
+MARKET_INDEX_KEYWORDS = (
+    r'上证指数', r'沪指', r'上证', r'深证成指', r'深成指', r'深证',
+    r'创业板指', r'创指', r'大盘', r'两市成交', r'全市场成交',
+)
+
+
+def _has_watchlist_only_source(context: str) -> bool:
+    """上下文里只出现自选池类来源（不够格支撑整市指数声明）"""
+    low = context.lower()
+    return any(k.lower() in low for k in WATCHLIST_ONLY_SOURCES)
+
+
+def source_valid_for_keyword(context: str, kw: str) -> bool:
+    """给定来源上下文，判断它是否够格支撑当前关键词代表的量。
+    整市指数/大盘关键词 → 自选池来源无效；个股/板块 → 自选池来源有效。"""
+    is_index_kw = any(re.search(p, kw) for p in MARKET_INDEX_KEYWORDS)
+    if is_index_kw and _has_watchlist_only_source(context):
+        # 有非自选池来源（sse/sina 等真整市源）时仍放行
+        for key in ('sse', 'szse', 'eastmoney', '东财', '东方财富', 'sina', '新浪', 'akshare', 'ak', 'baostock', '交易所', '官网'):
+            if key.lower() in context.lower():
+                return True
+        return False  # 只有自选池来源且声称的是整市指数 → 违规
+    return True
+
+
+def _has_valid_source(text: str, start: int, end: int, kw: str) -> bool:
+    """综合判断：①有来源标注 ②来源类型匹配关键词（整市指数不能引自选池源）。
+    2026-12-06 周度自省新增：修复单一 has_source_annotation 的类别错误盲区
+    （close_scan/dual.md 是自选池源，不能支撑上证指数/沪指/全市场成交额声明）。"""
+    if not has_source_annotation(text, start, end):
+        return False  # 根本没来源 → 违规
+    left = max(0, start - 120)
+    right = min(len(text), end + 120)
+    context = text[left:right]
+    return source_valid_for_keyword(context, kw)
+
+
 def find_market_data_violations(text: str) -> List[Dict]:
     """
     扫描文本，返回违规列表。
@@ -106,8 +150,9 @@ def find_market_data_violations(text: str) -> List[Dict]:
             kw_start, kw_end = match.span(1)
             num_start, num_end = match.span(2)
             
-            # 检查是否已有来源标注
-            if has_source_annotation(text, kw_start, num_end):
+            # 检查是否已有来源标注 + 来源是否够格支撑该关键词（整市指数不能引自选池源）
+            # 2026-12-06：把单一 has_source_annotation 升级为「有来源 && 来源类型匹配关键词」
+            if _has_valid_source(text, kw_start, num_end, kw_match):
                 continue  # 合规，跳过
             
             # 检查是否在代码块/表格中（通常已有结构化来源）
@@ -146,7 +191,7 @@ def find_market_data_violations(text: str) -> List[Dict]:
         num_start, num_end = match.span(1)
         kw_start, kw_end = match.span(2)
         
-        if has_source_annotation(text, num_start, kw_end):
+        if _has_valid_source(text, num_start, kw_end, kw_match):
             continue
         
         violations.append({

@@ -258,6 +258,15 @@ def main():
     if not r["success"]:
         print("⚠️ 日报数据新鲜度未通过（见上方），请人工核查数据日期标注（不阻断流水线）...")
 
+    # 步骤 0e2: 台账新数据量门禁（2026-12-06 周度自省新增；缘起 12-04 NAV 状态回滚 +
+    # market_health 47 天断供 + 数据湖假成功——全部在 cron 全绿之下发生）
+    # 与 0e 互补：0e 查「日期新鲜」，本步查「新数据量/追加单调性」，抓静默停摆与回滚。
+    print("\n🚦 步骤 0e2/9: 台账新数据量门禁 (ledger_volume_guard.py)")
+    r = run_script("../scripts/ledger_volume_guard.py", ["--quiet"], timeout=60)
+    results["ledger_volume"] = r
+    if not r["success"]:
+        print("⚠️ 台账新数据量未通过（见上方），可能静默停摆/回滚，请人工核查（不阻断流水线）...")
+
     # 步骤 0f: 静默异常吞噬门禁（2026-09-28 新增，AST 静态秒级，棘轮模式）
     # 背景：cron_health_check.py 的 `except Exception` 只走 log.debug，
     # 把 gateway HTTP API 404 静默吞掉 10 天，监控全盲还报"正常"。
