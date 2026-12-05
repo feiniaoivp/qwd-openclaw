@@ -312,3 +312,9 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **执行率连续失败须升级为根因分析**（12-03）：12-02 执行率 0/4 且信号审计 2 项 🔴 高危 → 若再现，盘后简报必须单列「执行失效根因分析」，禁止用「纪律未执行」一句带过。核心任务顺序=先补昨日漏单再谈新开仓；新开仓预算 ¥0 时唯一例外须四条件全满足 + 0.5x 小仓。
 *   **030 框架趋势确认 vs 结构破坏的判据**（12-03 汇川技术实证）：确认需三重共振（换手 >4% 放量 + EMA20/50 双收且斜率向上 + MACD 金叉接近零轴 + 斐波 0.500 转支撑）；破坏早期信号=**放量**跌破 EMA50/斐波 0.500 + MACD HIST 收窄 + 量能反增。操作模板：缩量回踩原则才是买点，放量破位开盘确认即离场，不追突破日最高价；**时间窗（斐波变盘点）会提前兑现或后移，价格结构才是真理**。
 *   **每日维护需做 daily-vs-ERRORS 交叉**（12-01 定案，仍在执行）：`grep 最近 3 天 memory/*.md 事故关键词 vs ERRORS.md 最新日期`，有差集即 retro-register；禁止只信「pending=0 = 无新事故」（曾因此断档 2 周）。
+
+### 2026-12-05 P3 方案C 落地闭环（执行器/计划权责分层 + 冲突可见性）
+*   **方案C定案**：AUTO-EXECUTOR 默认全自动消费排队信号，人工计划仅保留「禁买/禁卖」硬拦截（含例外授权段代号码）。三层：P0 事前拦截（auto_executor `_plan_blocks_signal`，配置 `data/plan_override_config.json` 只读不写）/ P1 事后审计标记计划外成交 / P2 冲突持久化+报告 surfcase。
+*   **P2 实证缺口**：12-05 09:15/09:16 科华数据(002335) 计划禁买拦截 2 笔已落 `data/runtime/plan_conflicts/2026-12-05.json`，但 `execution_audit.py` 从不读取 → P1「计划外成交」只剩「没拦住的」，缺「拦住的对不对」。（`portfolio_core.generate_human_report` 有读取，但当日 brief 是周报流水线产物，未体现。）
+*   **修复**：execution_audit 新增 `_load_plan_conflicts(date)`（缺失/损坏返回 [] 不阻断）+ render_brief 增「⛔ 计划冲突拦截」段（含意向价/时间，供复盘核查拦截合理性）。selftest 12/12 PASS。commit 65db834。
+*   **教训**：同一事实要在「三个消费点」都可见才算落地——拦截写盘（P0）≠ 审计读取（P1）≠ 报告展示（P2）；实现完一层 grep 所有消费方，只实现写入端 = 半成品。
