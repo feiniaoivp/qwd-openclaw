@@ -142,6 +142,7 @@ def audit(date: str) -> dict:
                          "dual_sell_stocks": sorted(dual_sells.keys())},
         "trades_count": len([t for t in day_trades if "冲销" not in (t.get("note") or "")]),
     })
+    result["plan_conflicts"] = _load_plan_conflicts(date)
     _write_outputs(date, result)
     return result
 
@@ -317,7 +318,31 @@ def render_brief(result: dict) -> str:
         for c in result["contradictions"][:8]:
             lines.append(f"  - ⛔ {c['name']}({c['symbol']}): {c['action']} {c.get('shares', '?')}股@{c.get('price', '?')} "
                          f"[{c['type']}｜仲裁={c['arb_action']}]")
+    # P2（2026-12-05）：计划冲突拦截（计划禁买/禁卖否决排队信号）。与「计划外成交」互补：
+    # P1 抓已发生的没拦住，此处抓事前的拦住了，供复盘核查拦截是否合理。
+    conf = result.get("plan_conflicts")
+    if conf:
+        lines.append(f"⛔ 计划冲突拦截（排队信号被计划禁买/禁卖取消）: {len(conf)} 笔")
+        for c in conf[:8]:
+            det = c.get("intent_details") or {}
+            lines.append(f"  - 🛡️ {c.get('name', '?')}({c.get('symbol', '?')}): {c.get('type', '?')} "
+                         f"意图{det.get('action', c.get('action', '?'))}@意向价{det.get('price', '?')} "
+                         f"@{c.get('at', '?')}")
     return "\n".join(lines) + "\n"
+
+
+def _load_plan_conflicts(date: str) -> list:
+    """读取 data/runtime/plan_conflicts/{date}.json；缺失/损坏返回 []（不阻断审计）。"""
+    fp = os.path.join(WORKSPACE, "data", "runtime", "plan_conflicts", f"{date}.json")
+    try:
+        if not os.path.exists(fp):
+            return []
+        with open(fp, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, list) else []
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠️ [execution-audit] 计划冲突日志读取失败: {e}")
+        return []
 
 
 # ══════════════════════════════════════
