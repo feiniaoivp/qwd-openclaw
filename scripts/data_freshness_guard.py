@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import glob
+import json
 import argparse
 import datetime
 
@@ -148,11 +149,65 @@ def check_report(path: str):
     return True, msgs
 
 
+# --- breadth history 新鲜度（12-05 心跳补：审查发现的仪器盲区）----------------
+BREADTH_PATH = os.path.join(WS, "data", "market_breadth_history.json")
+
+
+def check_breadth_history():
+    """校验 data/market_breadth_history.json 最新条目是否跟得上最近交易日。
+
+    背景：breadth-history-weekly（周六 08:00 自然跑）长时间静默失败时全链路无告警；
+    该产物只喂回测链路，断档不伤盘中，但无仪器 = 静默断档。
+    规则：最新条目 >= 最近已收盘交易日，否则告警（返回 1）。
+    """
+    if not os.path.exists(BREADTH_PATH):
+        print(f"❌ breadth history 文件不存在: {BREADTH_PATH}")
+        return 1
+    try:
+        with open(BREADTH_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        print(f"❌ breadth history 解析失败 ({e}): {BREADTH_PATH}")
+        return 1
+
+    keys = list(data.keys()) if isinstance(data, dict) else []
+    dates = []
+    for k in keys:
+        try:
+            dates.append(datetime.date.fromisoformat(str(k)[:10]))
+        except ValueError:
+            continue
+    if not dates:
+        print("❌ breadth history 无可用日期条目")
+        return 1
+
+    latest = max(dates)
+    now = datetime.datetime.now()
+    today = now.date()
+    # 交易日盘后 19:00 前，当日数据不算预期；周末/非交易日回退到最近交易日
+    ref = today if (is_trading_day(today) and now.hour >= 19) else prev_trading_day(today)
+    if is_trading_day(today) and now.hour < 19 and today == ref:
+        ref = prev_trading_day(today)
+
+    if latest < ref:
+        lag = (ref - latest).days
+        print(
+            f"❌ breadth history 滞后：最新条目={latest}，应至少为 {ref}（滞后 {lag} 天）\n"
+            f"   文件: {BREADTH_PATH}\n"
+            f"   风险：周六 08:00 周更静默截断时回测链路无数据可用。"
+        )
+        return 1
+    print(f"✅ market_breadth_history.json: 最新交易日={latest} (OK, 预期≥{ref})")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--report", help="指定报告路径；缺省则校验最新日报")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+
+    breadth_rc = check_breadth_history()
 
     if args.report:
         targets = [args.report]
@@ -170,7 +225,7 @@ def main():
 
     if not targets:
         print("⚠️ 未找到可校验的日报（跳过）")
-        return 0
+        return breadth_rc
 
     all_ok = True
     for t in targets:
@@ -180,7 +235,9 @@ def main():
             for m in msgs:
                 print(m)
 
-    return 0 if all_ok else 1
+    if not all_ok:
+        return 1
+    return breadth_rc
 
 
 if __name__ == "__main__":
