@@ -1982,6 +1982,22 @@ def generate_human_report(scan_result: Dict) -> str:
     portfolio = scan_result["portfolio"]
     results = scan_result["details"]
     all_msgs = scan_result["messages"]
+
+    # P2（2026-12-05）：surfce 当日「计划禁买拦截排队信号」冲突到日报。
+    try:
+        _conf_fp = os.path.join(WORKSPACE, "data", "runtime", "plan_conflicts", f"{today_str}.json")
+        if os.path.exists(_conf_fp):
+            with open(_conf_fp, encoding="utf-8") as _f:
+                _conflicts = json.load(_f)
+            if _conflicts:
+                all_msgs.append("")
+                all_msgs.append(f"⛔ 计划冲突拦截: {len(_conflicts)} 笔（计划禁买 vs 排队信号）")
+                for _c in _conflicts:
+                    all_msgs.append(
+                        f"  - {_c.get('name', '?')}({_c.get('symbol', '?')}) "
+                        f"{_c.get('type', '?')} @{_c.get('at', '?')}")
+    except Exception as _e:  # noqa: BLE001
+        print(f"⚠️ [portfolio-core] 计划冲突日志读取失败: {_e}")
     errors = scan_result["errors"]
     fatal_risk = {"fatal_triggered": portfolio["fatal_risk_triggered"],
                   "high_risk_triggered": portfolio["high_risk_triggered"]}

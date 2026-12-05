@@ -23,6 +23,7 @@ import os
 import sys
 import glob
 import json
+import re
 import shutil
 from datetime import datetime
 
@@ -43,6 +44,108 @@ def auto_executor_enabled() -> bool:
 
 def _max_age_days() -> int:
     return int(os.getenv("AUTO_EXEC_MAX_AGE") or 5)
+
+
+PLAN_CONFLICTS_DIR = os.path.join(WORKSPACE, "data", "runtime", "plan_conflicts")
+
+
+def _record_plan_conflict(today_str: str, sym: str, name: str, action: str = "买入", price: float = None, intent_data: dict = None):
+    """P2/P4（2026-12-05）：记录「计划拦截排队信号」冲突到持久日志，并包含价格快照。
+
+    供每日报告 surfce 及事后拦截效能审计。写前 .bak。
+    """
+    if not today_str:
+        return
+    try:
+        os.makedirs(PLAN_CONFLICTS_DIR, exist_ok=True)
+        fp = os.path.join(PLAN_CONFLICTS_DIR, f"{today_str}.json")
+        data = []
+        if os.path.exists(fp):
+            try:
+                with open(fp, encoding="utf-8") as f:
+                    data = json.load(f)
+            except (OSError, ValueError):
+                data = []
+            if not os.path.exists(fp + ".bak"):
+                try:
+                    shutil.copy2(fp, fp + ".bak")
+                except Exception:
+                    pass
+        
+        entry = {
+            "symbol": sym, 
+            "name": name,
+            "type": f"计划禁{'买' if action == '买入' else '卖'}拦截",
+            "action": action,
+            "at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "intercept_price": price,           # P4: 拦截时的价格快照
+            "intent_details": intent_data or {} # P4: 原始意向详情（如信号分、目标价）
+        }
+        data.append(entry)
+        with open(fp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception as e:
+        print(f"⚠️ [auto-exec] 计划冲突记录失败: {e}")
+
+
+def _load_plan_override_config() -> dict:
+    """读取人工计划硬拦截配置（P3）。代码只读不写；缺失时用默认值。"""
+    _default = {
+        "buy_block_keywords": ["禁买", "预算 ¥0"],
+        "sell_block_keywords": ["禁卖", "禁止卖出"],
+        "exception_section": "例外授权",
+        "exception_regex": r"[（(](\d{6})[)）]",
+    }
+    _fp = os.path.join(WORKSPACE, "data", "plan_override_config.json")
+    if not os.path.exists(_fp):
+        return _default
+    try:
+        with open(_fp, encoding="utf-8") as _f:
+            _c = json.load(_f)
+        _cfg = dict(_default)
+        _cfg.update({k: _c[k] for k in _default if k in _c})
+        return _cfg
+    except (OSError, ValueError) as _e:
+        print(f"⚠️ [auto-exec] 计划覆盖配置读取失败(用默认): {_e}")
+        return _default
+
+
+def _plan_blocks_signal(sym: str, today_str: str, action: str) -> bool:
+    """P3（2026-12-05）：当日人工交易计划「禁买/禁卖」是否拦截该标的对应方向意向。
+
+    默认自动执行；计划仅对硬拦截措辞生效。读 analysis/daily/{today}_trade_plan.md：
+    若计划含禁买(买入)/禁卖(卖出)关键词且该标的不在「例外授权」段代码清单 → 拦截。
+    例外解析只匹配「例外授权」段，避免误把持仓/风险预案段代码当例外放行。
+    无计划文件或计划无对应禁词 → 放行（与现状一致）。
+    """
+    _cfg = _load_plan_override_config()
+    _kw = _cfg["buy_block_keywords"] if action == "买入" else _cfg["sell_block_keywords"]
+    plan = os.path.join(WORKSPACE, "analysis", "daily", f"{today_str}_trade_plan.md")
+    if not os.path.exists(plan):
+        return False
+    try:
+        with open(plan, encoding="utf-8") as f:
+            content = f.read()
+    except (OSError, IOError) as e:
+        print(f"⚠️ [auto-exec] 交易计划读取失败 {plan}: {e}")
+        return False
+    if not any(k in content for k in _kw):
+        return False
+    # 例外授权段：从「例外授权」到下一个 ## 章节或文末
+    _sec = _cfg["exception_section"]
+    _rx = _cfg["exception_regex"]
+    m = re.search(rf"{re.escape(_sec)}[^#]*(?=##|\Z)", content, re.S)
+    if m:
+        exceptions = set(re.findall(_rx, m.group(0)))
+    else:
+        exceptions = set()
+    return sym not in exceptions
+
+
+def _plan_blocks_buy(sym: str, today_str: str) -> bool:
+    """兼容入口：计划禁买拦截（P0 语义）。"""
+    return _plan_blocks_signal(sym, today_str, "买入")
+
 
 
 def _parse_date(s):
@@ -165,6 +268,29 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         latest["_mutated"] = True
         if audit_entry is not None:
             audit_entry["guards"]["auto_exec"] = "CANCELLED(无持仓)"
+        return None, None
+
+    # P0/P3（2026-12-05）：人工交易计划「禁买/禁卖」覆盖排队信号。
+    # 背景：科华数据 12-01 买入在 11-30 排队，而当日交易计划「预算 ¥0 禁买」
+    # 未能取消队列（executor 与计划零耦合）。此处消费前校验当日计划，
+    # 命中「禁买(买入)/禁卖(卖出)」且标的不在例外授权段 → 意向 CANCELLED，不成交。
+    # ⚠️ 关键风控：止损/止盈意向无视「禁卖」拦截，确保风控执行。
+    _act_plan = intent.get("action") or ""
+    _is_risk_exit = intent.get("type") in ("STOP_LOSS", "TAKE_PROFIT")
+    if _act_plan in ("买入", "卖出") and not (_act_plan == "卖出" and _is_risk_exit) and _plan_blocks_signal(sym, today_str, _act_plan):
+        intent["status"] = "CANCELLED"
+        intent["cancel_reason"] = "人工交易计划禁%s（P0/P3 覆盖）" % ("买" if _act_plan == "买入" else "卖")
+        latest["_mutated"] = True
+        if audit_entry is not None:
+            audit_entry["guards"]["auto_exec"] = f"CANCELLED(计划禁{_act_plan})"
+        
+        # P2/P4：冲突持久化，增加拦截快照（价格+意向详情）
+        _record_plan_conflict(
+            today_str, sym, name, _act_plan, 
+            price=open_price, 
+            intent_data=intent
+        )
+        print(f"📨→⛔ [auto-exec] {name}({sym}) 意向被人工计划禁{_act_plan}拦截")
         return None, None
 
     gap_txt = f", gap {gap_pct:+.2%}" if gap_pct is not None else ""

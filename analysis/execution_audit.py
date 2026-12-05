@@ -159,6 +159,43 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
         elif action == "BUY" and (t.get("shares", 0) or 0) > 0:
             executed_by_sym.setdefault(t.get("symbol"), []).append("BUY")
 
+    # P1（2026-12-05）：执行器计划外成交检测。
+    # 背景：12-01 仲裁（计划）对科华/中芯均裁决「持有」，但 executor 照买科华/卖中芯。
+    # 旧审计只问「计划的动作执行了吗」，不问「执行器做了什么计划外的事」→ 计划外成交不可见。
+    arb_by_sym = {r.get("symbol"): r for r in (arbitration or []) if r.get("symbol")}
+    contradictions = []
+    for t in day_trades:
+        if "冲销" in (t.get("note") or ""):
+            continue
+        sym = t.get("symbol")
+        act = (t.get("action") or "").upper()
+        arb = arb_by_sym.get(sym)
+        arb_act = (arb or {}).get("final_action", "")
+        if not arb:
+            # 仲裁里根本没有该票（执行器买了计划外标的）
+            if act == "BUY" and (t.get("shares", 0) or 0) > 0:
+                contradictions.append({"symbol": sym, "name": t.get("name", "?"), "action": act,
+                                       "shares": t.get("shares"), "price": t.get("price"),
+                                       "type": "计划外买入", "arb_action": "仲裁无此票",
+                                       "note": t.get("note", "")})
+            elif act == "SELL":
+                contradictions.append({"symbol": sym, "name": t.get("name", "?"), "action": act,
+                                       "shares": t.get("shares", 0), "price": t.get("price"),
+                                       "type": "计划外卖出", "arb_action": "仲裁无此票",
+                                       "note": t.get("note", "")})
+        else:
+            # 仲裁裁决方向 vs 实际成交方向矛盾
+            if act == "BUY" and (t.get("shares", 0) or 0) > 0 and arb_act not in BUY_ACTIONS:
+                contradictions.append({"symbol": sym, "name": (arb or {}).get("name", "?"), "action": act,
+                                       "shares": t.get("shares"), "price": t.get("price"),
+                                       "type": "计划买但仲裁持有", "arb_action": arb_act,
+                                       "note": t.get("note", "")})
+            elif act == "SELL" and arb_act not in SELL_ACTIONS:
+                contradictions.append({"symbol": sym, "name": (arb or {}).get("name", "?"), "action": act,
+                                       "shares": t.get("shares", 0), "price": t.get("price"),
+                                       "type": "计划卖但仲裁持有", "arb_action": arb_act,
+                                       "note": t.get("note", "")})
+
     actionable, blocked_buys, transparency = [], [], []
     for r in arbitration or []:
         sym = r.get("symbol")
@@ -212,6 +249,7 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
         "actionable": actionable,
         "blocked_buys": blocked_buys,
         "transparency": transparency,
+        "contradictions": contradictions,
         "n_actionable": n_actionable,
         "n_executed": n_exec,
         "execution_rate": exec_rate,
@@ -274,6 +312,11 @@ def render_brief(result: dict) -> str:
                       if s in ("RESONANCE_GATE_BLOCK", "RESONANCE_GATE_FAIL_OPEN", "POSITION_MULT")]
             stage_s = f" 轨迹:{'>'.join(stages[-2:])}" if stages else ""
             lines.append(f"  - 🔵 {b['name']}({b['symbol']}): {b['action']} 原因:{(b.get('reason') or '')[:60]}{gate_s}{stage_s}")
+    if result.get("contradictions"):
+        lines.append(f"🔴 执行器计划外成交（仲裁无此动作，P1 新增）: {len(result['contradictions'])} 笔")
+        for c in result["contradictions"][:8]:
+            lines.append(f"  - ⛔ {c['name']}({c['symbol']}): {c['action']} {c.get('shares', '?')}股@{c.get('price', '?')} "
+                         f"[{c['type']}｜仲裁={c['arb_action']}]")
     return "\n".join(lines) + "\n"
 
 
@@ -328,16 +371,30 @@ def _selftest() -> int:
     r = classify_audit([legacy], held, [], dsells)
     t9 = len(r["transparency"]) == 1 and r["transparency"][0].get("arb_trace_stages") == []
 
+    # 场景10: 执行器计划外成交（仲裁持有但买入）→ 矛盾检测（P1）
+    r = classify_audit([arb("000009", "壬", "持有", 0.0)], held,
+                       [{"symbol": "000009", "action": "BUY", "shares": 1200}], dual)
+    t10 = len(r["contradictions"]) == 1 and r["contradictions"][0]["type"] == "计划买但仲裁持有"
+    # 场景11: 仲裁无此票但买入 → 计划外买入（P1）
+    r = classify_audit([], held,
+                       [{"symbol": "000010", "name": "癸", "action": "BUY", "shares": 500}], dual)
+    t11 = len(r["contradictions"]) == 1 and r["contradictions"][0]["type"] == "计划外买入"
+    # 场景12: 仲裁=买入且有买入成交 → 不矛盾（正常执行）
+    r = classify_audit([arb("000011", "子", "买入", 0.5)], held,
+                       [{"symbol": "000011", "action": "BUY", "shares": 800}], dual)
+    t12 = len(r["contradictions"]) == 0
+
     cases = [("卖出已执行(零股平仓单)", t1), ("卖出未执行", t2), ("无仓标记不算应执行", t3),
              ("买入未执行", t4), ("系统拦截透明", t5), ("日报卖出未转仲裁", t6), ("冲销单排除", t7),
-             ("透明行附原因+轨迹", t8), ("旧格式仲裁向后兼容", t9)]
+             ("透明行附原因+轨迹", t8), ("旧格式仲裁向后兼容", t9),
+             ("执行器计划外买入矛盾", t10), ("计划外买入检测", t11), ("正常买入不矛盾", t12)]
     failed = [n for n, ok in cases if not ok]
     for n, ok in cases:
         print(f"  {'✅' if ok else '❌'} {n}")
     if failed:
         print(f"SELFTEST FAILED: {failed}")
         return 1
-    print("SELFTEST PASSED (9/9)")
+    print("SELFTEST PASSED (12/12)")
     return 0
 
 

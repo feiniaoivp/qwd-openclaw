@@ -1,0 +1,12 @@
+{
+  "_meta": {
+    "description": "人工交易计划硬拦截配置（P3，2026-12-05 用户批准方案C分层混合）",
+    "design": "默认自动执行；计划仅对「禁买/禁卖」硬拦截，其余放行。代码只读此配置不写。",
+    "scope": "AUTO-EXECUTOR 消费排队意向时，命中禁买/禁卖且标的不在例外授权 → CANCELLED",
+    "layers": "P0 事前拦截 / P1 审计标记 / P2 冲突告警"
+  },
+  "buy_block_keywords": ["禁买", "预算 ¥0"],
+  "sell_block_keywords": ["禁卖", "禁止卖出"],
+  "exception_section": "例外授权",
+  "exception_regex": "[（(](\\d{6})[)）]"
+}
