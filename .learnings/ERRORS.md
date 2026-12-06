@@ -1571,3 +1571,25 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 **根因**：① `find -name "*.db"` 以文件名后缀定真实存储；② 被 sqlite `store_key` 字段值 `~/.openclaw/cron/jobs.json` 的路径字面量误导（它是逻辑键名，非实际文件）。真实存储 = `state/openclaw.sqlite` 的 `cron_jobs` 表（135MB，WAL 活跃）。
 **修复**：逐一 `cron rm` 35 个重复 ID，验证 86/86 原始 job 零缺失、无重名。
 **防复发**：诊断「存储丢失」三步铁律——① 看 WAL/mtime 活跃写入定真实存储；② 表内容行数交叉验证；③ 绝不以文件名字面量或 store_key 字符串定性。删 0 字节遗留文件前先 `openclaw doctor` 类官方命令核对存储拓扑。
+
+## ERR-20261207-TradePlanOverwrite — 12-04 交易计划被覆盖丢失
+
+- **日期**: 2026-12-07 05:0x
+- **现象**: 生成 12-07 计划时先用 `write` 把新内容写进了 `analysis/daily/2026-12-04_trade_plan.md`（旧稿），再 `mv` 改成 12-07 文件名 → 12-04 计划原文永久丢失（该文件未被 git 跟踪，无 .bak）。
+- **根因**: ①生成新日期产物前没有先确认文件名；②`write` 覆盖前没有检查目标是否已存在且属不可再生类别；③`mv` 前没有 `cp` 备份。
+- **正确做法**:
+  1. 写 `analysis/daily/<date>_*.md` 前先 `ls` 该日期是否已有文件；
+  2. 覆盖型写入前一律 `cp <file> <file>.bak.<date>`；
+  3. 改名前先确认原文件已在 git 中或被备份。
+- **影响**: 12-04 计划的成文结论丢失；价位与理由仍可从 dual/brief/next_day_sim 重建，但改判叙事只能从 12-07 §1.5 查到。
+
+## ERR-20261207-EodSmokePollutedDaily — 盘前冒烟测试产出真实日期产物
+
+- **日期**: 2026-12-07 05:32–05:37
+- **现象**: 05:30 为验证收盘总结脚本流程，隔离运行（`python3 -c "import eod_summary_1207; main()"`）时脚本发现当日 close_scan 缺失 → 自动补跑 `close_scan_v2.py`（耗时 3m33s）→ 盘前跑出的「当日」扫描其实是昨收价，回写 `analysis/daily/2026-12-07_close_scan.json`，并产出测试性质的 execution_audit / eod_brief（1422/406 字节）。
+- **根因**: ①收盘总结脚本无时段守卫，任何时刻都能补跑 close_scan；②冒烟测试直接调用生产 main()，未重定向 daily 目录；③测试完只清理了自己构造的 smoke 文件，没意识到隔离运行另有残留。
+- **正确做法**:
+  1. 会写 `analysis/daily/<today>_*` 的脚本必须自带交易时段守卫（`eod_summary_1207.py` 已加，返回 2）；
+  2. 冒烟测试必须把 DAILY 路径重定向到 temp 目录，或改由 `--dry-run` 分支只打印不落盘；
+  3. 清理测试产物要 `ls analysis/daily/ | grep <today>` 全量核对，不只删自己记得的那几个。
+- **影响**: 已全部清理（移入 /tmp 备份）；`intraday_watch_20261207.jsonl` 冒烟行已删；交易计划未受影响。
