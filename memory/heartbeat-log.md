@@ -248,3 +248,15 @@
 - 自动化列表仅 heartbeat-main（30m，上次 ok/静默）；无 error、无逾期。
 - 工作区唯一未入库项 analysis/backtest/week_deep_dive.py（只读分析脚本，与 12-01 排队/计划协调深究相关）→ 已提交 08cb56c，工作区无遗留未跟踪代码。
 - 其余改动仍为数据/研究产物，按既有做法不动；下周一检查点不变（NAV 止损循环首验 / tier 台账 T+1 / judgment 三轨开庭）。
+
+## 09:27 心跳（2026-12-06，周日）
+- 87 job 全扫：零 error / 零逾期（heartbeat-main 本身 running=当前轮；market-close-failover-audit 等 weekly 全 ok）。
+- blogwatcher-health-check 昨日 16:05 Google News 503 单次问题：今晨 06:05 自然 run ok → 上游瞬时故障自愈，销案。
+- 福耀玻璃已有用户决策（B 继续持有等 ATR ¥50.59），无待推送项；pendingNotes 空。
+- 下周一检查点不变：NAV 首次完整止损循环 / tier 台账 T+1 / judgment 三轨机械开庭。
+
+## 10:27 心跳（2026-12-06，周日）
+- 86 job 全扫：零 error / 零逾期；无新增告警。
+- 工作区未入库项核对：`scripts/update_data_lake_incremental.py` 在途半成品（今晨 TLS 黑洞修复）→ 代码审阅发现 3 处缺陷：①`try: pass / finally: pass` 空壳，120s 整体 alarm 从未覆盖真实 fetch ②`_sig0.alarm(0)` 缺失（alarm 泄漏到后续代码）③docstring 后的 `f = os.path.join(...)` 成孤儿死代码。
+- 处置：抽出 `_update_one_stock_inner` 主体，外层 alarm 真正包裹 + finally 复位；保留下游 45s 交互看门狗。编译通过 + 实跑 `--max 2` 全绿（600030/601066 均「已是最新 2026-12-04」）。提交 530fe39。
+- 12-07 17:45 自然 run 终验（叠加 840 只全量分批游标能力）。
