@@ -330,3 +330,13 @@
 ## 01:18 心跳（2026-12-07，周一）
 - 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily ce=1（12-06 15:00:45 历史残留，命令链已修并手动全链 exit 0 验证），零 overdue。
 - 待今日 15:45 自然 run 验 ce 清零，无需干预。周一夜盘前休市，无交易任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 01:48 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily ce=1（12-06 15:00:45 历史残留，命令链已修+手动全链 exit 0 验证），零 overdue。
+- portfolio-sim-daily nextRun 实核 12-07 15:45 → 今日自然 run 验 ce 清零。
+- 工作区：analysis/portfolio_sim.py 改动待提交（窗口外返回码修复）+ watchdog state 例行改写；其余干净。周一夜盘前休市，无交易任务。
+
+## 02:18 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily(b954c808) ce=1（12-06 15:00:45 历史残留），零 overdue。
+- 待今日 15:45 自然 run 验 ce 清零，无需干预。夜盘前休市，无交易任务。
+- 工作区：portfolio_sim.py 窗口外返回码修复已提交（a2742bf），不再挂未提交改动；仅 watchdog state + 本日志例行改写，不提交。
