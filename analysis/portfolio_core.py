@@ -72,6 +72,32 @@ FORCE_STOP_REASON = "🛑 state._stop 强制止损"
 # 各守卫对 force_stop 的放行/留痕计数（每轮 run_portfolio_scan 重置）
 FORCE_STOP_PASSTHROUGH: Dict[str, int] = {}
 
+
+def _expected_latest_trading_date() -> str:
+    """最近一个应有交易日（含今天）。2026-12-06 新增。
+
+    数据滞后守卫的比较基准。交易日判定走 analysis.service.is_trading_day 单一来源
+    （与 daily_push._expected_latest_trading_date 同口径）。向前最多回找 15 天；
+    交易日历不可用时 fail-open 回退自然日，与旧行为一致。
+    """
+    from datetime import timedelta as _td
+    _today = datetime.now().strftime("%Y-%m-%d")
+    try:
+        from analysis.service import is_trading_day
+    except Exception:
+        return _today
+    _d = datetime.now()
+    for _ in range(15):
+        _ds = _d.strftime("%Y-%m-%d")
+        try:
+            if is_trading_day(_ds):
+                return _ds
+        except Exception:
+            return _today
+        _d -= _td(days=1)
+    return _today
+
+
 def _fs_note(guard: str):
     """记录强制止损穿透了哪个守卫（审计用）。"""
     FORCE_STOP_PASSTHROUGH[guard] = FORCE_STOP_PASSTHROUGH.get(guard, 0) + 1
@@ -423,7 +449,7 @@ def append_trade(trade: Dict):
 
 
 def append_equity_snapshot(date: str, portfolio_summary: Dict, core_value: float, sat_value: float, cash_total: float):
-    """记录每日组合权益快照（同日去重：若末行日期相同则覆盖，否则追加）
+    """记录每日组合权益快照（同日 upsert：任意位置同日期覆盖，否则按日期排序插入）
     CSV 列: date, total_value, total_return_pct, core_value, satellite_value, cash_total, positions_held, total_initial
 
     2026-10-21 C 修复（权益文件冻结 22 个交易日）：
@@ -431,6 +457,10 @@ def append_equity_snapshot(date: str, portfolio_summary: Dict, core_value: float
       且写盘非原子。违反 MEMORY 铁律「重写型脚本必须有写前 .bak + 行数防倒退」。
       新契约：①读取失败一律 raise（不再退化重写）②写前 .bak
       ③行数防倒退（新行数 < 旧行数 直接拒绝）④临时文件 + os.replace 原子替换。
+    2026-12-06 F4 修复（日期乱序块 12-04/12-06）：
+      旧去重只比对末行日期，回补历史日期（如补 12-04 快照）时 12-04 != 末行
+      12-06 → 直接 append，产生 12-06,12-04,12-06 乱序块，后续同日去重也失效。
+      新契约：⑤同日 upsert 扫全行 ⑥写前按 date 稳定排序（乱序回补收敛为有序）。
     """
     import csv
     import shutil
@@ -468,11 +498,18 @@ def append_equity_snapshot(date: str, portfolio_summary: Dict, core_value: float
                 f"权益快照读取到 0 行，疑似文件损坏，拒绝重写（{EQUITY_FILE}）"
             )
 
-    # 同日去重：若末行日期 == 本次 date，则覆盖（替换末行 dict），否则新增
-    if existing_rows and existing_rows[-1].get("date") == date:
-        existing_rows[-1] = row
-    else:
+    # 同日 upsert（F4 修复 2026-12-06）：全行扫描同日期覆盖；否则插入后整体按日期稳定排序。
+    # 旧实现只比对末行：回补历史日期会 append 出乱序块（12-06,12-04,12-06），且此后
+    # 同日去重永久失效（末行日期不再是该日）。排序保证任何乱序回补收敛为单调递增。
+    _dup = False
+    for _i, _r in enumerate(existing_rows):
+        if _r.get("date") == date:
+            existing_rows[_i] = row
+            _dup = True
+            break
+    if not _dup:
         existing_rows.append(row)
+    existing_rows.sort(key=lambda r: str(r.get("date") or ""))
 
     # 行数防倒退：重写后行数不得少于重写前（同日覆盖是替换，不是删除，行数不变）
     if file_exists and len(existing_rows) < _prev_row_count:
@@ -1860,13 +1897,21 @@ def run_portfolio_scan(
             audit_entry["guards"]["dedup"] = "OK"
 
 
-        # 🔴 数据滞后守卫（2026-09-29 新增）：
-        # 成交日期必须 == 真实交易日 today_str。若拉到的数据最新日期滞后于今天
-        # （跨交易日），说明日线源没更新到今天，此时基于过期数据执行会「无中生有」
+        # 🔴 数据滞后守卫（2026-09-29 新增；2026-12-06 修正比较基准）：
+        # 成交日期必须 == 真实交易日 today_str。若拉到的数据最新日期滞后于「最近一个
+        # 应有交易日」（跨交易日），说明日线源没更新，此时基于过期数据执行会「无中生有」
         # 回填历史成交（实证：09-27 回补出 09-24 雷科防务涨停价卖出，详见记忆）。
-        data_stale = data_date < today_str
+        #
+        # 2026-12-06 修正：原实现拿 today_str（自然日）比较，周末/节假日 FORCE_RUN
+        # 会让 today_str=周六/周日，而日线最新必然停在周五收盘 → 全池误判「数据滞后」，
+        # 且用自然日作成交日期，与「成交日期必须==交易日」的初衷相反。
+        # 现改用 is_trading_day 求最近应有交易日作为基准（与 daily_push 同一单一来源）。
+        # 语义：正常交易日 today_str 就是最近交易日，保持不变；周末/节假日则回退到上个交易日，
+        # 既不让周五收盘数据被误判滞后，也保证写入的成交日期始终是真实交易日。
+        expected_td = _expected_latest_trading_date()
+        data_stale = data_date < expected_td
         if data_stale:
-            stale_reason = f"数据滞后 {data_date} < {today_str}，跳过执行"
+            stale_reason = f"数据滞后 {data_date} < {expected_td}，跳过执行"
             if should_exec:
                 errors.append(f"{name}({sym}) {stale_reason}（原信号:{signal['action']}）")
             should_exec = False
@@ -1910,7 +1955,7 @@ def run_portfolio_scan(
                 "status": "PENDING"
             }
 
-            action, msg = execute_trade(pos, signal, today_str, strategy=strat, position_plan=position_plan)
+            action, msg = execute_trade(pos, signal, expected_td, strategy=strat, position_plan=position_plan)
             if action:
                 trade_count += 1
                 all_msgs.append(msg)
