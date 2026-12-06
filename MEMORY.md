@@ -318,3 +318,9 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **P2 实证缺口**：12-05 09:15/09:16 科华数据(002335) 计划禁买拦截 2 笔已落 `data/runtime/plan_conflicts/2026-12-05.json`，但 `execution_audit.py` 从不读取 → P1「计划外成交」只剩「没拦住的」，缺「拦住的对不对」。（`portfolio_core.generate_human_report` 有读取，但当日 brief 是周报流水线产物，未体现。）
 *   **修复**：execution_audit 新增 `_load_plan_conflicts(date)`（缺失/损坏返回 [] 不阻断）+ render_brief 增「⛔ 计划冲突拦截」段（含意向价/时间，供复盘核查拦截合理性）。selftest 12/12 PASS。commit 65db834。
 *   **教训**：同一事实要在「三个消费点」都可见才算落地——拦截写盘（P0）≠ 审计读取（P1）≠ 报告展示（P2）；实现完一层 grep 所有消费方，只实现写入端 = 半成品。
+
+### 2026-12-06/07 知识库调取侧收窄 + SOUL 行为契约 + 完成即回写标注（永久记忆）
+*   **memory_search extraPaths 收窄（12-06，用户批准）**：`data/news`（91 daily + 30 digest + 15 batch 全被索引，925 块噪声）→ `data/news/knowledge_base.md`（evergreen:true，948 块）。收窄后实测 4 问零 daily/digest/batch 噪声命中，全部回到 KB/memory 正常轨道；Detailed 条目（含 Details/Data 标签行）对嵌入强信号。旧噪声块 reload 后自动收缩 8880→7948，无需离线重建。回滚：`cp backups/config/openclaw.json.bak.20261206-pre-extrapaths-narrow ~/.openclaw/openclaw.json` + 重启。**教训：调取侧索引范围过宽会稀释召回——标题级简报（fast-decay）与 Detailed 条目（长青参考）混排，应只索引长青源。**
+*   **「查询驱动灌溉」路径A 立项落地（12-06，commit 96ee45e）**：`kb_query_miss_probe.py` 探针 + `kb_query_miss_prioritize.py` 聚合器，KB 检索 miss 时记录，每周聚合排优。路径B（planner 分数融合 `query_miss_bonus`）留待 miss 样本 ≥10 条后做。
+*   **SOUL.md 行为契约六条落地（12-06 22:13，用户拍板）**：源自 GPT-6.2 官方提示词指南四段指令，适配本仓后写入 SOUL.md 新「行为契约」节：①结论先行+沿用用户用词 ②最终输出是成品（内部黑话转译）③长任务四类红灯才停 ④模糊需求先假设再推进（假设可撤回+明示）⑤杜绝口头描述不动手 ⑥红线优先级声明。SOUL.md 属「需告知用户」文件，已声明；并同步写 ~/self-improving/corrections.md。**SOUL 契约与 AGENTS.md 执行偏差/Proactivity 交叉零冲突。**
+*   **完成动作后必须回写触发源/清单的元数据（12-06/07，RC=3 同日跨 3 面）**：zsh 外发草稿头「待 /approve」实际 11-05 已发出 / proactivity-review 告警源已修但监控口径未更新 / 周一审计待批清单含已失效项——三面同根因「完成动作后未回写标注」。处置：新增 AGENTS.md 配套铁律「完成动作后必须回写触发源/清单的元数据」（源条 ERR-20261206-StalePendingMetadata 升 promoted）。**教训：完成即回写旧标注为终态再宣布闭环，只在新文档记录=清单腐化。**
