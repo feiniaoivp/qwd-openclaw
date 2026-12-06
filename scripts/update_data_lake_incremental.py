@@ -96,7 +96,23 @@ def _update_one_stock_inner(code: str, sym: str, force: bool,
                 last = df['date'].max()
                 if last >= target_date:
                     # 2026-11-30: 已是最新 = 幂等成功，计入 skip 而非 fail（否则重跑必报 error）
-                    return None, f"已是最新 ({last})"
+                    # 2026-12-06: 末根 K 线够新 ≠ 中间无断层。实测 06 日 352/840 只
+                    # 12-02/03 整段缺失却因 last=12-04 被判 skip，断层永远补不上
+                    # （直接导致 breadth 当日 total 488~650，仅为全量的 8~15%）。
+                    # 仅当最近窗口内交易日全部有 K 线才算「已是最新」。
+                    _have = set(pd.to_datetime(df['date']).dt.strftime('%Y-%m-%d'))
+                    _win_start = (pd.Timestamp(last) - pd.Timedelta(days=12)).strftime('%Y-%m-%d')
+                    try:
+                        from analysis.service import get_trading_days as _gtd
+                        # min_date 语义是 >= 过滤，传窗口起点会截掉窗口内早期交易日，
+                        # 使 _missing 恒空、缺口检测形同虚设（实测 39/120 仍误判）→ 取全量再切窗口
+                        _expect = [d for d in (_gtd() or [])
+                                   if _win_start <= d <= last]
+                    except Exception:
+                        _expect = []
+                    _missing = [d for d in _expect if d not in _have]
+                    if not _missing:
+                        return None, f"已是最新 ({last})"
         except Exception:
             pass
     
