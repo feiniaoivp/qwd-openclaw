@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-06 22:18:31",
+  "total_query": 2,
+  "total_miss": 1,
+  "miss_rate": 0.5,
+  "top_miss_stocks": [
+    {
+      "key": "600519",
+      "miss_count": 1
+    }
+  ],
+  "by_context": {
+    "关注池问答": {
+      "600519": 1
+    }
+  },
+  "note": "查询驱动灌溉路径A聚合产物；路径B融合时并入 kb_expansion_planner score"
+}
