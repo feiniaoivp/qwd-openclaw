@@ -1232,6 +1232,24 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **计数**: 批量文本 codemod 家族 RC=5（10-31 四例 + 本例）；目录迁移在活跃写入期执行 = 首例。
 - **Promotion (2026-12-01 每日维护)**: 家族 RC=5（跨 ≥2 任务、首次 10-31 在 30 天窗口外但持续同型复发，10-31→11-05 连续两案实证规则必要）→ AGENTS.md「🔴 批量代码改写禁止文本正则定位」（AST 语义定位 + 写点枚举 + import 冒烟/行数算术自检，2026-12-01 grep 验证在位）。**Status: promoted**。
 
+## ERR-20261206-SymlinkAliasDupMisjudge（自指符号链接被误判为双写分叉，清理险毁唯一实体）
+- **日期**: 2026-12-06
+- **模式**: ops.symlink-alias-misjudged-as-duplicate
+- **经过**: 升级后深究轮发现 data/plan_conflicts/ 与代码引用的 data/runtime/plan_conflicts/ 并存，
+  且 git 只追踪前者、代码全部指向后者 → 判「旧路径镜像/双写分叉」，`trash data/plan_conflicts`。
+  随后 audit 脚本 FileNotFoundError 才发现 data/runtime/plan_conflicts 也消失。
+- **根因**: ①`data/runtime -> .` 是 11-05 迁移回滚留下的**自指符号链接**（data/runtime/xxx 与
+  data/xxx 解析到同一 inode，ERR-20261105 修复③）——判「双目录」前未做 `os.path.realpath()` 对比，
+  只看了 git 追踪差异；②「git 未追踪某路径」被误读为「该路径是过时镜像」，实际 gitignore 里有
+  data/runtime（11-05 修复⑤），git 差异是设计使然而非分叉证据；③清理动作走在定性证据之前
+  （先 trash 后考古，顺序颠倒）。
+- **修复**: 从 ~/.Trash 完整恢复（4 文件：12-05 拦截记录×1+bak、audit×2），git status D 消除；
+  audit_2026-12-06.json 重生成；拓扑结论已写入 memory/2026-12-06.md。
+- **规约**: ①判「双写分叉/旧路径残留」的**前置门禁 = os.path.realpath() 对比两侧真身**；
+  realpath 相同 = 同一实体（别名），任何「重复」都是假象；②data/ 下清理任何「看似重复」路径前，
+  先查 `find data -maxdepth 1 -type l`（符号链接别名）与 .gitignore；③破坏性清理永远 trash > rm
+  （本次靠回收站兜底零损失，第三次实证）；④证据链顺序 = 先拓扑定性 → 后清理，禁止边清理边考古。
+
 ## ERR-20261106-E2ERegressionAfterRuntimeMigration（e2e 资产被同日生产变更击穿，回归验证缺位）
 - **日期**: 2026-11-06
 - **模式**: test.e2e-regression-after-prod-path-change（假 ok 家族旁支：验收清单声称「可重复跑」，次日实测双双失败）
