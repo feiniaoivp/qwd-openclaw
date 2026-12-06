@@ -15,6 +15,10 @@ kb_query_miss_prioritize.py — 查询驱动灌溉·聚合器（2026-12-06 立�
 - miss 判定用探针落库的 is_miss 字段（True=miss）。
 - 标的归一化靠探针已写入的 stock_code/stock_name（不在聚合器重复匹配，单一事实）。
 - 输出文件写前 .bak（backup_guard 铁律：这是重写型输出，非 append）。
+- 【路径B 接入点预留】当 miss 数据 ≥10 条时：把本聚合的 miss 频次并入
+  kb_expansion_planner.py 的 score = (freq + entity_bonus) * missingness，新增
+  query_miss_bonus 项；并在 analysis/weekly_full_pipeline.py 步骤 0ae 之后加一步
+  run kb_query_miss_prioritize.py（warn-only）。当前数据不足，不接入。
 """
 
 import os
