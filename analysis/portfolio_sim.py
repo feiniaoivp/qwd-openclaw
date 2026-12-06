@@ -244,7 +244,7 @@ def main():
     import os
     if not (now.weekday() < 5 and dtime(15, 0) <= now.time() <= dtime(16, 0)) and not os.getenv("FORCE_RUN"):
         print(f"⏭️ 非执行窗口 ({now.strftime('%H:%M')})，退出。配置窗口：工作日 15:00-16:00")
-        return
+        return 0
 
     today_str = datetime.now().strftime("%Y-%m-%d")
 
@@ -292,4 +292,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import sys
+    sys.exit(main() or 0)
