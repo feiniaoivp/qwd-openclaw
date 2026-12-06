@@ -969,6 +969,9 @@ Starting point — add your own conventions as you learn what works.
     （实证 RC=3 跨 3 任务：10-22 心跳 state 回写被最终轮 idle timeout 连带丢弃 /
     10-27 KB 子代理整稿攒上下文被超时杀掉全丢 / 10-27 Obsidian 归纳 204s 扫描后无响应、24h 窗口归纳空洞）
     Source: .learnings/ERRORS.md#llm.final-response-failure.loses-context-only-work
+*   **完成动作后必须回写触发源/清单的元数据**：处理完「待批/待办/观察/修复」类标注时，立即把原标注更新为终态（已发出/已修/已失效）再宣布闭环；只在新文档记录完成、不回写旧标注 = 清单腐化与重复劳动。
+    （实证 RC=3 同日跨 3 面：zsh 外发草稿头「待 /approve」实际 11-05 已发出 / proactivity-review 告警源已修但监控口径未更新 / 周一审计待批清单含已失效项；12-06 深究三轮各挖出一件）
+    Source: .learnings/ERRORS.md#ERR-20261206-StalePendingMetadata
 
 <!-- prismfy-search:start -->
 Prismfy Web Search is installed and available via `prismfy-search "<query>"`.

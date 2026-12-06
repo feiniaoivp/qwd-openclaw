@@ -55,6 +55,15 @@
 ⑤ 红线核对：cron list 实跑 85+ jobs 全 ok（无 non-ok lastStatus、无 consecutiveErrors>0）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
 ⑥ 观察轨（不立条）：watch10 NAV 回滚写者未定罪（nav_audit 对账防线已上线，若再触发即升级追凶）；cron-health-check timeoutSeconds 600→1800 待用户拍板；10 只策略变更候审待 /approve；「cron 全绿 ≠ 管道活」三起同症状异根因事件（market_health 未接线 / append-noop / NAV 回滚）已由 ledger_volume_guard（周流水线 0e2 + 每日 17:30 cron）结构性覆盖，症状家族不合并计 RC。
 
+## [2026-12-07 每日维护 · 自查（新晋升 1 条 + 家族链 1 + 归一 2 条）]
+① **新晋升**：`ops.completion-metadata-not-written-back` RC=3（12-06 同日跨 3 任务 3 面：zsh 外发草稿头「待 /approve」标注过时（原信/评论 11-05 已发出）/ proactivity-review 告警源已修但监控口径未更新 / 周一审计待批清单含已失效项；来源 memory/2026-12-06.md 22:31-22:4x 深究节）→ AGENTS.md 配套铁律新增「完成动作后必须回写触发源/清单的元数据」，源条 ERR-20261206-StalePendingMetadata 升 promoted。顺带核实：12-06 note 称该细则「已加入 SOUL 契约⑤执行细则（memory 层面）」，SOUL.md 本体 grep 0 命中——本轮以 AGENTS.md 为操作规范唯一落点补齐（SOUL ⑤「杜绝敷衍套路」语义相邻，不重复落）。
+② **家族链 1**：ERR-20261207-EodSmokePollutedDaily 归入 `test.sandbox-incomplete-isolation` 家族（12-06 portfolio 落点 → 12-07 DAILY 路径+时段守卫，跨 2 任务）共享计数 RC=2，维持观察——既有 test_isolation_guard 只覆盖 portfolio_core 直调脚本，eod/smoke 类「调生产 main()」脚本不在清单，若再复发即晋升触发点（防治已部分落地：eod_summary_1207.py 时段守卫 cee91a7）。
+③ **归一 2 条**：ERR-20261207-TradePlanOverwrite（新立 `llm.file-overwrite-no-bak-precheck`，RC=1，相邻 backup_guard「重写型写入必 .bak」——该规则管脚本产物，本条为交互式 write 误覆盖，暂不晋升）与 ERR-20261207-EodSmokePollutedDaily 补 Pattern-Key/RC/状态元数据行。
+④ RC≥3 存量 11 家族 grep 复核防治规则全部在位（AGENTS.md 锚点 12 处；历史条目所引「TOOLS.md」实际已迁移并入 AGENTS.md 同名节）；RC=2 观察条零新复发维持观察。
+⑤ 全库 pending 残留 0。
+⑥ 红线核对：cron list 实跑 88 jobs——唯一 error = portfolio-sim-daily(b954c808)（job 在列，12-06 15:00 历史残留，命令链已修+手动全链 exit 0，今日 15:45 自然 run 验清零，不算新失败）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑦ 观察轨（不立条）：universe-build-daily 05:10 run 未产 build_report、05:20 自动重试已入轨（5400s 超时内，心跳 05:48 坐实进度 225/800）；breadth-verdict-check-1208 一次性观测 job 待 12-08 04:15。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1582,6 +1591,15 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
   2. 覆盖型写入前一律 `cp <file> <file>.bak.<date>`；
   3. 改名前先确认原文件已在 git 中或被备份。
 - **影响**: 12-04 计划的成文结论丢失；价位与理由仍可从 dual/brief/next_day_sim 重建，但改判叙事只能从 12-07 §1.5 查到。
+- **Pattern-Key**: llm.file-overwrite-no-bak-precheck | **RC**: 1 | **状态**: resolved（「正确做法」三条纪律已入条）。相邻家族：backup_guard「重写型写入必 .bak」管脚本产物，本条为交互式 write 误覆盖，RC=1 暂不晋升。
+
+## ERR-20261206-StalePendingMetadata（完成动作后未回写触发源元数据 → 待办标注腐化；retro 2026-12-06 22:31-22:4x，来源 memory/2026-12-06.md 深究节）
+- **日期**: 2026-12-06（发现）；2026-12-07（维护晋升）| **RC**: 3 | **状态**: promoted (2026-12-07 → AGENTS.md 配套铁律「完成动作后必须回写触发源/清单的元数据」)
+- **签名**: ops.completion-metadata-not-written-back
+- **实例（3，同日跨 3 任务面）**: ① zsh 外发草稿头部「待 /approve 后提交」标注过时——原信 zsh-workers 55234 与 issue #189332 评论 6660103120 实际 11-05 已发出；② proactivity-review 告警源已修但监控口径未更新；③ 周一审计待批清单含上述已失效项。
+- **根因**: 完成动作（发送/修复/处理）只落在新文档或 memory，不回写触发源（草稿头/监控口径/清单）的旧标注 → 清单腐化、重复劳动、误判「仍有待办」。
+- **防治**: AGENTS.md 配套铁律「完成动作后必须回写触发源/清单的元数据」（2026-12-07 晋升，一条最少必要规则）。既有 skill `stale-pending-reconciliation` 为事后清理路径，本规则为事前预防，互补。
+- **注**: 12-06 note 称该细则「已加入 SOUL 契约⑤执行细则（memory 层面）」，SOUL.md 本体 grep 0 命中；本轮以 AGENTS.md 为操作规范落点补齐（SOUL ⑤「杜绝敷衍套路」相邻语义已覆盖态度面，不重复落）。
 
 ## ERR-20261207-EodSmokePollutedDaily — 盘前冒烟测试产出真实日期产物
 
@@ -1593,3 +1611,4 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
   2. 冒烟测试必须把 DAILY 路径重定向到 temp 目录，或改由 `--dry-run` 分支只打印不落盘；
   3. 清理测试产物要 `ls analysis/daily/ | grep <today>` 全量核对，不只删自己记得的那几个。
 - **影响**: 已全部清理（移入 /tmp 备份）；`intraday_watch_20261207.jsonl` 冒烟行已删；交易计划未受影响。
+- **Pattern-Key**: test.sandbox-incomplete-isolation（家族变体第 2 例，共享计数）| **RC**: 2（12-06 portfolio 落点 + 12-07 DAILY 路径/时段守卫，跨 2 任务）| **状态**: resolved（时段守卫已加 cee91a7 + 残留已清）。防复发缺口注记：test_isolation_guard 只覆盖 portfolio_core 直调类，eod/smoke 类「调生产 main()」脚本不在清单——再复发即晋升触发点。
