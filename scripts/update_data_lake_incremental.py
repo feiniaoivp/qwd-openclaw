@@ -63,11 +63,31 @@ def get_latest_trading_day():
     return (today - timedelta(days=1)).isoformat()
 
 
-def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, str]:
-    """更新单只股票，返回 (是否更新, 信息)"""
+def update_one_stock(code: str, sym: str, force: bool = False,
+                     target_date: str = None) -> tuple[bool, str]:
+    """更新单只股票，返回 (是否更新, 信息)。target_date 由 main() 算一次传入——
+    2026-12-06: 原每股票内调 get_latest_trading_day→is_trading_day→新浪日历 HTTPS，
+    该调用会在 TLS read 黑洞（12-06 sample 坐实，在 alarm 装载之前，840 次日历请求也浪费）。
+    外层 120s 整体 alarm 兜底覆盖 ensure_login/query/行迭代（内层另有 45s 交互看门狗）。"""
+    # alarm 全程兜底（含兜底的日历调用）
+    import signal as _sig0
+    def _on_alarm0(signum, frame):
+        raise TimeoutError(f"update_one_stock 整体超时 ({code})")
+    _sig0.signal(_sig0.SIGALRM, _on_alarm0)
+    _sig0.alarm(120)
+    try:
+        return _update_one_stock_inner(code, sym, force, target_date)
+    finally:
+        _sig0.alarm(0)
+
+
+def _update_one_stock_inner(code: str, sym: str, force: bool,
+                            target_date: str) -> tuple[bool, str]:
+    """update_one_stock 主体（外层已有 120s 整体 alarm 兜底）。"""
     f = os.path.join(DAILY_DIR, f"{code}.csv")
-    target_date = get_latest_trading_day()
-    
+    if target_date is None:
+        target_date = get_latest_trading_day()
+
     # 检查是否需要更新
     if not force and os.path.exists(f):
         try:
@@ -163,6 +183,7 @@ def main():
     parser.add_argument('--force', action='store_true', help='强制更新，忽略日期检查')
     parser.add_argument('--all', action='store_true', help='更新数据湖全部股票（~840 只，~12min），默认仅 36 只关注股')
     parser.add_argument('--max', type=int, default=0, help='单进程最多处理 N 只后正常退出（0=不限）；配合外层循环做子进程分批，防 500+ 查询后会话死亡挂死')
+    parser.add_argument('--skip', type=int, default=0, help='跳过前 N 只（分批接力游标，与 --max 配合: 轮 i 用 --skip i*300）')
     args = parser.parse_args()
     
     if not bs_session.ensure_login():
@@ -188,7 +209,20 @@ def main():
     else:
         universe = dict(W36)
     
-    target = get_latest_trading_day()
+    # 进程首个服务端调用 = 交易日历 HTTPS（12-06 实测可在此 TLS 黑洞），加 alarm + 降级
+    import signal as _sigm
+    def _m_alarm(s, f_):
+        raise TimeoutError("交易日历获取挂死 >30s")
+    _sigm.signal(_sigm.SIGALRM, _m_alarm)
+    _sigm.alarm(30)
+    try:
+        target = get_latest_trading_day()
+    except Exception as _e:
+        print(f"[warn] 日历获取失败({_e})，降级用 T-1 硬编码推算", file=sys.stderr)
+        from datetime import timedelta as _td
+        target = (date.today() - _td(days=3)).isoformat()  # 周五收盘兜底
+    finally:
+        _sigm.alarm(0)
     print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] === RUN START ===")
     print(f"📅 目标更新日期: {target}")
     print(f"📊 待更新股票: {len(universe)} 只")
@@ -200,11 +234,13 @@ def main():
     
     _processed = 0
     for i, (code, sym) in enumerate(universe.items(), 1):
+        if args.skip and i <= args.skip:
+            continue  # 接力游标：跳过前序轮次已覆盖的段
         if args.max and _processed >= args.max:
             print(f"[max] 已达单进程上限 {args.max}，剩余由下一进程接力")
             return 2  # 2 = 未跑完（外层循环据此继续）
         _processed += 1
-        ok, msg = update_one_stock(code, sym, force=args.force)
+        ok, msg = update_one_stock(code, sym, force=args.force, target_date=target)
         ok = None if msg is not None and ("无新数据" in str(msg) or "未出" in str(msg)) else ok
         if ok is None:
             # 2026-12-01: 目标日数据尚未发布（盘中/收盘后早期 run）等同于跳过，
