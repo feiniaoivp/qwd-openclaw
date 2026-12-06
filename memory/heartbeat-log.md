@@ -274,3 +274,35 @@
 ## 12:48 心跳（2026-12-06，周日）
 - 86 job 全扫：零 error / 零 overdue（>10min 判定 0 条）；12:00 的 heartbeat-main timeout 300→600 继续有效。
 - 无需推送项；周日无交易链路任务；工作区仅 data/flclash_watchdog_state.json（watchdog 例行改写，不提交）。下周一检查点不变：NAV 止损循环首验 / tier 台账 T+1 / judgment 三轨开庭；12-07 17:45 data-lake 全量分批终验。
+
+## 17:18 心跳（2026-12-06，周日）
+- 86 job 扫：唯一 error = portfolio-sim-daily(ce=1)，15:00:45 那跑 exit1，归因两层——
+  ①equity_guard H1「000708 中信特钢 cash 桶脱钩」：cash=88,082.56 vs 应 100,000，差 11,917.44（10-20 f71ed07 restore-cash 旧账）；
+  ②日报仍带「数据滞后 12-04 < 12-06」全池告警——实为 16:23 那次 FORCE_RUN 的**修复前旧产物**，非 16:18 修复失效（`_expected_latest_trading_date()` 实测=12-04；is_trading_day 对 12-05/12-06 均 False）。
+- 核验与处置：state 中 000708 已 flat（shares=0 / cash=100000 / `_cash_repair` 留痕），equity_guard exit 0（23 行全绿）。
+  FORCE_RUN 全量复跑 exit 0（1m32s）：日报「数据滞后」**0 条**，卖出信号 4 条（600030/601066/601995/000157，顺延周一 12-07 T+1 开盘执行）；
+  tier_sell_settle rc=0（台账 120 条/有效 36/幻影 84，独立事件 8）；sync_stops 无需变更。
+- job 的 lastRunStatus=error 属历史记录，下一排程 12-07 15:40 自然 run 验证并清零 ce。
+- 其余 85 job 零 error / 零 overdue。工作区仍为 data/flclash_watchdog_state.json + data/regime_t1_config.json（例行改写，不提交）。
+
+## 18:18 心跳（2026-12-06，周日）
+- 86 job 扫：唯一 error 仍 portfolio-sim-daily（历史记录 lastRun=15:00:45，ce=1）；零 overdue。
+- 复现路径坐实：即便 portfolio_sim.py 在非窗口 exit 0，原命令链 `A && B && C && D` 在 A 非零时短路——但日志显示 A 已打印「非执行窗口退出」且 B/C/D 都跑了（D 输出 sync-stops 5 只），说明短路来自某段非零退出码被 && 吞掉后仍在窗口外跑。为杜绝歧义，已把 payload 改为显式收码：`{ sim || exit $?; }; rc=$?; guard||rc=$?; ...; exit $rc` —— 保证 sim 失败立即停链并保留非零，后续步骤各自失败不影响最终码正确聚合。
+- readback 确认新 argv 已生效；手动全链复跑 exit 0（sim 非窗口退出→equity_guard 23 行全绿→tier_sell_settle→sync_stops 持仓 5 只无需变更）。
+- state 复核：000708 已 flat、cash=100000；equity_guard 无 H1 脱钩。下一排程 12-07 15:45 自然 run 验 ce 清零。
+- 工作区仅 watchdog/regime 例行改写 + 本轮日志，不提交。
+
+## 18:48 心跳（2026-12-06，周日）
+- 86 job 扫：唯一 error 仍 portfolio-sim-daily（ce=1，lastRun 15:00:45 历史记录，含旧 H1 000708 现金脱钩诊断）；零 overdue（按 nextRunAtMs 全量核验）。
+- 该 job 命令链已于 18:18 改为显式收码并 readback 生效；现其 payload 与诊断中的旧 && 链标题不一致属历史快照，无需再改。下一触发 12-07 15:45 自然 run 验 ce 清零。
+- 其余 85 job 零 error；周日无交易链路任务。工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 19:18 心跳（2026-12-06，周日）
+- 本会话 automations 视图仅 1 个 job = state-bookkeeping 自身；last run 18:18 ok（18.3s）、零 overdue、零 error。
+- 全量 86-job 扫描不可用（视图受限），上次全量核验 18:48 为仅 portfolio-sim-daily 历史 ce=1，命令链已改显式收码，12-07 15:45 自然 run 验清零。
+- 周日晚休市，无交易链路任务。工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 20:18 心跳（2026-12-06，周日）
+- 全量 86-job 视图可见（CLI cron list）：唯一 error 仍是 portfolio-sim-daily(b954c808) ce=1，为 15:45 历史残留；命令链修复与手动全链复跑已在 18:18 记录，本轮 equity_guard 复验 23 行全绿 exit 0。
+- 该 job nextRun 12-07 15:45，届时自然 run 验 ce 清零；不会因 ce>0 自动禁用，无需干预。
+- 其余 job 全部 ok/idle，零 overdue。周日晚休市，无交易链路任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
