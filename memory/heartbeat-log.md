@@ -306,3 +306,27 @@
 - 全量 86-job 视图可见（CLI cron list）：唯一 error 仍是 portfolio-sim-daily(b954c808) ce=1，为 15:45 历史残留；命令链修复与手动全链复跑已在 18:18 记录，本轮 equity_guard 复验 23 行全绿 exit 0。
 - 该 job nextRun 12-07 15:45，届时自然 run 验 ce 清零；不会因 ce>0 自动禁用，无需干预。
 - 其余 job 全部 ok/idle，零 overdue。周日晚休市，无交易链路任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 22:18 心跳（2026-12-06，周日）
+- 全量 86 job 扫：唯一 error 仍 portfolio-sim-daily（ce=1，last run 15:00:45 exit1，历史记录）；零 overdue（nextRunAtMs 全量核验）。
+- 命令链 20:53 已改为 sim→equity_guard→tier_sell_settle→sync_stops 显式聚合码，手动全链 exit 0；待 12-07 15:45 自然 run 验 ce 清零，无需干预。
+- 其余 85 job 全部 ok/idle。周日晚休市，无交易链路任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 22:48 心跳（2026-12-06，周日）
+- 全量 86 job 扫（CLI cron list JSON）：唯一 error 仍 portfolio-sim-daily(b954c808) ce=1，last run 15:00:45 历史残留；零 overdue。
+- 命令链已改显式聚合码并手动复跑 exit 0，待 12-07 15:45 自然 run 验 ce 清零；无需干预。
+- 周日晚休市，无交易链路任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 23:18 心跳（2026-12-06，周日）
+- 全量 86 job 扫（CLI cron list JSON）：唯一 error 仍 portfolio-sim-daily(b954c808) ce=1（15:00:45 历史残留）；零 overdue。
+- 命令链已改显式聚合码、手动全链 exit 0，待 12-07 15:45 自然 run 验 ce 清零；无需干预。
+- 周日晚休市，无交易链路任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 00:48 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily(b954c808) ce=1（12-06 15:00:45 历史残留）；零 overdue。
+- 命令链已改显式聚合码、手动全链 exit 0 已验证；下一自然 run 为今日 15:45（非 15:00），届时验 ce 清零，无需干预。
+- 周一开盘日：今日需关注 09:xx 竞价/盘中链路；本轮（00:48 夜盘前）无交易任务。工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
+
+## 01:18 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily ce=1（12-06 15:00:45 历史残留，命令链已修并手动全链 exit 0 验证），零 overdue。
+- 待今日 15:45 自然 run 验 ce 清零，无需干预。周一夜盘前休市，无交易任务；工作区仅 watchdog/regime 例行改写 + 本日志，不提交。
