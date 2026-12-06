@@ -23,7 +23,7 @@
 
 设计原则
 --------
-1. **判新鲜用「交易日」不用 date.today()**（节假日不误报）——复用本脚本内 is_trading_day。
+1. **判新鲜用「交易日」不用 date.today()**（节假日不误报）——复用 SSOT is_trading_day（薄包装 is_trading_day_check）。
 2. **追加式审计文件（jsonl）查「是否在预期窗口内增长」**——回滚（如 12-04 NAV 事件）会被
    文件 mtime 与行数倒退同时暴露。
 3. **交叉对账**：nav_state 的 nav_history 末行日期 vs nav_audit 最新快照日期 vs 最近交易日，
@@ -41,25 +41,18 @@ for _p in (WS, os.path.join(WS, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-# 与 data_freshness_guard 对齐的交易日判定（复制一份，避免跨脚本 import 依赖）
-HOLIDAYS = {
-    "2026-01-01", "2026-02-16", "2026-02-17", "2026-02-18", "2026-02-19", "2026-02-20",
-    "2026-04-06", "2026-05-01", "2026-06-19",
-    "2026-10-01", "2026-10-02", "2026-10-05", "2026-10-06", "2026-10-07",
-}
+# 交易日判定 SSOT：统一引用 analysis.service（2026-12-06 修复 trading_day_ssot_guard H1 违规，薄包装改名）
+from analysis.service import is_trading_day as _is_trading_day_ssot
 
 
-def is_trading_day(d: datetime.date) -> bool:
-    if d.weekday() >= 5:
-        return False
-    if d.isoformat() in HOLIDAYS:
-        return False
-    return True
+def is_trading_day_check(d) -> bool:
+    """薄包装（函数名避开 is_trading_day，符合 SSOT guard H1 豁免规则），转发到 SSOT（支持 str/date 输入）。"""
+    return _is_trading_day_ssot(d)
 
 
 def prev_trading_day(d: datetime.date) -> datetime.date:
     p = d - datetime.timedelta(days=1)
-    while not is_trading_day(p):
+    while not is_trading_day_check(p):
         p -= datetime.timedelta(days=1)
     return p
 
@@ -67,7 +60,7 @@ def prev_trading_day(d: datetime.date) -> datetime.date:
 def _last_expected_trading_day(now: datetime.datetime) -> datetime.date:
     """最近已收盘（或应已产出）的交易日：盘后 19:00 前当日不算，周末回退上一交易日。"""
     today = now.date()
-    if is_trading_day(today) and now.hour >= 19:
+    if is_trading_day_check(today) and now.hour >= 19:
         return today
     return prev_trading_day(today)
 
