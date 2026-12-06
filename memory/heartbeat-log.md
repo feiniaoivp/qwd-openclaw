@@ -266,3 +266,7 @@
 - 处置：`cron edit heartbeat-main --timeout-seconds 600`（300→600，已 readback 确认 600）。保持 1800s 调度间隔不变，单 run 最坏占比 1/3，不会串跑。
 - cron-health-scan / self-improving-scan 的 nextRun 显示偏旧但 lastRun 均 ok、下次按周期排队（已知调度槽位显示 quirk，非真逾期）。
 - 网络正常（api.telegram.org=302）；周日无盘中链路任务；工作区仅 data/flclash_watchdog_state.json 被 watchdog 改写，无需提交。
+
+## 12:18 心跳（2026-12-06，周日）
+- 86 job 全扫：零 error / 零 overdue（>10min 判定 0 条）。12:00 修的 heartbeat-main timeout 300→600 已在此轮生效并正常收尾，验证有效。
+- 无需推送项；pendingNotes 空；工作区仍仅 data/flclash_watchdog_state.json（watchdog 例行改写，不提交）。下周一检查点不变：NAV 止损循环首验 / tier 台账 T+1 / judgment 三轨开庭；12-07 17:45 data-lake 全量分批终验。
