@@ -37,13 +37,15 @@ SKIP_DIR_NAMES = {"__pycache__", "backups", "agent", "data_layer", "rag", "promp
 
 
 def _has_workspace_root_insert(src: str) -> bool:
-    """是否插入了工作区根（兼容 WORKSPACE / _WORKSPACE 两种命名）"""
-    if re.search(r"sys\.path\.(insert|append)\(\s*0\s*,\s*_?WORKSPACE\s*\)", src):
+    """是否插入了工作区根（兼容 WORKSPACE / _WORKSPACE / WS 等变量命名）"""
+    if re.search(r"sys\.path\.(insert|append)\(\s*0\s*,\s*_?[A-Z_]*WORKSPACE\s*\)", src):
         return True
     if re.search(r"sys\.path\.(insert|append)\(\s*0\s*,\s*[\"']/Users/duguke/\.openclaw/workspace[\"']\s*\)", src):
         return True
-    # 循环写法: for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"))
-    if re.search(r"for\s+\w+\s+in\s*\(\s*_?WORKSPACE\s*,", src):
+    # 循环写法: for _p in (<VAR>, os.path.join(<VAR>, "analysis")) —— 变量名不限（WS/WORKSPACE/ROOT 均可），
+    # 只要循环体内对同名变量做 os.path.join(<VAR>, "analysis") 即语义合规（2026-12-06 修复 WS 短名误报）
+    m = re.search(r"for\s+\w+\s+in\s*\(\s*([A-Za-z_]\w*)\s*,", src)
+    if m and re.search(rf"os\.path\.join\(\s*{re.escape(m.group(1))}\s*,\s*[\"']analysis[\"']", src):
         return True
     return False
 
