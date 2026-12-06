@@ -228,7 +228,21 @@ def main():
                 old = json.load(f)
         if old:
             last = max(old)
-            only_after = last
+            # 2026-12-06: 窗口内存在缺口日（如 11-28/12-02/03 曾被口径守卫跳过）时，
+            # 只把 only_after 设为窗口内最后一个「连续无缺」日，否则缺口永远补不上
+            from analysis.service import get_trading_days  # 交易日历 SSOT
+            try:
+                _ws = (date.fromisoformat(last) - timedelta(days=7)).isoformat()
+                window_days = [d for d in (get_trading_days(min_date=_ws) or []) if d <= end]
+                missing = [d for d in window_days if d <= last and d not in old]
+                if missing:
+                    only_after = None  # 有缺口 → 重算整个窗口，save_merged 合并不破坏存量
+                    print(f"[incremental] 检测到窗口内缺口 {missing}，重算整窗（merge 保留存量）")
+                else:
+                    only_after = last
+            except Exception as _e:
+                print(f"[warn] 缺口检测失败({_e})，退回 only_after=last", file=sys.stderr)
+                only_after = last
             start = (date.fromisoformat(last) - timedelta(days=7)).isoformat()
             print(f"[incremental] 存量 {len(old)} 天至 {last}，增量窗口 {start}~{end}")
         else:
