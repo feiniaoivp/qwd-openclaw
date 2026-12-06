@@ -38,6 +38,10 @@ linker root-fix (see sections 0 and 8).
   titles from candidate append text BEFORE a manual 收口入库.
 - Related dedup (2026-11-01): `scripts/kb_related_dedup.py` — merges stacked duplicate
   `- Related:` sublines within entry blocks (legacy linker damage cleanup).
+- **Query-driven irrigation (2026-12-06, 路径A)**: `scripts/kb_query_miss_probe.py`
+  (probe) + `scripts/kb_query_miss_prioritize.py` (aggregator). Log file
+  `data/news/query_miss_log.jsonl` (append-only, never overwrite); aggregate output
+  `data/news/query_miss_aggregate.json` (path B fusion source).
 
 ## Pipeline (one batch ≈ 5–20 items)
 
@@ -183,6 +187,27 @@ Prints total entries, with-content coverage %, grade distribution, and samples. 
   `feat(kb): batch_N 回填N条…`), including judgment calls (证伪结论、冲突标注、
   零丢失裁决记录). Never batch up commits — the 2026-10-27 session found nine
   batches' worth of uncommitted KB work.
+
+### 7.5 查询驱动灌溉·检索即埋点（2026-12-06 立项路径A，常驻约定）
+
+**凡是 agent 检索 KB 回答关注池/宏观问题，必须同步记录 miss**——这是查询驱动灌溉的
+数据源，攒够 ≥10 条 miss 才触发路径B（把 miss 频次并入 planner 排序）。
+
+```bash
+# 记录一次检索（query 必填；top-score 为 memory_search 返回的 Top-1 分数；
+# miss 可省略，<0.4 自动判 miss；context 区分场景）
+python3 scripts/kb_query_miss_probe.py --query "贵州茅台 2026 三季报 净利润" \
+    --top-score 0.42 --context "关注池问答" --source agent
+```
+
+- **触发场景**：任何一次 memory_search / 检索 KB 回答关注池股票或宏观问题的调用后，
+  调一次探针记录（query + top-score + context）。
+- **source 区分**：agent=我的分析工作流；user=用户直接提问（自然检索被动累积）。
+- **聚合**：每周（或攒够一批后）跑 `kb_query_miss_prioritize.py` 看 miss 高频标的。
+- **路径B 触发条件**：`query_miss_log.jsonl` 内 miss 记录 ≥10 条时，把聚合器的
+  miss 频次并入 `kb_expansion_planner.py` 的 `score = (freq + entity_bonus) * missingness`
+  新增 `query_miss_bonus`，并在 `analysis/weekly_full_pipeline.py` 步骤 0ae 之后加一步
+  `run kb_query_miss_prioritize.py`（warn-only）。当前数据不足，不接入。
 
 ### 8. Supporting tooling (2026-11-01)
 
