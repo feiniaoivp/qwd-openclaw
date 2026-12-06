@@ -80,9 +80,7 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
         except Exception:
             pass
     
-    # 拉取数据 - baostock 需要 YYYY-MM-DD 格式
-    if not bs_session.ensure_login():
-        return False, "登录失败"
+    # 拉取数据 - baostock 需要 YYYY-MM-DD 格式（ensure_login 在 alarm 窗口内）
     
     # 文件不存在时拉全量历史（防 1 行残桩文件：残桩会让下游 len>=2 校验失败反复降级外网）
     # 2026-12-05: 存在时从 last（而非 target）拉到 target —— 补断层
@@ -96,15 +94,18 @@ def update_one_stock(code: str, sym: str, force: bool = False) -> tuple[bool, st
         except Exception:
             fetch_start = target_date
     
-    # SIGALRM 硬看门狗（2026-12-05 判据④）：已建长连接上的 socket 超时/EOF 补丁均可能失效
-    # （pass2 实测 sh600427 sock_recv→poll 永久挂死，sample 坐实），子进程隔离太重，
-    # 用 alarm(30) 把挂死转为可见失败，由外层继续下一只。
+    # SIGALRM 硬看门狗（2026-12-05/06 两次 sample 实测定性）：
+    #   挂死不止在 query/行迭代——登录路径的 DoH HTTPS 调用也会在 TLS read 黑洞
+    #   （ssl3_read_bytes→BIO_read，绕过一切 socket 超时），故 alarm 必须覆盖
+    #   ensure_login + query + 行迭代整段服务端交互。
     import signal as _signal
     def _on_alarm(signum, frame):
-        raise TimeoutError(f"baostock 查询挂死 >30s ({sym})")
+        raise TimeoutError(f"baostock 交互挂死 >45s ({sym})")
     _signal.signal(_signal.SIGALRM, _on_alarm)
-    _signal.alarm(30)
+    _signal.alarm(45)
     try:
+        if not bs_session.ensure_login():
+            return False, "登录失败"
         rs = bs_session.query_history_k_data_plus(
             sym, 'date,open,high,low,close,volume',
             start_date=fetch_start,
