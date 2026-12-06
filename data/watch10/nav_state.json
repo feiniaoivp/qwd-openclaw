@@ -1,7 +1,7 @@
 {
  "entered": true,
  "entry_date": "2026-11-27",
- "cash": 17136.0,
+ "cash": 64755.0,
  "positions": {
   "002563": {
    "name": "森马服饰",
@@ -45,11 +45,11 @@
   },
   "601939": {
    "name": "建设银行",
-   "shares": 7800,
+   "shares": 3900,
    "entry_price": 12.77,
    "entry_date": "2026-11-27",
    "atr_stop": 11.8443,
-   "reduced": false
+   "reduced": true
   },
   "301421": {
    "name": "波长光电",
@@ -88,14 +88,38 @@
  "nav_history": [
   {
    "date": "2026-11-27",
-   "nav": 1040613.0,
-   "cash": 17136.0,
+   "nav": 1040613,
+   "cash": 17136,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-11-30",
+   "nav": 1092337,
+   "cash": 17136,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-12-01",
+   "nav": 1086860,
+   "cash": 64755,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-12-02",
+   "nav": 1106920,
+   "cash": 64755,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-12-03",
+   "nav": 1103425,
+   "cash": 64755,
    "n_positions": 10
   },
   {
    "date": "2026-12-04",
-   "nav": 1121667.0,
-   "cash": 17136.0,
+   "nav": 1120575.0,
+   "cash": 64755.0,
    "n_positions": 10
   }
  ]

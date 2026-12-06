@@ -1,6 +1,6 @@
 {
  "date": "2026-10-20",
- "n_panel": 20321,
+ "n_panel": 20333,
  "winsor": 15.0,
  "note": "4维近似；topK均值ex5(winsor±15%)；Δ=配对日度差分；drop_X增量=full4−drop_X",
  "levels": {

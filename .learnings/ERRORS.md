@@ -1547,3 +1547,9 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ### 教训
 1. **影子表 PK 必须是源的超集唯一键**，否则 INSERT OR REPLACE 静默丢数据。
 2. **对账必须双向**：只做 A⊆B 会掩盖 B 的漏项；追加「源行数 == 影子行数 + 逐键差集」。
+
+## ERR-20261206-CronStorePathMisdiagnosis
+**签名**：`cron.db/jobs.db/gateway.db 全部 0 字节` → 误判「cron 仅存内存、重启全丢」，触发 86 job 全量重建，反而制造 35 个重复任务。
+**根因**：① `find -name "*.db"` 以文件名后缀定真实存储；② 被 sqlite `store_key` 字段值 `~/.openclaw/cron/jobs.json` 的路径字面量误导（它是逻辑键名，非实际文件）。真实存储 = `state/openclaw.sqlite` 的 `cron_jobs` 表（135MB，WAL 活跃）。
+**修复**：逐一 `cron rm` 35 个重复 ID，验证 86/86 原始 job 零缺失、无重名。
+**防复发**：诊断「存储丢失」三步铁律——① 看 WAL/mtime 活跃写入定真实存储；② 表内容行数交叉验证；③ 绝不以文件名字面量或 store_key 字符串定性。删 0 字节遗留文件前先 `openclaw doctor` 类官方命令核对存储拓扑。

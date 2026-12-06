@@ -1,0 +1,33 @@
+[
+  {
+    "symbol": "002335",
+    "name": "科华数据",
+    "type": "计划禁买拦截",
+    "action": "买入",
+    "at": "2026-12-05 09:15:46",
+    "intercept_price": 25.0,
+    "intent_details": {
+      "action": "买入",
+      "price": 24.5,
+      "reason": "信号强",
+      "type": "TRADE",
+      "status": "CANCELLED",
+      "cancel_reason": "人工交易计划禁买（P0/P3 覆盖）"
+    }
+  },
+  {
+    "symbol": "002335",
+    "name": "科华数据",
+    "type": "计划禁买拦截",
+    "action": "买入",
+    "at": "2026-12-05 09:16:36",
+    "intercept_price": 25.0,
+    "intent_details": {
+      "action": "买入",
+      "price": 24.5,
+      "type": "TRADE",
+      "status": "CANCELLED",
+      "cancel_reason": "人工交易计划禁买（P0/P3 覆盖）"
+    }
+  }
+]

@@ -1,0 +1,69 @@
+{
+  "generated_at": "2026-12-05 14:50:00",
+  "summary": {
+    "5": {
+      "total": 0,
+      "correct": 0,
+      "avoid_rate": null,
+      "avg_ret": null
+    },
+    "10": {
+      "total": 0,
+      "correct": 0,
+      "avoid_rate": null,
+      "avg_ret": null
+    },
+    "20": {
+      "total": 0,
+      "correct": 0,
+      "avoid_rate": null,
+      "avg_ret": null
+    }
+  },
+  "rows": [
+    {
+      "date": "2026-12-05",
+      "symbol": "002335",
+      "name": "科华数据",
+      "action": "买入",
+      "price": 25.0,
+      "at": "2026-12-05 09:15:46",
+      "horizons": {
+        "5": {
+          "ret": null,
+          "end_date": null
+        },
+        "10": {
+          "ret": null,
+          "end_date": null
+        },
+        "20": {
+          "ret": null,
+          "end_date": null
+        }
+      }
+    },
+    {
+      "date": "2026-12-05",
+      "symbol": "002335",
+      "name": "科华数据",
+      "action": "买入",
+      "price": 25.0,
+      "at": "2026-12-05 09:16:36",
+      "horizons": {
+        "5": {
+          "ret": null,
+          "end_date": null
+        },
+        "10": {
+          "ret": null,
+          "end_date": null
+        },
+        "20": {
+          "ret": null,
+          "end_date": null
+        }
+      }
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-04",
+  "date": "2026-12-06",
   "regime": "sideways",
-  "regime_probability": 0.41975308641975306,
+  "regime_probability": 0.4246913580246914,
   "regime_duration": 1,
   "factor_weights": {
     "BB_pos_20": 0.3,
@@ -49,7 +49,7 @@
     "2026-12-03 00:00:00": "sideways",
     "2026-12-04 00:00:00": "sideways"
   },
-  "signal_date": "2026-12-04",
-  "generated_at": "2026-12-04T15:59:47.715675",
+  "signal_date": "2026-12-03",
+  "generated_at": "2026-12-06T06:18:25.168892",
   "n_symbols": 27
 }
