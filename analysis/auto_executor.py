@@ -136,7 +136,10 @@ def _plan_blocks_signal(sym: str, today_str: str, action: str) -> bool:
     _rx = _cfg["exception_regex"]
     m = re.search(rf"{re.escape(_sec)}[^#]*(?=##|\Z)", content, re.S)
     if m:
-        exceptions = set(re.findall(_rx, m.group(0)))
+        # 兼容括号/裸代码两种例外格式；alternation 两分支各有组，findall 返回元组，
+        # 需 filter None 后取非空组（否则 set 里混入 '(002335)' 整串或空串 → 永不匹配 sym）
+        raw = re.findall(_rx, m.group(0))
+        exceptions = {next(g for g in tup if g) if isinstance(tup, tuple) else tup for tup in raw} if raw else set()
     else:
         exceptions = set()
     return sym not in exceptions

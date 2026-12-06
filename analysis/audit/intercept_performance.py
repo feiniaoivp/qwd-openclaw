@@ -96,17 +96,28 @@ def load_conflicts():
 
 
 def get_future_return(sym, start_date, start_price, horizon=5):
-    """计算拦截后 N 个交易日的收益率；日历/行情不可得返回 (None, None)。"""
+    """计算拦截后 N 个交易日的收益率；日历/行情不可得返回 (None, None)。
+
+    锚点语义：intercept_date 可能是非交易日（手工验证/周末触发产生拦截记录），
+    此时锚定其后最近交易日（意向实际会成交的时点），否则样本永久不可回溯。
+    """
     all_days = _get_trading_days_cached()
     if not all_days:
         return None, None
     try:
-        start_idx = all_days.index(start_date)
-        end_idx = min(start_idx + horizon, len(all_days) - 1)
-        end_date = all_days[end_idx]
+        try:
+            start_idx = all_days.index(start_date)
+        except ValueError:
+            # 非交易日锚点：回退到其后最近交易日（bisect_right = 首个 > start_date 的位置）
+            import bisect
+            start_idx = bisect.bisect_right(all_days, start_date)
+            if start_idx >= len(all_days):
+                return None, None
+        end_idx = start_idx + horizon
         # horizon 超出日历尾部：终点被截断，T+5 语义不成立 → 拒绝给出半截收益
-        if start_idx + horizon > len(all_days) - 1:
+        if end_idx > len(all_days) - 1:
             return None, None
+        end_date = all_days[end_idx]
     except (ValueError, IndexError):
         return None, None
     end_price = _get_close(sym, end_date)
