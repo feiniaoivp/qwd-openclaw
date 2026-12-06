@@ -297,3 +297,8 @@ Source: weekly_pipeline_2026-10-31 step 0f
 - **「cron 全绿 ≠ 管道活」→ 台账新数据量门禁**：date-freshness guard 只查「文件日期是否跟得上」，抓不到「job ok 但台账没长新行/被回滚」。本周 market_health 47 天断供 / 数据湖 fill_universe 假成功 / watch10 NAV 回滚 全部在 cron 全绿下发生。落实：`scripts/ledger_volume_guard.py`（NAV nav_history 末行=最近交易日 + nav_audit 追加式审计 + 计划冲突台账），接周流水线 0e2 + 每日 17:30 cron。**通用原则**：任何生产管线要有「产物日期新鲜 + 台账新数据量」双维监控，只查 job 状态必漏静默断供。
 - **整市指数不能引自选池源（类别错误）**：close_scan_v2/dual.md 的 market_overview 实为**关注池 36 只 breadth**，不是全市场指数。用它当「上证指数/沪指/全市场成交额」来源=类别错误（12-06 复盘用 close_scan 反推「上证 3580」事故根因）。落实：pre_response_guard 升级——整市指数关键词出现时，自选池源不构成合法来源标注（sse/sina/baostock 等真整市源才行）。**通用原则**：来源标注不仅要「有来源」，还要「来源类型匹配所声明量的颗粒度」。
 - **教训**：memory 文件更新用 append 勿用 write 覆盖（本轮差点覆盖掉今日 4 条早间心跳记录，已恢复）——写前先读，多条目追加用 >> 。
+
+## [2026-12-06 升级后重检新发现：按需产出 job 的 guard 误报]
+- cron_truth_guard 的「Fake OK = 产物缺失」判据对**按需产出 job**（无信号静默退出型，如 auction-signal-push）会误报——产物缺失是「无信号」的合法证据，不是「假成功」。
+- 实证：12-04 auction-signal-push 无交集静默退出 exit 0（run diagnostics 明确「竞价×信号无交集且无高开回落风险标的，静默退出」），不产 signal_push_2026-12-04.json，但 guard 报 Fake OK。修复=新增 PRODUCE_ON_DEMAND_JOBS 豁免集（commit ac51c3e），selftest 8/8。
+- **通用原则**：构建产物审计 guard 前，先区分「每日必产 job」vs「按需产出 job」——后者产物缺失本身就是有效信号（无交集/无新数据），不能当违规。
