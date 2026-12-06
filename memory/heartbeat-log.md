@@ -260,3 +260,9 @@
 - 工作区未入库项核对：`scripts/update_data_lake_incremental.py` 在途半成品（今晨 TLS 黑洞修复）→ 代码审阅发现 3 处缺陷：①`try: pass / finally: pass` 空壳，120s 整体 alarm 从未覆盖真实 fetch ②`_sig0.alarm(0)` 缺失（alarm 泄漏到后续代码）③docstring 后的 `f = os.path.join(...)` 成孤儿死代码。
 - 处置：抽出 `_update_one_stock_inner` 主体，外层 alarm 真正包裹 + finally 复位；保留下游 45s 交互看门狗。编译通过 + 实跑 `--max 2` 全绿（600030/601066 均「已是最新 2026-12-04」）。提交 530fe39。
 - 12-07 17:45 自然 run 终验（叠加 840 只全量分批游标能力）。
+
+## 12:00 心跳（2026-12-06，周日）
+- 86 job 全扫：唯一 error = 自身 heartbeat-main（ce=3，300s payload timeout 打满，last phase tool-execution-started/model-call-started）——非外部故障，是心跳任务自身工作量超出 300s 上限。
+- 处置：`cron edit heartbeat-main --timeout-seconds 600`（300→600，已 readback 确认 600）。保持 1800s 调度间隔不变，单 run 最坏占比 1/3，不会串跑。
+- cron-health-scan / self-improving-scan 的 nextRun 显示偏旧但 lastRun 均 ok、下次按周期排队（已知调度槽位显示 quirk，非真逾期）。
+- 网络正常（api.telegram.org=302）；周日无盘中链路任务；工作区仅 data/flclash_watchdog_state.json 被 watchdog 改写，无需提交。
