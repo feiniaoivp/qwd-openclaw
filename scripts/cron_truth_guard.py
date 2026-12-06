@@ -39,6 +39,15 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 # 产物映射表：Job ID 精确映射 -> 产物路径模板/类型
 # 类型: 'file' (日期文件), 'static' (固定文件)
 # 使用 Job ID 而非关键字，避免关键字撞车误报（如 "close_scan" 可能命中多个 job）
+# ── 按需产出 job（produce-on-demand）──────────────────────────────
+# 2026-12-06 修复：这些 job 的「产物缺失」是「无信号/无交集」的合法表现，非 Fake OK。
+# auction-signal-push 脚本本身设计为「竞价×信号无交集 → 静默退出（不产文件、不推送）”，
+# 例如 2026-12-04 无交集静默退出 exit 0，不产 signal_push 文件 → guard 不该报 Fake OK。
+# 若未来有其它按需产出 job，加入此集合即可。
+PRODUCE_ON_DEMAND_JOBS = {
+    "cc1e9a93-1c47-4483-932a-2bdea2695be5",  # auction-signal-push（无信号→静默退出）
+}
+
 TRUTH_MAP = {
     # 交易日链（需先通过 is_trading_day 校验）
     "3950d3cc-0230-4241-a8ff-c0fdea3b33f2": ("file", "analysis/daily/{{date}}_dual.md"),       # daily-a-share-telegram-push
@@ -246,6 +255,12 @@ def verify_truth(job, workspace=None):
     
     # 物理校验
     if not os.path.exists(actual_path):
+        # 2026-12-06 修复：produce-on-demand job——产物缺失是「无信号」的合法表现，非 Fake OK。
+        # auction-signal-push 脚本本身设计为「无交集 → 静默退出（不写产物、不推送）”（见脚本 docstring）。
+        # 例如 2026-12-04 竞价×信号无交集且无高开回落标的，静默退出 exit 0，不产 signal_push 文件。
+        if jid in PRODUCE_ON_DEMAND_JOBS:
+            print(f"ℹ️ {jid} 产物缺失但属按需产出 job（无信号=静默退出，非 Fake OK）：{actual_path}")
+            return None
         return f"🔴 [Fake OK] 调度报 ok 但产物缺失: {actual_path}"
     
     mtime = os.path.getmtime(actual_path)
