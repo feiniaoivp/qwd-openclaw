@@ -972,6 +972,9 @@ Starting point — add your own conventions as you learn what works.
 *   **完成动作后必须回写触发源/清单的元数据**：处理完「待批/待办/观察/修复」类标注时，立即把原标注更新为终态（已发出/已修/已失效）再宣布闭环；只在新文档记录完成、不回写旧标注 = 清单腐化与重复劳动。
     （实证 RC=3 同日跨 3 面：zsh 外发草稿头「待 /approve」实际 11-05 已发出 / proactivity-review 告警源已修但监控口径未更新 / 周一审计待批清单含已失效项；12-06 深究三轮各挖出一件）
     Source: .learnings/ERRORS.md#ERR-20261206-StalePendingMetadata
+*   **意向/计划动作按「生成→加载→消费→成交」四点链路验收**：任何 skip 分支必须回答「谁接手」；「已加载」≠「已执行」——验收终点是成交账本，不是意向文件状态；计划文本动作与引擎信号禁止混用同一验收 KPI（「信号未触发」与「意向未消费」分开统计）。
+    （实证 RC=3 跨 3 日 3 面：12-06/07 计划减仓零成交被当执行率空转，引擎无读计划通道 / 12-08 PLAN_UNCONDITIONAL 意向 PENDING 无人消费，load_pending_intents 跳过当日 + 内存 index 与 intents_buf 双写者盖回 / 12-08 续查消费时点实为 15:45 收盘后；修复 83d62f4 + cron b954c808 改 15 点起 4 次）
+    Source: .learnings/ERRORS.md#ERR-20261207-PlanNotWiredToEngine
 
 <!-- prismfy-search:start -->
 Prismfy Web Search is installed and available via `prismfy-search "<query>"`.

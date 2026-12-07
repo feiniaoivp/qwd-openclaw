@@ -64,6 +64,14 @@
 ⑥ 红线核对：cron list 实跑 88 jobs——唯一 error = portfolio-sim-daily(b954c808)（job 在列，12-06 15:00 历史残留，命令链已修+手动全链 exit 0，今日 15:45 自然 run 验清零，不算新失败）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
 ⑦ 观察轨（不立条）：universe-build-daily 05:10 run 未产 build_report、05:20 自动重试已入轨（5400s 超时内，心跳 05:48 坐实进度 225/800）；breadth-verdict-check-1208 一次性观测 job 待 12-08 04:15。
 
+## [2026-12-08 每日维护 · 自查（新晋升 1 条 + 去重合并 1 组 + 补元数据 4 条）]
+① **新晋升**：`ops.intent-execution-chain-gap` RC=3（计划/意向动作零成交家族：12-06 首证（计划减仓零成交被当执行率空转，引擎无读计划通道）→ 12-07 复发（计划文件 10:49 已自行记下「两套体系混写」但未升级为门禁，次日仍按执行率验收）→ 12-08 三发（PLAN_UNCONDITIONAL 意向 PENDING 无人消费，同日续查消费时点实为 15:45 收盘后）；跨 030 计划验收 / auto_executor / portfolio-sim 调度 ≥2 任务，30 天内）→ AGENTS.md 配套铁律新增「意向/计划动作按四点链路验收」，源条 ERR-20261207-PlanNotWiredToEngine + ERR-20261208-TodayIntentsNeverConsumed + ERR-20261208-IntentsConsumeAtCloseNotOpen 共享 Pattern-Key 升 promoted。
+② **去重合并 1 组**：ERR-20261206-CronStorePathMisdiagnosis（12-06 08:32 升级快照 commit 9392d52 归档）与 ERR-20261206-CronDbRelicMisdiagnosis（06:1x 维护归档）实为同日同事故两阶段（0 字节遗物误判 → 升级会话 86 job 全量重建出 35 重复 → 逐一 cron rm 清理）；统一 Pattern-Key `ops.stale-relic-misread-as-live-storage`，RC 共享 =1，独有事实并入主条「后续」节，副本改指针。顺带修正主条「有害动作未执行」的时点真值（06:1x 纠正防住当手，08:3x 跨会话未传递仍发生）。
+③ **补元数据 4 条**：ERR-20261206-ShadowTablePKMergesTrades / ERR-20261207-BoardClobberedBySingleWriter / 12-08 意向双条随 ① 一并补 Pattern-Key/状态行——均 RC=1 resolved，未达阈。
+④ RC≥3 存量 12 家族 grep 复核防治规则全部在位；RC=2 观察条（test.sandbox-incomplete-isolation / datasource-failover / late-start 等）零新复发维持观察。
+⑤ 全库 pending 残留 0。
+⑥ 红线核对：cron list 实跑——portfolio-sim-daily(b954c808) 在列且 12-08 调度修复后 lastStatus=ok（12-07 历史 error 已清零）；error-pattern-injector 本 job 在列 running；无新增「Cron: X failed」未核事件；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+
 ## [ERR-20260926-WBP] weekly_full_pipeline 长跑无输出
 
 **Logged**: 2026-09-26
@@ -1515,7 +1523,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **根因**: 只看文件大小未看 mtime/替代存储，把遗物当现役（「文件考古：异常 ≠ 结论」家族，同 lrn.log-archaeology-absence-fallacy）；定性 CRITICAL 前未做最小核验。
 - **处置**: memory/2026-12-06.md 就地纠正（保留原诊断痕迹）；memory dump 备份（backups/cron_memory_backup_2026-12-06.txt）无害保留；0 字节遗物文件不动（删除需 /approve）。
 - **规约**: 判定「存储损坏/数据将失」级 CRITICAL 前三步最小核验：文件 mtime（8 月老文件≠现役）→ 权威读路径实跑（cron list 能否列出全部 jobs）→ 活跃写入证据（主库 mtime/大小）；三者矛盾即降级为遗物误报，禁止触发重注册/迁移类动作。
-- **Pattern-Key**: ops.stale-relic-misread-as-live-storage
+- **后续（同日 08:3x，跨会话未传递）**: 同一 0 字节遗物混淆在升级快照会话再次生效——86 job 全量重建制造 35 个重复任务，事后逐一 `cron rm` 清理、86/86 零缺失（修正本条 06:1x「有害动作未执行」的时点真值：纠正只防住了当时一手，跨会话未传递）。ERR-20261206-CronStorePathMisdiagnosis 已并为本条第二阶段。
+- **Pattern-Key**: ops.stale-relic-misread-as-live-storage（ERR-20261206-CronStorePathMisdiagnosis 并入共享，RC=1）
 
 ## ERR-20261206-TestSandboxHitsProduction — 测试沙箱隔离不全，测试数据写进生产账本
 
@@ -1553,6 +1562,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261206-ShadowTablePKMergesTrades — 影子库 trades 主键吞掉同日同票多笔
 
+- **Pattern-Key**: data.sqlite-shadow-pk-merge | **RC**: 1 | **状态**: resolved（PK 改超集键自动迁移 + 幽灵笔清除，双向对账 49↔49 零分叉）
+
 **日期**：2026-12-06
 **签名**：data.sqlite-shadow-pk-merge
 **级别**：MED
@@ -1575,11 +1586,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 1. **影子表 PK 必须是源的超集唯一键**，否则 INSERT OR REPLACE 静默丢数据。
 2. **对账必须双向**：只做 A⊆B 会掩盖 B 的漏项；追加「源行数 == 影子行数 + 逐键差集」。
 
-## ERR-20261206-CronStorePathMisdiagnosis
-**签名**：`cron.db/jobs.db/gateway.db 全部 0 字节` → 误判「cron 仅存内存、重启全丢」，触发 86 job 全量重建，反而制造 35 个重复任务。
-**根因**：① `find -name "*.db"` 以文件名后缀定真实存储；② 被 sqlite `store_key` 字段值 `~/.openclaw/cron/jobs.json` 的路径字面量误导（它是逻辑键名，非实际文件）。真实存储 = `state/openclaw.sqlite` 的 `cron_jobs` 表（135MB，WAL 活跃）。
-**修复**：逐一 `cron rm` 35 个重复 ID，验证 86/86 原始 job 零缺失、无重名。
-**防复发**：诊断「存储丢失」三步铁律——① 看 WAL/mtime 活跃写入定真实存储；② 表内容行数交叉验证；③ 绝不以文件名字面量或 store_key 字符串定性。删 0 字节遗留文件前先 `openclaw doctor` 类官方命令核对存储拓扑。
+## ERR-20261206-CronStorePathMisdiagnosis — [2026-12-08 维护合并 → ERR-20261206-CronDbRelicMisdiagnosis]
+**[2026-12-08 维护合并]** 本条与 CronDbRelicMisdiagnosis 为同日同事故两阶段（03:xx 0 字节遗物误判定性 → 06:1x 维护纠正「有害动作未执行」→ 08:3x 升级会话（commit 9392d52 快照）86 job 全量重建制造 35 个重复任务 → 逐一 `cron rm` 清理、86/86 零缺失），统一 Pattern-Key `ops.stale-relic-misread-as-live-storage`，RC 共享 =1（同事故不重复计数）。独有事实已并入主条「后续」节；「存储丢失三步铁律」（WAL/mtime 定真实存储 / 行数交叉验证 / 绝不信文件名字面量与 store_key 字符串）与主条「CRITICAL 前三步最小核验」同义，以主条为准。
 
 ## ERR-20261207-TradePlanOverwrite — 12-04 交易计划被覆盖丢失
 
@@ -1615,6 +1623,8 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261207-PlanNotWiredToEngine（人工计划与引擎信号两套体系混写）
 
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族主条：12-06 首证 / 12-07 复发定性；与 ERR-20261208-TodayIntentsNeverConsumed、ERR-20261208-IntentsConsumeAtCloseNotOpen 共享计数）| **RC**: 3 | **状态**: promoted (2026-12-08 → AGENTS.md 配套铁律「意向/计划动作按四点链路验收」)
+
 **现象**：12-06、12-07 连续两日「计划里的无条件减仓全部零成交」，被当成执行率空转。
 
 **根因（源码+实测坐实）**：
@@ -1638,6 +1648,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261207-BoardClobberedBySingleWriter
 
+- **Pattern-Key**: ops.board-multi-writer-clobber | **RC**: 1 | **状态**: resolved（logic_audit_board_render.py 单点全量渲染，--check OK、11 条 SFT 不再互擦）
 - 日期: 2026-12-07
 - 现象: `analysis/audit/structural_fix_tickets.md` 工单看板在 EA 跑完后只剩 5 条 SFT（EA 段），跑一次 `scripts/logic_audit_guard.py` 后又只剩 6 条 rc_signature。两个生产者各自**整文件覆盖**，每次运行互相擦掉对方一段；共享 JSON 里 11 条一直完整，只有看板在丢。
 - 根因: 工单已统一到 `data/failure_cases/structural_fix_tickets.json`（unified_v2），但看板仍是「各自渲染自己那半边」的老设计（EA write_tickets_board 按 pattern_class 过滤、guard render_board 按 rc_signature 过滤）。
@@ -1647,6 +1658,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261208-TodayIntentsNeverConsumed
 
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族第 2 查，12-08）| **状态**: resolved（83d62f4：include_today 三态 + 合并落盘 + e2e 7 场景全绿）
 - 日期: 2026-12-08
 - 现象: 12-07 夜 `plan_intents.py` 生成 `2026-12-08_intents.json` 两条 `PLAN_UNCONDITIONAL` 卖出（600584 减 200 / 002335 减 400，force_stop=true），跑到 12-08 收盘仍是 `PENDING`，0 成交。e2e 直接传真实文件也是 `CONSUME 600584 None`。
 - 根因（两层）:
@@ -1661,6 +1673,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261208-IntentsConsumeAtCloseNotOpen
 
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族第 3 查，12-08 同一事故链第二层根因，不单独计 RC）| **状态**: resolved（cron b954c808 改 15 点起 4 次 + 窗口守卫；夜跑污染产物已改名隔离）
 - 日期: 2026-12-08
 - 现象: 修好 `include_today` 后仍不成交——`portfolio-sim-daily` 一天只在 15:45 跑一次扫描，意向「T+1 开盘执行」实际消费时点是 T+1 15:45（收盘后，取当日收盘价），名不副实。
 - 尝试与放弃: 加 `--intent-sweep` 盘中模式（09:45-14:55，跳过补录腿、不落 regime），代码写完跑通但**回滚**：盘中跑 `prepare_regime_t1` 会把 `data/regime_t1_config.json` 的 signal_date 提前、污染次日仓位上限口径；补录腿在盘中会把实时价当日线写进缓存，污染当日收盘口径；且 10 分钟一次全池扫描成本高。判定风险 > 收益。
