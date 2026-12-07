@@ -130,6 +130,8 @@ def load_cases():
                 "date": e.get("date"), "symbol": e.get("symbol"), "name": e.get("name"),
                 "action": e.get("raw_action"), "strategy": e.get("strategy"),
                 "guard": primary, "price": (e.get("signal") or {}).get("price"),
+                # [2026-12-07] 决策时持仓分层（新案由 error_attribution 写入；旧案无此键 = None）
+                "position_tier": e.get("position_tier"),
             })
     return cases
 
@@ -184,16 +186,34 @@ def audit():
             summary.setdefault(g, {})[k] = {
                 "n": len(sub),
                 "median_excess": round(statistics.median(exc), 4) if exc else None,
+                "sum_excess": round(sum(exc), 4) if exc else None,
                 "guard_right_rate": round(rights / len(sub), 3) if sub else None,
                 "action_mix": {
                     "买入被拦": sum(1 for r in sub if r["action"] == "买入"),
                     "卖出被拦": sum(1 for r in sub if r["action"] != "买入"),
                 },
             }
-    return rows, summary
+
+    # [2026-12-07] 策略级分层（tier 卖出拦截净效应按 strategy 分化，实证 kdj_cci/bull_trend 净成本）
+    strat_summary = {}
+    for s in sorted({r["strategy"] for r in rows}):
+        for k in HORIZONS:
+            sub = [r for r in rows if r["strategy"] == s and r["guard"] == "tier"
+                   and r["action"] != "买入" and r["evals"][k]["status"] == "evaluated"]
+            if len(sub) < 3:
+                continue
+            exc = [r["evals"][k]["excess"] for r in sub if r["evals"][k].get("excess") is not None]
+            if not exc:
+                continue
+            strat_summary.setdefault(s, {})[k] = {
+                "n": len(sub),
+                "median_excess": round(statistics.median(exc), 4),
+                "sum_excess": round(sum(exc), 4),
+            }
+    return rows, summary, strat_summary
 
 
-def write_report(rows, summary):
+def write_report(rows, summary, strat_summary=None):
     now = datetime.now()
     date_str = now.strftime("%Y-%m-%d")
     lines = [f"# ⚖️ 守卫有效性审计 ({date_str})", "",
@@ -247,6 +267,7 @@ def write_report(rows, summary):
         shutil.copy2(out_json, out_json + ".bak")
     with open(out_json, "w", encoding="utf-8") as f:
         json.dump({"date": date_str, "cases": len(rows), "summary": summary,
+                   "strat_summary": strat_summary or {},
                    "rows": rows}, f, ensure_ascii=False, indent=1, default=str)
     print(f"⚖️ 守卫审计完成: {len(rows)} 案 | 报告: {md_path}")
     print(f"   结构化: {out_json}")
@@ -254,8 +275,8 @@ def write_report(rows, summary):
 
 
 def main():
-    rows, summary = audit()
-    return write_report(rows, summary)
+    rows, summary, strat_summary = audit()
+    return write_report(rows, summary, strat_summary)
 
 
 if __name__ == "__main__":

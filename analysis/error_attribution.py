@@ -130,6 +130,7 @@ def blocked_cases(audit_entries, date_str):
             "raw_action": e.get("raw_action"),
             "blocked_by": blocks,
             "final_action": e.get("final_action"),
+            "position_tier": e.get("position_tier") or e.get("tier"),
             "signal": signal_strength(sig),
             "regime": e.get("regime", {}),
             "timestamp": e.get("timestamp"),
@@ -238,10 +239,19 @@ def build_tickets(ledger_path=None, today=None):
 
     # 3) 与既有工单合并（保留人工 status/fix_note）
     existing = {}
+    keep_foreign = []
     if os.path.exists(TICKETS_FILE):
         try:
             with open(TICKETS_FILE, encoding="utf-8") as f:
-                for t in json.load(f).get("tickets", []):
+                raw = json.load(f)
+                tickets_raw = raw if isinstance(raw, list) else raw.get("tickets", [])
+                for t in tickets_raw:
+                    if not isinstance(t, dict):
+                        continue
+                    if not t.get("pattern_class"):
+                        # 其他生产者（logic_audit_guard 的 AUDIT-*）工单原样保留
+                        keep_foreign.append(t)
+                        continue
                     existing[(t.get("pattern_class"), t.get("strategy"), t.get("primary_guard"))] = t
         except Exception as e:
             print(f"⚠️ 工单文件读取失败（重建，人工字段丢失风险）: {e}")
@@ -268,6 +278,7 @@ def build_tickets(ledger_path=None, today=None):
     for key, t in existing.items():
         if t not in tickets:
             tickets.append(t)
+    tickets.extend(keep_foreign)
 
     # 4) 落盘（重写型写点备份保护）
     os.makedirs(OUT_DIR, exist_ok=True)
@@ -277,6 +288,7 @@ def build_tickets(ledger_path=None, today=None):
     with open(TICKETS_FILE, "w", encoding="utf-8") as f:
         json.dump({"updated_at": today.isoformat(timespec="seconds"),
                    "threshold": TICKET_RC_THRESHOLD, "window_days": TICKET_WINDOW_DAYS,
+                   "schema": "unified_v2: tickets[] (EA key=pattern_class/strategy/primary_guard, audit key=rc_signature)",
                    "tickets": tickets}, f, ensure_ascii=False, indent=2)
     return tickets, new_count
 
@@ -284,9 +296,12 @@ def build_tickets(ledger_path=None, today=None):
 def write_tickets_board(tickets):
     """开票看板（OPEN 工单 + 交付物清单；供周一审计与人工验收）"""
     open_t = [t for t in tickets if t.get("status") == "OPEN"]
+    ea = [t for t in tickets if t.get("pattern_class")]
+    audit_t = [t for t in tickets if not t.get("pattern_class")]
     lines = ["# 🎫 结构性修复工单看板", "",
              f"_更新: {datetime.now().strftime('%Y-%m-%d %H:%M')} | 规则: 滚动 {TICKET_WINDOW_DAYS}d 内同签名 RC≥{TICKET_RC_THRESHOLD} 自动开票（仅 blocked_signal）_",
              f"_OPEN {len(open_t)} / 总 {len(tickets)}_", ""]
+    open_t = [t for t in ea if t.get("status") == "OPEN"]
     if not open_t:
         lines.append("（当前无 OPEN 工单）")
     for t in open_t:
@@ -296,11 +311,15 @@ def write_tickets_board(tickets):
         for ev in t.get("evidence", [])[:3]:
             lines.append(f"  - 证据: {ev.get('date')} {ev.get('name')}({ev.get('symbol')}) {ev.get('raw')}→拦 {ev.get('guard')}")
         lines.append("")
-    closed = [t for t in tickets if t.get("status") != "OPEN"]
+    closed = [t for t in ea if t.get("status") != "OPEN"]
     if closed:
         lines += ["## 已闭环", ""]
         for t in closed:
             lines.append(f"- {t['ticket_id']} [{t['status']}] {t['pattern_class']}/{t['strategy']} — {t.get('fix_note','')[:60]}")
+    if audit_t:
+        lines += ["", "## 逻辑审计工单（logic_audit_guard，详见 logic_audit_guard 看板）", ""]
+        for t in audit_t:
+            lines.append(f"- {t.get('ticket_id')} [{t.get('status')}] {t.get('rc_signature','')} RC={t.get('rc_count','')}")
     with open(TICKETS_MD, "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
 

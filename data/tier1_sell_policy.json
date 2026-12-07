@@ -1,0 +1,5 @@
+{
+  "_comment": "tier1 择时卖出策略级策略表 | 证据: guard_effectiveness strat_summary (T+1/3/5): kdj_cci net +0.12/+0.54/+0.71 → advise; bull_trend +0.005/-0.07/-0.23 → block; ema_obv -0.02/-0.06/+0.14 → block; macd +0.08/-0.10/-0.05 → block | 值: block=拦(现状) advise=放行+留痕 passthrough=静默放行 | 2026-12-07 初版曾误设 bull_trend=advise（per-symbol 混淆通富微电），分层复核后改回 block",
+  "kdj_cci": "advise",
+  "default": "block"
+}

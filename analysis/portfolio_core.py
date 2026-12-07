@@ -657,6 +657,34 @@ def _log_tier_suppression(signal: Dict, tier: str):
         print(f"⚠️ Tier 屏蔽信号落盘失败({tier}): {e}")
 
 
+_TIER1_SELL_POLICY_PATH = os.path.join(WORKSPACE, "data", "tier1_sell_policy.json")
+_TIER1_POLICY_CACHE = {"mtime": None, "data": None}
+
+
+def _load_tier1_sell_policy() -> Dict:
+    """tier1 择时卖出策略级策略表（2026-12-07 新增，证据见 guard_effectiveness_2026-12-07）。
+
+    SSOT: data/tier1_sell_policy.json，键=strategy 名（或 "default"），值:
+      block        现状，改持有 + 留痕（缺省）
+      advise       放行卖出 + tier1_advise 留痕（供观察轨迹）
+      passthrough  静默放行（仅对照实验用）
+    文件缺失/损坏 → {} → 调用侧回落 default=block（fail-safe 回现状）。
+    mtime 缓存：热改配置无需重启进程。
+    """
+    try:
+        mtime = os.path.getmtime(_TIER1_SELL_POLICY_PATH)
+        if _TIER1_POLICY_CACHE["mtime"] != mtime:
+            with open(_TIER1_SELL_POLICY_PATH, encoding="utf-8") as f:
+                _TIER1_POLICY_CACHE["data"] = json.load(f)
+            _TIER1_POLICY_CACHE["mtime"] = mtime
+        return _TIER1_POLICY_CACHE["data"] or {}
+    except FileNotFoundError:
+        return {}
+    except Exception as e:
+        print(f"⚠️ tier1_sell_policy 读取失败，回落 default=block: {e}")
+        return {}
+
+
 def _apply_tier_filter(signal: Dict, pos: Dict, tier: str) -> Dict:
     """三层分层过滤：
     - Tier1 (tier1): 禁用择时卖出，仅基本面/止盈/风控卖出
@@ -711,12 +739,22 @@ def _apply_tier_filter(signal: Dict, pos: Dict, tier: str) -> Dict:
                 signal["tier1_passthrough"] = "force_stop"
                 _fs_note("tier1")
             elif not is_allowed:
-                # [2026-10-30] 补留痕：tier1 择时卖出拦截与 tier2/tier3 买入拦截同协议。
-                # 实证：10-27 越秀(000987) MACD死叉卖出被无痕改写为持有，信号审计报
-                # 「0 冲突各源一致」——被吞信号消失导致审计盲区（10-18 协议只覆盖了买入）。
-                _mark_suppressed(signal, "tier1")
-                signal["action"] = "持有"
-                signal["reason"] = f"🟢 Tier1禁用择时卖出 | 原理由: {reason}"
+                # [2026-12-07 策略级卖出策略]：tier1 择时卖出拦截净效应按策略分化
+                # （guard_effectiveness_2026-12-07 逐案审计：ema_obv T+3 净避损 -0.059，
+                #  kdj_cci +0.44 / bull_trend +0.28 净成本）→ 拦截策略可按 strategy 配置：
+                #   block   = 现状（改持有，留痕 suppressed_by=tier1）
+                #   advise  = 放行卖出，但留痕 tier1_advise + 原 reason 前缀 ⚠
+                #   passthrough = 静默放行（不推荐，仅观察对照用）
+                # SSOT: data/tier1_sell_policy.json（缺文件回落 default=block）。
+                _policy = _load_tier1_sell_policy().get(signal.get("strategy") or "", None) \
+                    or _load_tier1_sell_policy().get("default", "block")
+                if _policy == "advise":
+                    signal["tier1_advise"] = signal.get("suppressed_reason", reason)
+                    signal["reason"] = f"⚠️ Tier1建议卖出(已放行) | 原理由: {reason}"
+                else:
+                    _mark_suppressed(signal, "tier1")
+                    signal["action"] = "持有"
+                    signal["reason"] = f"🟢 Tier1禁用择时卖出 | 原理由: {reason}"
     
     return signal
 
@@ -1767,6 +1805,8 @@ def run_portfolio_scan(
             "strategy": strat,
             "raw_action": raw_signal["action"],
             "guards": {},
+            # [2026-12-07] 决策时持仓分层快照（107 案 unrecorded 考古教训）
+            "position_tier": tier,
             "timing_ms": {"signal": t_signal_ms},
             "final_action": "UNKNOWN",
             "status": "SKIPPED",
