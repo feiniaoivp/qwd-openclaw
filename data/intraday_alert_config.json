@@ -4,7 +4,7 @@
     "created": "2026-08-25",
     "updated": "2026-10-15",
     "basis": "2026-09-11 close + 09-13 周末资讯(超级央行周/美联储9-16议息)",
-    "market_context": "上证3888跌破全部均线，周五放量破位(579亿)。030健康度5/10，仓位上限减半至25%，买入乘数0.5x。核心变量=美联储9/15-16议息(加息概率90%)。策略:防守+等待，不新开仓。",
+    "market_context": "上证3888跌破全部均线，12-04 成交 491亿（缩量阴跌，非放量破位）。030健康度5/10，仓位上限37.5%，买入乘数0.5x。策略:防守+等待，不新开仓。",
     "rules": [
       "break_below: 实时价跌破 level → 触发卖出/止损预警",
       "break_above: 实时价升破 level → 触发买入/加仓预警",
@@ -26,7 +26,8 @@
       "pivot": 3900.0
     },
     "switch_calibration_20261016": "【17:4x 已实施自动派生，用户批准】盘中预警价位现从最新 close_scan json 自动派生（break_below=stop_long/buy_zone_low=support/break_above=resistance，随每日 18:30 扫描刷新，SSOT=analysis/close_scan_v2.derive_alert_levels）。本文件静态 levels 降级为：①json 缺失时兜底（推送会显式标注 static_config(降级)）②levels.lock=true 可豁免单票覆盖。drop_pct/surge_pct 为百分比规则仍以本文件为准。平高/翰宇的 10-16 手工位已被派生值取代（平高 19.05/19.47/21.09、翰宇 22.17/22.74/26.38）。",
-    "levels_source": "close_scan 每日自动派生 (analysis/refresh_alert_levels.py, 2026-10-15)；跌破=ATR纪律位、低吸=近期支撑、突破=近期阻力(需收盘站稳)；pinned 股票除外"
+    "levels_source": "close_scan 每日自动派生 (analysis/refresh_alert_levels.py, 2026-10-15)；跌破=ATR纪律位、低吸=近期支撑、突破=近期阻力(需收盘站稳)；pinned 股票除外",
+    "plan_20261207": "12-07 计划的 5 只持仓触发线（无条件动作优先于条件动作）；level 为 12-04 收盘派生，开盘需校准"
   },
   "stocks": {
     "002413": {
@@ -115,16 +116,13 @@
     },
     "600584": {
       "name": "长电科技",
-      "action": "破位减仓/不接飞刀",
-      "type": "高估科技",
+      "action": "12-07 计划：开盘减200（无条件）",
+      "type": "持仓·半导体",
       "levels": {
-        "break_below": 50.95,
-        "drop_pct": -5.0,
-        "buy_zone_low": 55.64,
-        "break_above": 63.18,
-        "_derived_from": "close_scan 2026-10-15"
-      },
-      "note": "MA20=74压制，20日-13.9%。no-new-buy区，跌破66加速下行"
+        "break_below": 52.26,
+        "break_above": 63.7,
+        "lock": true
+      }
     },
     "688981": {
       "name": "中芯国际",
@@ -194,15 +192,13 @@
     },
     "600660": {
       "name": "福耀玻璃",
-      "action": "反弹减仓",
-      "type": "业绩杀",
+      "action": "12-07 计划：反抽55.50减200",
+      "type": "持仓·汽车玻璃",
       "levels": {
-        "break_below": 51.86,
-        "buy_zone_low": 51.57,
-        "break_above": 55.2,
-        "_derived_from": "close_scan 2026-10-15"
-      },
-      "note": "20日-4.0%破MA20，中报-17.4%。跌破53.5(20日低)加速"
+        "break_below": 52.28,
+        "break_above": 55.5,
+        "lock": true
+      }
     },
     "601061": {
       "name": "中信金属",
@@ -219,16 +215,13 @@
     },
     "600570": {
       "name": "恒生电子",
-      "action": "弱势观望",
-      "type": "弱势",
+      "action": "12-07 计划：持盈，移动止盈20.30",
+      "type": "持仓·金融IT",
       "levels": {
-        "break_below": 18.88,
-        "drop_pct": -5.0,
-        "buy_zone_low": 18.61,
-        "break_above": 20.11,
-        "_derived_from": "close_scan 2026-10-15"
-      },
-      "note": "20日-7.5%，跌破20整数关口加速"
+        "break_below": 20.3,
+        "break_above": 22.25,
+        "lock": true
+      }
     },
     "605566": {
       "name": "福莱蒽特",
@@ -295,31 +288,23 @@
     },
     "300124": {
       "name": "汇川技术",
-      "action": "波段操作",
-      "type": "中性",
+      "action": "12-07 计划：反抽57.38减200",
+      "type": "持仓·工控",
       "levels": {
-        "break_below": 46.39,
-        "drop_pct": -5.0,
-        "surge_pct": 5.0,
-        "buy_zone_low": 48.5,
-        "break_above": 51.34,
-        "_derived_from": "close_scan 2026-10-15"
-      },
-      "note": "20日-12.6%走弱，跌破52减"
+        "break_below": 52.52,
+        "break_above": 57.38,
+        "lock": true
+      }
     },
     "002335": {
       "name": "科华数据",
-      "action": "波段操作",
-      "type": "中性",
+      "action": "12-07 计划：开盘减400（无条件），余800止损23.17",
+      "type": "持仓·数据中心",
       "levels": {
-        "break_below": 22.73,
-        "drop_pct": -5.0,
-        "surge_pct": 5.0,
-        "buy_zone_low": 25.51,
-        "break_above": 29.1,
-        "_derived_from": "close_scan 2026-10-15"
-      },
-      "note": "20日-11.4%，跌破28减"
+        "break_below": 23.17,
+        "break_above": 25.45,
+        "lock": true
+      }
     },
     "300748": {
       "name": "金力永磁",
