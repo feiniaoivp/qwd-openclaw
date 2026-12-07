@@ -122,6 +122,9 @@ def blocked_cases(audit_entries, date_str):
             sig = load_signal(date_str, e["symbol"])
             cases.append({
                 "type": "advise_signal",
+                # [2026-12-07 修复] 原缺 date 字段 → 下游 guard_effectiveness 的
+                # excess 计算取 c.get("date")=None → fromisoformat 失败 → 该案静默丢行。
+                "date": date_str,
                 "symbol": e["symbol"], "name": e.get("name"),
                 "strategy": e.get("strategy"),
                 "raw_action": e.get("raw_action"),
@@ -144,6 +147,8 @@ def blocked_cases(audit_entries, date_str):
         sig = load_signal(date_str, e["symbol"])
         cases.append({
             "type": "blocked_signal",
+            # [2026-12-07 修复] 同 advise_signal：缺 date 导致审计评估丢行
+            "date": date_str,
             "symbol": e["symbol"], "name": e.get("name"),
             "strategy": e.get("strategy"),
             "raw_action": e.get("raw_action"),
