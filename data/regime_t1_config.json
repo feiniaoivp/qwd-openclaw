@@ -1,7 +1,7 @@
 {
-  "date": "2026-12-06",
+  "date": "2026-12-07",
   "regime": "sideways",
-  "regime_probability": 0.4246913580246914,
+  "regime_probability": 0.42610837438423643,
   "regime_duration": 1,
   "factor_weights": {
     "BB_pos_20": 0.3,
@@ -28,7 +28,6 @@
     }
   },
   "regime_history": {
-    "2026-11-09 00:00:00": "sideways",
     "2026-11-10 00:00:00": "sideways",
     "2026-11-11 00:00:00": "sideways",
     "2026-11-12 00:00:00": "sideways",
@@ -47,9 +46,10 @@
     "2026-12-01 00:00:00": "trend_down",
     "2026-12-02 00:00:00": "sideways",
     "2026-12-03 00:00:00": "sideways",
-    "2026-12-04 00:00:00": "sideways"
+    "2026-12-04 00:00:00": "sideways",
+    "2026-12-07 00:00:00": "sideways"
   },
-  "signal_date": "2026-12-06",
-  "generated_at": "2026-12-06T17:21:26.490555",
+  "signal_date": "2026-12-07",
+  "generated_at": "2026-12-07T15:46:28.485218",
   "n_symbols": 27
 }

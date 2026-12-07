@@ -496,3 +496,12 @@
   - commit `7b5c4f4` 已推 origin/main。
 - cron 87 job：error 1 = blogwatcher-health-check 03:05（ce=1，RC=1 瞬时，04:05 自然复跑观察）；overdue 0。
 - 待修 #8 close_scan 陈旧价待 12-08 18:36 收盘首扫实证；其余 5 项不变。
+
+## 04:18 心跳-main（2026-12-08 周二凌晨，非交易时段）
+
+- 86 job 扫：error 0 / overdue 0。`blogwatcher-health-check` 03:05 ce=1 已于 04:05 自然 run 复跑 ok → RC=1 瞬时自愈，销案（同既往先例）。
+- **#9 生产路径实测复验**：cron `intraday-watch-1207` argv 实核 = `bash scripts/intraday_watch_cron.sh`，next 09:00；窗口外 smoke run rc=0 干净 skip、只写 `logs/intraday_watch_20261208.log`，`data/intraday_alert_state.json` md5 前后一致（未被触碰），昨夜污染修复保持有效。两个脚本 `bash -n` 通过。
+- **#8 close_scan 陈旧价**：仍待 12-08 18:36 收盘首扫实证（今日唯一真验证点，不做二次改判）。
+- git：HEAD @18d2921 与 origin/main 同步；工作区仅生成物/数据改动（无未提交代码）。
+- 待修清单收敛为 5 项（#4 与 #8 合并观察、#5 观察池噪音、#7 1207 sleep 相位、盘中触线 vs 收盘定案规则落文档、tier 卖出侧待拍板）。
+- 无可执行动作，凌晨静默不推送。
