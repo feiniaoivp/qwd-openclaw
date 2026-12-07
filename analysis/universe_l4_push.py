@@ -47,8 +47,11 @@ def build_message():
 
     lines = []
     lines.append(f"☰ L4 盘前人工核验 {as_of}")
-    lines.append(f"政权: {regime.get('regime','?')} (boost ×{regime.get('boost','?')}) | "
-                 f"候选 {len(cands)}/{d.get('n_scored','?')} 只")
+    # REGIME_BOOST 已于 11-11 移除（死配置）：boost 字段不存在，展示改为政权隶属事实。
+    # as_of = L3 构建交易日（T-1），另附当前日期避免周末混淆。
+    from datetime import datetime as _dt
+    lines.append(f"政权: {regime.get('regime','?')} | "
+                 f"候选 {len(cands)}/{d.get('n_scored','?')} 只（L3 交易日 {as_of}，今日 {_dt.now().strftime('%m-%d')}）")
     lines.append(f"口径: {d.get('active_dims_note','')}")
     lines.append("── 候选名单（按 L3 综合分） ──")
     for i, c in enumerate(cands, 1):
