@@ -1,6 +1,6 @@
 {
   "lastChecks": {
-    "heartbeat": 1796674726,
+    "heartbeat": 1796678856,
     "security_audit": 1789954238,
     "cron_pipeline_audit": 1790553000,
     "tg_transport_audit": 1789614041,
@@ -76,7 +76,8 @@
     "heartbeat_20261208_0248": 1796669372,
     "heartbeat_20261208_0348": 1796673254,
     "heartbeat_20261208_0418": 1796674785,
-    "heartbeat_20261208_0448": 1796676480
+    "heartbeat_20261208_0448": 1796676480,
+    "heartbeat_20261208_0518": 1796678856
   },
   "notes": {
     "auction_signal_push_error": {
@@ -646,6 +647,11 @@
   ],
   "heartbeatLog": [
     {
+      "ts": 1796678856,
+      "result": "blocked",
+      "note": "12-08 05:18 heartbeat: 待修#10 新增——cron-heartbeat-scan(a5df9450, 1h) 04:55 槽位未放行，nextRunAtMs 固定 04:55:26 已逾期 30min+；日志 05:02 cron admission remains deferred；04:55 同槽 universe-build-daily 当时串行执行中，之后内存/压缩重负载(sessions.compact 437s、4h force-run 夜间轮次)——疑该槽次被一次性丢弃、下一槽 05:55 才重算。另外 universe-build-daily 05:10 已 ok、rsshub 05:25 ok；87 job 0 error。待 05:55 观察 cron-health-scan 是否按 13min 规则补跑，若连续两槽丢弃再查调度器 admission 逻辑。"
+    },
+    {
       "ts": 1796671153,
       "result": "no_change",
       "note": "12-08 03:18 state-bookkeeping: 87 jobs, 1 error = blogwatcher-health-check 03:05 中国新闻网 RSS 抓取 timeout (feeds 12/13, RC=1 瞬时, 下轮 04:05 观察); 0 overdue; 夜间其余链路无异常"
@@ -696,8 +702,13 @@
       "note": "12-08 04:48 heartbeat: 86 jobs, 0 errors, 0 overdue; blogwatcher-health-check 04:05 自然 run 已 ok(ce=0) 瞬时自愈; 待修#8 close_scan 湖新鲜度地板修复待 12-08 18:36 收盘首扫实证; git 已推 83d62f4(plan-intents 人类意向可消费) + ead8f2a"
     }
   ],
-  "heartbeatIso": "2026-12-08T04:48+08:00",
+  "heartbeatIso": "2026-12-08T05:18+08:00",
   "recentResults": [
+    {
+      "ts": 1796678856,
+      "result": "blocked",
+      "note": "12-08 05:18 heartbeat: 待修#10 新增——cron-heartbeat-scan(a5df9450, 1h) 04:55 槽位未放行，nextRunAtMs 固定 04:55:26 已逾期 30min+；日志 05:02 cron admission remains deferred；04:55 同槽 universe-build-daily 当时串行执行中，之后内存/压缩重负载(sessions.compact 437s、4h force-run 夜间轮次)——疑该槽次被一次性丢弃、下一槽 05:55 才重算。另外 universe-build-daily 05:10 已 ok、rsshub 05:25 ok；87 job 0 error。待 05:55 观察 cron-health-scan 是否按 13min 规则补跑，若连续两槽丢弃再查调度器 admission 逻辑。"
+    },
     {
       "ts": 1796676480,
       "result": "no_change",
@@ -750,5 +761,5 @@
     }
   ],
   "last_run": "2026-12-08 04:20",
-  "lastHeartbeatAtMs": 1796671153000
+  "lastHeartbeatAtMs": 1796678856000
 }
