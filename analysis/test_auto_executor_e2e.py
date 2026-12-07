@@ -128,7 +128,7 @@ assert pos_buy["position"] is True and pos_buy["shares"] >= 100
 assert pos_buy["entry_price"] == 10.5, pos_buy["entry_price"]
 assert pos_buy.get("entry_slippage", 0) > 0 and pos_buy["cash"] < 100000.0
 _e1 = _CTX["pending_index"]["TESTBUY1"][-1]["intent"]
-assert _e1["status"] == "FILLED" and abs(_e1["fill"]["gap_pct"] - 0.05) < 1e-9, _e1
+assert _e1["status"] in ("FILLED", "FILLED_UNVERIFIED") and abs(_e1["fill"]["gap_pct"] - 0.05) < 1e-9, _e1
 _trades_path = os.path.join(SANDBOX, "data", "portfolio_sim_trades.json")
 _trades = json.load(open(_trades_path, encoding="utf-8"))
 assert _trades and _trades[-1]["action"] == "BUY" and _trades[-1]["date"] == _today, _trades[-1]
@@ -166,7 +166,7 @@ pos_plan["shares"] = 500  # 500 → 减 200 后应剩 300（100 股档位截断�
 act5b, msg5b = auto_executor.consume_pending_for_symbol(
     _CTX, "TESTPLANSELL1", "测试计划卖", pos_plan, df_today, _today, strat="plan")
 assert act5b == "SELL", (act5b, msg5b)
-assert _CTX["pending_index"]["TESTPLANSELL1"][-1]["intent"]["status"] == "FILLED"
+assert _CTX["pending_index"]["TESTPLANSELL1"][-1]["intent"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
 assert pos_plan["position"] is True and pos_plan["shares"] == 300, \
     f"计划减 200/500 应剩 300 股，实际 shares={pos_plan.get('shares')} position={pos_plan.get('position')}"
 
@@ -176,8 +176,8 @@ auto_executor.flush_intent_updates(_CTX["pending_index"],
                                    today_str=_today)
 assert os.path.exists(_fy + ".bak-" + _today), "回写前 .bak 缺失"
 _re = json.load(open(_fy, encoding="utf-8"))
-assert _re["TESTBUY1"]["status"] == "FILLED" and _re["TESTSELL1"]["status"] == "CANCELLED"
-assert _re["TESTPLANSELL1"]["status"] == "FILLED"
+assert _re["TESTBUY1"]["status"] in ("FILLED", "FILLED_UNVERIFIED") and _re["TESTSELL1"]["status"] == "CANCELLED"
+assert _re["TESTPLANSELL1"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
 assert _re["TESTSTALE1"]["status"] == "PENDING"
 assert json.load(open(_fo, encoding="utf-8"))["TESTOLD1"]["status"] == "EXPIRED"
 

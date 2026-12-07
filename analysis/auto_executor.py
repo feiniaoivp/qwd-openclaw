@@ -10,7 +10,11 @@
 - 影子双轨不受影响：lowopen-shadow-capture(18:45) 与 19:41 执行审计照常独立运行
 
 意向状态机（data/runtime/trade_intents/{信号日}_intents.json）：
-  PENDING → FILLED（已按执行日开盘价成交，记录 gap）
+  PENDING → FILLED_UNVERIFIED（引擎已按执行日开盘价生成成交并写入模拟盘，
+             但成交仍须在 portfolio_sim_trades.json 回查确认 → verify_intents() 翻牌 FILLED。
+             2026-12-07 教训：长电/科华两笔「计划意向」连续三日 0 成交，状态机却只看
+             execute_trade 的返回值就写 FILLED/FILLED_UNVERIFIED，造成「意向说成交、台账无记录」。
+             状态名必须诚实：未对账 ≠ 已成交。）
            → BLOCKED（执行日门控/dedup 拦截，留 reason）
            → CANCELLED（执行日仓位已不存在，空仓卖噪声）
            → EXPIRED（超龄 AUTO_EXEC_MAX_AGE 天，默认 5 日历日）
@@ -384,7 +388,7 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
                                        strategy=strat or intent.get("strategy"),
                                        position_plan=_plan)
     if action in ("BUY", "SELL"):
-        intent["status"] = "FILLED"
+        intent["status"] = "FILLED_UNVERIFIED"
         intent["fill"] = {"date": today_str, "price": open_price, "gap_pct": gap_pct,
                           "ts": datetime.now().isoformat()}
         latest["_mutated"] = True
@@ -449,6 +453,94 @@ def flush_intent_updates(pending_index: dict, visited_syms=None, today_str: str 
             print(f"📨 [auto-exec] 意向回写 {os.path.basename(fp)}: {n} 条状态更新")
         except Exception as e:
             print(f"⚠️ [auto-exec] 意向回写失败 {fp}: {e}")
+
+
+def verify_intents(date_str: str = None, intents_dir: str = None,
+                   trades_path: str = None, write: bool = True) -> dict:
+    """FILLED_UNVERIFIED 对账：只有模拟盘台账里找得到同标的同日成交，才翻牌 FILLED。
+
+    2026-12-07 教训（长电/科华「计划意向」连续三日 0 成交）：意向状态机原先只看
+    execute_trade 返回语串就写 FILLED，成交是否真的落到 portfolio_sim_trades.json
+    从未被回查 —— 意向层的「已成交」是一句自证。本函数把自证改成他证：
+
+      - 台账有同日同标的成交（action 同向）→ FILLED，fill.rest 补齐真实成交价/股数
+      - 台账没有 → 保持 FILLED_UNVERIFIED，并记 `verify_note`（不静默、不丢单）
+      - 回查窗口：意向文件日期 ≤ 执行日；同一文件所有 FILLED_UNVERIFIED 一起核
+
+    返回 {checked, promoted, unverified}；write=False 只读演练。
+    """
+    intents_dir = intents_dir or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "data", "runtime", "trade_intents")
+    trades_path = trades_path or os.path.join(
+        os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+        "data", "portfolio_sim_trades.json")
+    out = {"checked": 0, "promoted": [], "unverified": []}
+
+    trades = []
+    if os.path.exists(trades_path):
+        try:
+            with open(trades_path, "r", encoding="utf-8") as f:
+                raw = json.load(f)
+            trades = raw if isinstance(raw, list) else (raw.get("trades") or [])
+        except (OSError, ValueError) as e:
+            print(f"⚠️ [verify-intents] 台账读取失败 {trades_path}: {e}")
+            return out
+    idx = {}
+    for t in trades:
+        if not isinstance(t, dict):
+            continue
+        s = str(t.get("symbol") or t.get("code") or "").strip()
+        s = "".join(ch for ch in s if ch.isdigit())[-6:]
+        if not s:
+            continue
+        idx.setdefault((s, str(t.get("date") or "")[:10]), []).append(t)
+
+    names = [f for f in sorted(os.listdir(intents_dir))
+             if f.endswith("_intents.json") and not f.startswith(".")
+             and (date_str is None or f.startswith(date_str))]
+    for fn in names:
+        fp = os.path.join(intents_dir, fn)
+        try:
+            with open(fp, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError) as e:
+            print(f"⚠️ [verify-intents] 意向文件读取失败 {fn}: {e}")
+            continue
+        if not isinstance(data, dict):
+            continue
+        changed = []
+        for sym, it in data.items():
+            if not isinstance(it, dict) or it.get("status") != "FILLED_UNVERIFIED":
+                continue
+            out["checked"] += 1
+            fd = str((it.get("fill") or {}).get("date") or "")[:10]
+            want_buy = it.get("action") == "买入"
+            hit = None
+            for t in idx.get((str(sym)[-6:], fd), []):
+                ta = str(t.get("action") or t.get("type") or "").upper()
+                if (want_buy and "BUY" in ta) or (not want_buy and "SELL" in ta):
+                    hit = t
+                    break
+            if hit:
+                it["status"] = "FILLED"
+                it.setdefault("fill", {})["verified"] = {
+                    "price": hit.get("price"), "shares": hit.get("shares"),
+                    "ts": hit.get("ts") or hit.get("time")}
+                out["promoted"].append(sym)
+            else:
+                it["verify_note"] = f"{fd} 模拟盘台账无同标的同向成交"
+                out["unverified"].append(sym)
+            changed.append(sym)
+        if changed and write:
+            bak = f"{fp}.bak-verify"
+            try:
+                shutil.copy2(fp, bak)
+                with open(fp, "w", encoding="utf-8") as f:
+                    json.dump(data, f, indent=2, ensure_ascii=False)
+            except OSError as e:
+                print(f"⚠️ [verify-intents] 回写失败 {fn}: {e}")
+    return out
 
 
 def build_pending_intent(name: str, signal: dict, pos: dict, strat, now_iso: str,
@@ -653,6 +745,18 @@ if __name__ == "__main__":
     os.environ["AUTO_EXECUTOR"] = "1"
     empty = load_pending_intents("1970-01-01")
     assert isinstance(empty, dict)
+    # 2026-12-07: --verify 对账入口（不再只看 execute_trade 返回语就写 FILLED）
+    import sys as _sys
+    if "--verify" in _sys.argv:
+        import argparse as _ap
+        _p2 = _ap.ArgumentParser(description="意向对账：FILLED_UNVERIFIED → FILLED（须台账有实成交）")
+        _p2.add_argument("--verify", action="store_true")
+        _p2.add_argument("--date", help="仅核该日的意向文件（默认全部）")
+        _p2.add_argument("--dry-run", action="store_true", help="只打印，不回写")
+        _a = _p2.parse_args()
+        _r = verify_intents(_a.date, write=not _a.dry_run)
+        print(json.dumps(_r, ensure_ascii=False))
+        raise SystemExit(0 if not _r["unverified"] else 2)
     # 政权仓位调整纯逻辑自检（2026-11-08 任务1，零生产接触）
     _p = apply_regime_to_position_plan({"single_stock_max_amount": 100_000}, None)
     assert _p == {"single_stock_max_amount": 100_000}

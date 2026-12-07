@@ -166,13 +166,57 @@ def fetch_sina_spot(symbols: list[str]) -> dict[str, dict]:
     return router.get_spot(symbols)
 
 
+def _lake_last_date(lake_path: str) -> Optional[str]:
+    """便宜地读数据湖文件末行日期（不全量解析，仅 tail 一次）。"""
+    try:
+        with open(lake_path, "rb") as f:
+            f.seek(0, os.SEEK_END)
+            size = f.tell()
+            f.seek(max(0, size - 4096))
+            tail = f.read().decode("utf-8", "ignore").strip().splitlines()
+        for line in reversed(tail):
+            first = (line.split(",")[0] or "").strip()
+            if len(first) >= 10 and first[:4].isdigit():
+                return first[:10]
+    except OSError:
+        pass
+    return None
+
+
+def lake_acceptable(lake_path: str, asof_floor: Optional[str]) -> bool:
+    """数据湖是否可信：末根 K 线日期不得早于 asof_floor。
+
+    2026-12-07 事故（ERR-2026-12-07-CloseScanShipped040Prices）：
+      18:36 扫描时 24/36 只池内标的 universe/daily 末根仍停 12-04（增量任务只刷了
+      12 只），但 spot 返回的 pre_close 正是 12-04 收盘 → 两者"自洽"，sanity 门禁
+      偏离 0% 全数放行 → 12-07 日报里长电报 58.50/-3.94（实为 12-04），当天真实
+      为 56.86/-2.80。**陈旧数据不会互相矛盾，只会一起沉默。**
+      规则：spot.pre_close 与湖末根同日 ⇒ 湖已是最新；湖末根早于 pre_close 日期
+      ⇒ 湖陈旧，拒绝当历史、改走 DataRouter 实时抓取（宁慢勿旧）。
+    """
+    if not asof_floor:
+        return True
+    last = _lake_last_date(lake_path)
+    if not last:
+        return False
+    if len(asof_floor) > 10:
+        asof_floor = asof_floor[:10]
+    if last < asof_floor:
+        log.warning(f"  ⚠️ 数据湖陈旧: {os.path.basename(lake_path)} 末根 {last} < spot pre_close 日 {asof_floor} → 拒绝复用")
+        return False
+    return True
+
+
 def get_daily_hist(symbol: str, name: str,
-                   start_date: str = "20250101") -> Optional[pd.DataFrame]:
+                   start_date: str = "20250101",
+                   asof_floor: Optional[str] = None) -> Optional[pd.DataFrame]:
     """统一历史日K获取 - 数据湖优先 → DataRouter 降级"""
     # 1) 数据湖优先：data/universe/daily/{symbol}.csv
     lake_path = os.path.join(WORKSPACE, "data", "universe", "daily", f"{symbol}.csv")
     if os.path.exists(lake_path):
         try:
+            if not lake_acceptable(lake_path, asof_floor):
+                raise ValueError("数据湖陈旧，拒绝复用")
             df = pd.read_csv(lake_path)
             if "date" in df.columns and len(df) >= 2:
                 df["date"] = pd.to_datetime(df["date"])
@@ -1342,7 +1386,10 @@ def main(target_date: str = None):
     output["data_date"] = data_date or today
 
     # ── Step 2: 尝试获取历史数据做完整信号 ──
-    test_df = fetcher.get_daily_hist("000157", "中联重科", start_date="20260725")
+    _floor = max((str(_it.get("data_date") or "")[:10] for _it in spot_results
+                  if len(str(_it.get("data_date") or "")) >= 10), default=None)
+    test_df = fetcher.get_daily_hist("000157", "中联重科", start_date="20260725",
+                                     asof_floor=_floor)
     use_full = test_df is not None and len(test_df) >= 2
 
     if use_full:
@@ -1354,13 +1401,23 @@ def main(target_date: str = None):
         if symbols:
             log.info(f"📦 批量获取 {len(symbols)} 只历史数据 (数据湖优先)...")
             daily_data = {}
-            # 1) 数据湖优先
+            # 1) 数据湖优先（并校验新鲜度：spot.pre_close 日是湖的最小可接受末日）
             lake_hit = 0
             missing = []
+            # 地板取「所有 spot 行情日的最大值」，不信任单票首条：
+            # 12-07 事故首条 spot 就是陈旧值(12-04)，按首条取地板会让整池地板回退，
+            # 陈旧票反而被放行 → 必须取 max（任一票已刷到最新 ⇒ 湖整体至少要到那天）。
+            spot_preclose_date = max((str(_it.get("data_date") or "")[:10]
+                                      for _it in spot_results
+                                      if len(str(_it.get("data_date") or "")) >= 10), default=None)
+            if spot_preclose_date:
+                log.info(f"🔎 数据湖新鲜度地板 = {spot_preclose_date}（spot 行情日 max）")
             for sym in symbols:
                 lake_path = os.path.join(WORKSPACE, "data", "universe", "daily", f"{sym}.csv")
                 if os.path.exists(lake_path):
                     try:
+                        if not lake_acceptable(lake_path, spot_preclose_date):
+                            raise ValueError("数据湖陈旧，拒绝复用")
                         df = pd.read_csv(lake_path)
                         if "date" in df.columns and len(df) >= 2:
                             df["date"] = pd.to_datetime(df["date"])

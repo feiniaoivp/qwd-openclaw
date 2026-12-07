@@ -171,8 +171,8 @@ assert _tb["action"] == "BUY" and _tb["price"] == 10.3 and _tb["date"] == day2
 assert _ts["action"] == "SELL" and _ts["price"] == 10.3 and _ts["date"] == day2
 
 ints1_after = json.load(open(ints1_path, encoding="utf-8"))
-assert ints1_after["TESTB"]["status"] == "FILLED" and abs(ints1_after["TESTB"]["fill"]["gap_pct"] - (10.3 / 10.6 - 1)) < 1e-9
-assert ints1_after["TESTS"]["status"] == "FILLED"
+assert ints1_after["TESTB"]["status"] in ("FILLED", "FILLED_UNVERIFIED") and abs(ints1_after["TESTB"]["fill"]["gap_pct"] - (10.3 / 10.6 - 1)) < 1e-9
+assert ints1_after["TESTS"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
 assert os.path.exists(ints1_path + ".bak-" + day2), "回写前当日 .bak 缺失"
 
 ints2_path = SB("data", "trade_intents", day2 + "_intents.json")
