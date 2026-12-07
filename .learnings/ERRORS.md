@@ -1635,3 +1635,12 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 **教训**：① 验收指标必须与被验收对象的真实能力对齐——引擎不会读计划，就别拿计划动作的成交率当引擎 KPI；
 ② 「信号未触发」与「意向未消费」必须在报告里分开统计（前者是策略问题，后者是管道问题）；
 ③ 计划文件的动作段要标注「引擎托管 / 人工清单」，禁止混写「无条件立即执行」。
+
+## ERR-20261207-BoardClobberedBySingleWriter
+
+- 日期: 2026-12-07
+- 现象: `analysis/audit/structural_fix_tickets.md` 工单看板在 EA 跑完后只剩 5 条 SFT（EA 段），跑一次 `scripts/logic_audit_guard.py` 后又只剩 6 条 rc_signature。两个生产者各自**整文件覆盖**，每次运行互相擦掉对方一段；共享 JSON 里 11 条一直完整，只有看板在丢。
+- 根因: 工单已统一到 `data/failure_cases/structural_fix_tickets.json`（unified_v2），但看板仍是「各自渲染自己那半边」的老设计（EA write_tickets_board 按 pattern_class 过滤、guard render_board 按 rc_signature 过滤）。
+- 修复: 新增 `scripts/logic_audit_board_render.py` —— 单次读共享 JSON、分两段（§1 EA / §2 审计）全量渲染，幂等；`logic_audit_guard.render_board` 调用处改为调用该渲染器（失败才回退单源）。EA 侧后跑也会自然收敛（渲染器读的是完整 JSON）。
+- 校验: `logic_audit_board_render.py --check` 返回 OK；guard 跑完后看板仍 11 条 SFT。
+- 反思: 同一产物多写者 + 各自过滤 = 静默互相擦除。统一 schema 只解决了 JSON，没解决视图。以后任何「共享数据 + 多生产者」的产物，渲染必须单点全量。

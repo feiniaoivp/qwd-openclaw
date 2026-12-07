@@ -171,6 +171,9 @@ def load_existing_tickets(json_path: str) -> list[dict]:
             data = json.load(f)
         if isinstance(data, list):
             return data
+        if isinstance(data, dict):
+            # 统一存储: error_attribution 写入的 {"tickets": [...]} 结构
+            return [t for t in data.get('tickets', []) if isinstance(t, dict)]
         return []
     except json.JSONDecodeError:
         return []
@@ -252,7 +255,8 @@ def run_audit(selftest: bool = False) -> int:
 
     # 5. 加载现有工单
     tickets = load_existing_tickets(TICKETS_JSON)
-    existing_open = {t['rc_signature'] for t in tickets if t['status'] in ('OPEN', 'IN_PROGRESS')}
+    existing_open = {t.get('rc_signature') for t in tickets
+                     if t.get('rc_signature') and t.get('status') in ('OPEN', 'IN_PROGRESS')}
 
     # 6. 生成新工单
     today = datetime.now().strftime('%Y-%m-%d')
@@ -284,15 +288,30 @@ def run_audit(selftest: bool = False) -> int:
         print(f"🔴 新工单: {ticket_id} | {trig['rc_signature']} | RC={trig['rc_count']} | 任务={len(trig['affected_tasks'])}")
 
     # 7. 保存
-    save_tickets(TICKETS_JSON, tickets)
-    render_board(TICKETS_MD, tickets)
+    # 统一存储保持 {"tickets": [...]} 结构（与 error_attribution.py 兼容）
+    save_tickets(TICKETS_JSON, {
+        'updated_at': datetime.now().isoformat(timespec='seconds'),
+        'schema': 'unified_v2: tickets[] (EA key=pattern_class/strategy/primary_guard, audit key=rc_signature)',
+        'tickets': tickets,
+    })
+    # 看板仅渲染本守卫的 RC 签名工单（error_attribution 自带 SFT 看板）
+    # 2026-12-07：看板改由 logic_audit_board_render 从共享 JSON 全量渲染（EA 段 + 审计段），
+    # 否则本函数的整文件覆盖会把 error_attribution 的 SFT 工单段擦掉（反之亦然）。
+    try:
+        import subprocess
+        subprocess.run([sys.executable,
+                        os.path.join(WORKSPACE, 'scripts', 'logic_audit_board_render.py')],
+                       check=False, timeout=60)
+    except Exception as _e:
+        print(f"⚠️ 看板渲染器调用失败，回退单源渲染: {_e}")
+        render_board(TICKETS_MD, [t for t in tickets if 'rc_signature' in t])
 
     # 8. 统计待办
     open_count = sum(1 for t in tickets if t['status'] in ('OPEN', 'IN_PROGRESS'))
     print(f"\n当前待办工单: {open_count}")
     for t in tickets:
-        if t['status'] in ('OPEN', 'IN_PROGRESS'):
-            print(f"  - {t['ticket_id']} [{t['status']}] {t['rc_signature']}")
+        if t.get('status') in ('OPEN', 'IN_PROGRESS'):
+            print(f"  - {t['ticket_id']} [{t['status']}] {t.get('rc_signature') or t.get('pattern_class')}")
 
     if selftest:
         # 自测：验证已知 RC≥3 模式均被识别
