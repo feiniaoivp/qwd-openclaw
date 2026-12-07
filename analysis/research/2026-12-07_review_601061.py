@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 import sys, os, json
-sys.path.insert(0, '.')
-os.chdir('/Users/duguke/.openclaw/workspace')
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+os.chdir(WORKSPACE)
 from analysis.data_layer.router import get_router
 from analysis.close_scan_v2 import (
     calc_full_signal_whitelist,

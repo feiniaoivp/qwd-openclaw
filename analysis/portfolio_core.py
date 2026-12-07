@@ -1645,7 +1645,10 @@ def run_portfolio_scan(
 
     # ── B-管道化（2026-11-04 用户拍板）：信号日排队 / T+1 开盘价成交 ──
     _EXEC_ENABLED = auto_executor.auto_executor_enabled()
-    _PENDING_INDEX = auto_executor.load_pending_intents(today_str) if _EXEC_ENABLED else {}
+    # 2026-12-08：include_today=True —— 今日文件里的人工计划动作/强制止损意向
+    # 不进 index 就永远无人消费（信号不触发 → 不重排队 → 停在 PENDING）。
+    _PENDING_INDEX = (auto_executor.load_pending_intents(today_str, include_today=True)
+                      if _EXEC_ENABLED else {})
     # 政权分配器接入（2026-11-08 任务1）：读取最近一份 signal_date < today 的政权配置，
     # 作为 T+1 成交时「无章旧意向」的 day 级兜底（有章新意向优先用自身携带的信号日政权章）
     _T1_REGIME_DAY = auto_executor.load_regime_t1_config(today_str) if _EXEC_ENABLED else None
@@ -2114,6 +2117,21 @@ def run_portfolio_scan(
         # 管道化模式：仅保存 state（仓位/资金等），不写 last_signal_date
         save_state(state)
 
+    if _EXEC_ENABLED:
+        # 2026-12-08：当日「人工计划动作/强制止损」意向已在内存 index 里消费改写状态，
+        # 落盘时会用 intents_buf 整体覆盖文件 —— 先合并 index 版本，防已成交/已取消的
+        # 意向被旧 PENDING 覆盖回档（当日重跑必现）。必须在本段落盘之前。
+        _merged = 0
+        for _psym, _ents in _PENDING_INDEX.items():
+            for _e in _ents:
+                if _e.get("path") != intents_path or not _e.get("_mutated"):
+                    continue
+                if intents_buf.get(_psym) != _e["intent"]:
+                    intents_buf[_psym] = _e["intent"]
+                    _merged += 1
+        if _merged:
+            print(f"📨 [intents] 合并当日已消费意向 {_merged} 条（防覆盖回档）")
+
     # ── T2-3: 扫描结束批量落盘（信号存档 + 交易意向）──
     try:
         os.makedirs(os.path.dirname(signal_archive_path), exist_ok=True)
@@ -2130,8 +2148,19 @@ def run_portfolio_scan(
     if _EXEC_ENABLED:
         # 历史意向状态回写（FILLED/BLOCKED/CANCELLED/EXPIRED/SUPERSEDED；文件级当日 .bak）
         try:
+            # 2026-12-08：路径与 intents_path 相同的条目（今日文件）已在上方随
+            # intents_buf 落盘（含消费后的状态），不能再让 flush 用内存旧版本覆盖。
+            _flush_index = {}
+            _skipped = 0
+            for _fsym, _fents in _PENDING_INDEX.items():
+                _keep = [e for e in _fents if e.get("path") != intents_path]
+                _skipped += len(_fents) - len(_keep)
+                if _keep:
+                    _flush_index[_fsym] = _keep
+            if _skipped:
+                print(f"📨 [intents] flush 跳过已随 intents_buf 落盘 {_skipped} 条")
             auto_executor.flush_intent_updates(
-                _PENDING_INDEX, visited_syms={s for s, _ in stocks}, today_str=today_str)
+                _flush_index, visited_syms={s for s, _ in stocks}, today_str=today_str)
         except Exception as _e:
             print(f"⚠️ 意向状态回写失败: {_e}")
     try:

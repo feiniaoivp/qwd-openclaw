@@ -162,11 +162,30 @@ def _parse_date(s):
         return None
 
 
-def load_pending_intents(today_str: str) -> dict:
-    """读取所有历史意向文件，返回 {sym: [entry, ...]}（按意向日升序）。
+def _is_human_action_intent(intent: dict) -> bool:
+    """今日文件里哪些条目该由消费腿接管（与当日信号流程解耦的人类判断动作）。
+
+    2026-12-08：计划无条件动作 / 强制止损不依赖当日信号是否再触发，必须当天可消费。
+    """
+    if not isinstance(intent, dict):
+        return False
+    if intent.get("plan_action") or intent.get("force_stop"):
+        return True
+    return intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL", "TAKE_PROFIT")
+
+
+def load_pending_intents(today_str: str, include_today: bool = False) -> dict:
+    """读取意向文件，返回 {sym: [entry, ...]}（按意向日升序）。
 
     entry = {"date": 意向日, "sym": 代码, "intent": dict, "path": 文件路径, "_mutated": False}
-    仅收 status==PENDING 且意向日 < today_str 的条目；今日/未来文件不动（主流程管理）。
+    默认只收 status==PENDING 且意向日 < today_str 的条目（今日/未来文件归主流程管理）。
+
+    include_today=True（2026-12-08 新增）：额外纳入**今日文件**里的「人类判断动作」
+    （plan_action / force_stop / STOP_LOSS / PLAN_UNCONDITIONAL / TAKE_PROFIT）。
+    这类条目不由当日信号流程重排队，信号不触发就永远进不了 index →
+    意向文件里躺着 PENDING 却 0 成交（12-08 实测 600584/002335 两条
+    PLAN_UNCONDITIONAL 停摆）。普通当日排队信号仍由 run_portfolio_scan 的
+    intents_buf 管理，不在此重复纳入。
     """
     index = {}
     if not os.path.isdir(INTENTS_DIR):
@@ -178,7 +197,10 @@ def load_pending_intents(today_str: str) -> dict:
     for fp in sorted(glob.glob(os.path.join(INTENTS_DIR, "*_intents.json"))):
         idate = os.path.basename(fp).replace("_intents.json", "")
         d = _parse_date(idate)
-        if d is None or d >= today_dt:
+        if d is None:
+            continue
+        _is_today = include_today and d == today_dt
+        if d > today_dt or (d == today_dt and not _is_today):
             continue
         try:
             with open(fp, "r", encoding="utf-8") as f:
@@ -190,6 +212,8 @@ def load_pending_intents(today_str: str) -> dict:
             continue
         for sym, intent in data.items():
             if not isinstance(intent, dict) or intent.get("status") != "PENDING":
+                continue
+            if _is_today and not _is_human_action_intent(intent):
                 continue
             index.setdefault(sym, []).append(
                 {"date": idate, "sym": sym, "intent": intent, "path": fp, "_mutated": False}
