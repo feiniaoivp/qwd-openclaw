@@ -239,7 +239,11 @@ def notify_trades(today_str: str, messages: list, portfolio: dict) -> int:
 
 def main():
     # Cron 时间窗口守卫：防止调度器时区 bug 导致非预期时段执行
-    # 配置为 15:40，允许窗口 15:00-16:00
+    # 名义配置 15:45，允许窗口 15:00-16:00。
+    # 2026-12-08：cron 的 expr 已改为「工作日每小时触发」，由本守卫把实际执行收敛到
+    # 15:00-16:00 —— 修复「当日文件里的计划动作/强制止损意向要等 15:45 才被消费」
+    # （根因见 .learnings ERR-20261208-TodayIntentsNeverConsumed）。盘中不跑扫描：
+    # 盘中补录会把实时价当日线落缓存，污染 15:45 收盘口径与 T+1 政权章。
     now = datetime.now()
     import os
     if not (now.weekday() < 5 and dtime(15, 0) <= now.time() <= dtime(16, 0)) and not os.getenv("FORCE_RUN"):
