@@ -1236,12 +1236,26 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
             return "BUY", f"{bucket_emoji} **{pos['name']}({dt}) 买入**\n价格 ¥{price:.2f} | {shares}股({bucket}) | 理由: {signal['reason']}{fib_str}"
 
     elif action == "卖出" and pos["position"]:
+        # ── 计划无条件减仓（2026-12-07）：显式股数优先于斐波分批止盈 ──
+        # plan_intents.py 把「减 200」翻译成意向时带 plan_shares=200，消费腿拆包成
+        # partial_sell_shares；此分支必须在 fib_targets 检查之前，否则 58.5 > 1.272
+        # 会被截成「斐波止盈 1.272 (50%)」= 卖 100 股（12-07 隔离回测实测）。
+        _plan_sh = signal.get("partial_sell_shares") if signal.get("plan_action") else None
+        _plan_sell = 0
+        if _plan_sh:
+            _want = int(_plan_sh)
+            _hold = int(pos.get("shares") or 0)
+            _plan_sell = min(_want, _hold) if _want > 0 else _hold
+            _plan_sell = int(_plan_sell / 100) * 100 if _plan_sell < _hold else _hold
+            if _plan_sell <= 0:
+                print(f"⚠️ 计划减仓 {pos['name']}({dt}) 可卖股数不足（{_plan_sell}/{_hold}），不成交")
+                return None, None
         # ── 斐波那契止盈触发检查（D1: 分批止盈模式 B）──
         # 🔴 强制止损例外（2026-12-06）：止损是终局动作，禁止被「分批止盈」切成 30%/50%
         # 否则剩余仓位留在场上、_stop 又已复位 → 止损失效且无人知（本次 000708 即 0 成交的邻类风险）
         fib_targets = pos.get("fib_targets", {})
         tp_hit = None
-        if fib_targets and not signal.get("force_stop"):
+        if fib_targets and not signal.get("force_stop") and not signal.get("partial_sell_shares"):
             # 分批比例：1.0=30%, 1.272=50%, 1.618=50%, 2.618=20%（累计150%，按比例卖出）
             # 实际实现：按顺序检查，触及即按对应比例卖出
             tp_ratios = [("1.0", 0.30), ("1.272", 0.50), ("1.618", 0.50), ("2.618", 0.20)]
@@ -1303,25 +1317,33 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
 
         slip_sell = calc_slippage(price, atr=pos.get("_last_atr"),
                                   day_amount=pos.get("_last_amount"),
-                                  order_value=pos["shares"] * price)
-        sell_value = pos["shares"] * price * (1 - slip_sell)
+                                  order_value=(_plan_sell or pos["shares"]) * price)
+        _sell_sh = _plan_sell or pos["shares"]
+        sell_value = _sell_sh * price * (1 - slip_sell)
         fee = sell_value * COMMISSION
         net = sell_value - fee
-        cost_basis = pos["shares"] * pos["entry_price"] * (1 + pos.get("entry_slippage", SLIPPAGE))
+        cost_basis = _sell_sh * pos["entry_price"] * (1 + pos.get("entry_slippage", SLIPPAGE))
         pnl = net - cost_basis
         # 记录本次平仓明细（供回测单笔盈亏统计使用）
-        pos["_last_sell_shares"] = pos["shares"]
+        pos["_last_sell_shares"] = _sell_sh
         pos["_last_sell_entry"] = pos["entry_price"]
         pos["cash"] += net
         pos["total_pl"] += pnl
-        pos["shares"] = 0
-        pos["position"] = False
+        pos["shares"] -= _sell_sh
+        if pos["shares"] == 0:
+            pos["position"] = False
         # 平仓即清空软状态（2026-10-22 第五轮，缘起 10-21 深究发现 E）：
         # entry_* 只描述「当前持仓」，空仓后残留旧值属软状态污染；
         # 平仓明细已存入 _last_sell_entry/_last_sell_shares（上行），
         # 单笔盈亏统计不受影响；买侧路径会重新赋值，新建仓无影响。
-        pos["entry_price"] = 0.0
-        pos["entry_date"] = None
+        # 2026-12-07：部分减仓时不得清空 entry_*（否则剩余仓位成本归零 → 浮盈亏/止损基准全错）
+        if not pos["position"]:
+            # 清仓同步清理 fib 分批标记（2026-12-07）：否则下次建仓沿用到旧高点标记，
+            # 新仓在第一档止盈位「已触发过」→ 静默跳过止盈
+            for _k in [k for k in pos if str(k).startswith("_tp_hit_")]:
+                pos.pop(_k, None)
+            pos["entry_price"] = 0.0
+            pos["entry_date"] = None
         pos["trade_count"] += 1
         pos["_buy_streak"] = 0
         pos["_last_action"] = action
@@ -1344,16 +1366,20 @@ def execute_trade(pos: Dict, signal: Dict, dt: str, strategy: str,
             # 激进模式(2026-11-03): 止损冷却期可配置（默认仍15天）
             RiskGuard.record_stop_loss_cooldown(pos, cooldown_days=int(_AGGR_CFG.get("stop_cooldown_days", 15)))
         
-        append_trade({"date": dt, "symbol": pos["_symbol"], "name": pos["name"],
+        _trade_rec = {"date": dt, "symbol": pos["_symbol"], "name": pos["name"],
                       "action": "SELL", "price": price,
                       # 2026-11-03 修复：卖出 shares 恒 0 → 台账无法重建持仓史；
                       # 实际股数已存于 _last_sell_shares（本函数上文）
                       "shares": pos.get("_last_sell_shares", 0),
                       "pnl": pnl, "pnl_pct": round((pnl / cost_basis) * 100, 2) if cost_basis else 0.0,
-                      "strategy": strategy,
-                      # 强制止损留痕（2026-12-06）：台账可区分「程序止损」与策略卖出
-                      **({"reason": signal.get("reason") or FORCE_STOP_REASON}
-                         if signal.get("force_stop") else {})})
+                      "strategy": strategy}
+        # 计划无条件减仓留痕（2026-12-07）：台账可区分「计划驱动」「程序止损」「策略卖出」
+        if signal.get("plan_action"):
+            _trade_rec["reason"] = signal.get("reason") or "计划无条件减仓"
+        # 强制止损留痕（2026-12-06）：台账可区分「程序止损」与策略卖出
+        _trade_rec.update({"reason": signal.get("reason") or FORCE_STOP_REASON}
+                          if signal.get("force_stop") else {})
+        append_trade(_trade_rec)
         pnl_pct = round((pnl / cost_basis) * 100, 2) if cost_basis else 0
         emoji = "🟢" if pnl > 0 else "🔴"
         return "SELL", f"{emoji} **{pos['name']}({dt}) 卖出**\n价格 ¥{price:.2f} | 盈亏 {pnl_pct:+.2f}% | 理由: {signal['reason']}"

@@ -244,7 +244,12 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
     max_age = int(ctx.get("max_age_days") or _max_age_days())
     # 🔴 2026-12-06：强制止损意向不受 TTL 约束（否则 _stop 排队后 T+N 过期 →
     # 「拦截永不成交、止损意图丢失」，比不拦更危险）。止损是风控终局动作，只有成交/仓位消失才终结。
-    _is_force_stop_intent = bool(intent.get("force_stop")) or intent.get("type") == "STOP_LOSS"
+    # 2026-12-07：计划无条件卖（PLAN_UNCONDITIONAL）同样豁免 TTL——人类判断不因延迟失效，
+    # 否则「清仓」意向 5 天后静默过期 = 又一个「计划写了没人管」。
+    _is_force_stop_intent = (bool(intent.get("force_stop"))
+                             or intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL"))
+    if intent.get("plan_action") and intent.get("action") == "卖出":
+        _is_force_stop_intent = True
     if _is_force_stop_intent and intent.get("action") == "卖出":
         # 注意：这里不能要求 pos.get("position")——再武装路径依赖「持仓已空则已成交」
         # 来终止意向；若此处置 EXPIRED，止损会在次日开盘前凭空消失。
@@ -303,6 +308,26 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         print(f"📨→⛔ [auto-exec] {name}({sym}) 意向被人工计划禁{_act_plan}拦截")
         return None, None
 
+    # 计划无条件动作（2026-12-07）：plan_intents.py 生成，带 plan_action 章。
+    # 卖出侧走 force_stop 通道（跳过 fib 分批止盈，否则「减 200」会被截成 50%），
+    # 但股数用计划指定值，不是全仓；用 plan_shares 覆盖，交由 execute_trade 的
+    # partial_sell_shares 处理；计划未写股数 = 清仓。
+    _is_plan_exit = bool(intent.get("plan_action")) and intent.get("action") == "卖出"
+    if _is_plan_exit and pos.get("position"):
+        _ps = intent.get("plan_shares")
+        if _ps:
+            # 计划指定股数 → 用 partial 通道，不走 force_stop 全仓口径
+            intent.pop("force_stop", None)
+            intent["type"] = "PLAN_UNCONDITIONAL"
+            _is_force_stop_intent = False
+        else:
+            # 2026-12-07 修：计划未写股数 = 清仓，必须走全仓口径。
+            # 否则 signal 只带 plan_action=True 而无 partial_sell_shares →
+            # execute_trade 普通分支被 fib_targets 截成「斐波止盈 1.272 (50%)」只卖一半
+            # （12-07 隔离回测实证：600570 清仓 → SELL 500 @21.82 斐波止盈，剩 500 股）。
+            intent["force_stop"] = True
+            _is_force_stop_intent = True
+
     gap_txt = f", gap {gap_pct:+.2%}" if gap_pct is not None else ""
     fill_signal = {
         "action": intent.get("action"),
@@ -315,6 +340,11 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         "_symbol": sym,
         "name": name,
     }
+    if _is_plan_exit:
+        # 计划部分卖出：显式股数交给 execute_trade，绕过 fib 分批
+        if intent.get("plan_shares"):
+            fill_signal["partial_sell_shares"] = int(intent["plan_shares"])
+        fill_signal["plan_action"] = True
     if _is_force_stop_intent:
         # 传递到 execute_trade：跳过斐波分批、全仓卖出、成交后复位 pos["_stop"]
         fill_signal["force_stop"] = True
