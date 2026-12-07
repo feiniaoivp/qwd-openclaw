@@ -111,9 +111,28 @@ def signal_strength(raw_signal):
 
 
 def blocked_cases(audit_entries, date_str):
-    """被拦截信号 → 失败案例"""
+    """被拦截信号 → 失败案例；ADVISE 放行 → 观察轨案例"""
     cases = []
     for e in audit_entries:
+        # [2026-12-07 迭代] advise 放行单独立案（type=advise_signal）：
+        # guards.tier=ADVISE(...) 且最终放行，供后续 horizon 评估「放行是否正确」
+        tier_guard = (e.get("guards") or {}).get("tier") or ""
+        if isinstance(tier_guard, str) and tier_guard.startswith("ADVISE") \
+                and e.get("raw_action") == "卖出" and e.get("status") != "HOLD":
+            sig = load_signal(date_str, e["symbol"])
+            cases.append({
+                "type": "advise_signal",
+                "symbol": e["symbol"], "name": e.get("name"),
+                "strategy": e.get("strategy"),
+                "raw_action": e.get("raw_action"),
+                "advise_guard": tier_guard,
+                "final_action": e.get("final_action"),
+                "position_tier": e.get("position_tier") or e.get("tier"),
+                "signal": signal_strength(sig),
+                "regime": e.get("regime", {}),
+                "timestamp": e.get("timestamp"),
+            })
+            continue
         if e.get("status") != "HOLD":
             continue
         if e.get("raw_action") not in ("买入", "卖出"):

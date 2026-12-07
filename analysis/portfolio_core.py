@@ -810,10 +810,20 @@ def signal_kdj_cci(df: pd.DataFrame) -> Dict:
     if cpi < 20 and j_cross_up:
         action, reason = "买入", f"CCI低位({cpi:.0f}%)+KDJ金叉 K={float(k.iloc[-1]):.1f} 止损¥{_compute_atr_stop(price, atr_val):.2f}"
     elif cpi > 80 or j_cross_down:
+        # [2026-12-07 对齐 adaptive_dual 2026-08-18 修复#1] 弱策略卖出二次确认：
+        # 卖出需 EMA12<EMA26（趋势向下）确认；CCI高位单独触发但趋势未转下 → 降级持有。
+        # 实证：16 案 tier 拦截 reason 全部含「CCI高位」（13 纯 CCI高位、0 纯KDJ死叉），
+        # guard_effectiveness T+3/T+5 净成本 +0.54/+0.71 —— 动量最强时做空 = 系统性过早卖。
+        ema12_v = float(ta.ema(df["close"], length=12).iloc[-1])
+        ema26_v = float(ta.ema(df["close"], length=26).iloc[-1])
+        trend_down_confirm = ema12_v < ema26_v
         reasons = []
         if cpi > 80: reasons.append(f"CCI高位({cpi:.0f}%)")
         if j_cross_down: reasons.append("KDJ死叉")
-        action, reason = "卖出", " | ".join(reasons)
+        if not trend_down_confirm:
+            action, reason = "持有", " / ".join(reasons) + f" 但EMA未转下(EMA12 {ema12_v:.2f}≥EMA26 {ema26_v:.2f})，弱策略观望，需二次确认"
+        else:
+            action, reason = "卖出", " | ".join(reasons)
     return {"action": action, "reason": reason, "price": price,
             "key_indicators": f"CCI_pct={cpi:.0f}% K={float(k.iloc[-1]):.1f} J={float(j.iloc[-1]):.1f}",
             "atr": atr_val, "atr_stop": _compute_atr_stop(price, atr_val),
@@ -1858,7 +1868,15 @@ def run_portfolio_scan(
         # 1. Tier Filter
         sig_before = signal.copy()
         signal = _apply_tier_filter(signal, pos, tier)
-        audit_entry["guards"]["tier"] = "OK" if signal["action"] == sig_before["action"] else f"BLOCK({sig_before['action']}->{signal['action']})"
+        if signal["action"] == sig_before["action"]:
+            # [2026-12-07 迭代] advise 放行也留痕（guards.tier=ADVISE），
+            # 否则观察轨永不入审计账，策略表无数据可迭代
+            audit_entry["guards"]["tier"] = (
+                "ADVISE(" + str(signal.get("tier1_advise") or "") + ")"
+                if signal.get("tier1_advise") else "OK"
+            )
+        else:
+            audit_entry["guards"]["tier"] = f"BLOCK({sig_before['action']}->{signal['action']})"
         
         # 2. RiskGuard Overrides
         sig_before = signal.copy()

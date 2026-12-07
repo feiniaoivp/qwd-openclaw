@@ -122,7 +122,17 @@ def load_cases():
                 e = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if e.get("type") != "blocked_signal":
+            if e.get("type") not in ("blocked_signal", "advise_signal"):
+                continue
+            if e.get("type") == "advise_signal":
+                # [2026-12-07 迭代] advise 观察轨：guards.tier=ADVISE，语义与「卖出被拦」相反——
+                # 卖出已放行，excess>0 = 卖出跑赢持有 = advise 对
+                cases.append({
+                    "date": e.get("date"), "symbol": e.get("symbol"), "name": e.get("name"),
+                    "action": "卖出", "strategy": e.get("strategy"),
+                    "guard": "tier_advise", "price": (e.get("signal") or {}).get("price"),
+                    "position_tier": e.get("position_tier"),
+                })
                 continue
             guards = e.get("blocked_by") or {}
             primary = sorted(guards.keys())[0] if guards else "unknown"
