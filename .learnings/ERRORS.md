@@ -1644,3 +1644,17 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - 修复: 新增 `scripts/logic_audit_board_render.py` —— 单次读共享 JSON、分两段（§1 EA / §2 审计）全量渲染，幂等；`logic_audit_guard.render_board` 调用处改为调用该渲染器（失败才回退单源）。EA 侧后跑也会自然收敛（渲染器读的是完整 JSON）。
 - 校验: `logic_audit_board_render.py --check` 返回 OK；guard 跑完后看板仍 11 条 SFT。
 - 反思: 同一产物多写者 + 各自过滤 = 静默互相擦除。统一 schema 只解决了 JSON，没解决视图。以后任何「共享数据 + 多生产者」的产物，渲染必须单点全量。
+
+## ERR-20261208-TodayIntentsNeverConsumed
+
+- 日期: 2026-12-08
+- 现象: 12-07 夜 `plan_intents.py` 生成 `2026-12-08_intents.json` 两条 `PLAN_UNCONDITIONAL` 卖出（600584 减 200 / 002335 减 400，force_stop=true），跑到 12-08 收盘仍是 `PENDING`，0 成交。e2e 直接传真实文件也是 `CONSUME 600584 None`。
+- 根因（两层）:
+  1. `load_pending_intents(today_str)` 按设计跳过 `d >= today_dt`（当日文件归 `run_portfolio_scan` 的内存 `intents_buf` 管）。但 `intents_buf` 只装**当日新触发信号**——计划动作/强制止损若当天信号不再触发，就永远不会进 index → 意向文件躺着 PENDING 无人消费。实测 `load("2026-12-08")→{}`，`load("2026-12-09")→{600584,002335}`，但这些是「执行日=T+1」意向，12-09 再加载已过期于当日开盘窗口。
+  2. 修 include_today 后出现第二层：index 在消费时改写状态，但落盘走 `intents_buf` 整体覆盖文件 → 已成交/已取消的意向被预载的旧 PENDING 盖回（当日重跑必现）。flush 段同样会用内存旧 `_PENDING_INDEX` 覆盖同一路径文件。
+- 修复（83d62f4）:
+  - `load_pending_intents(today_str, include_today=False)` + `_is_human_action_intent()`：只对今日文件纳入 plan_action/force_stop/STOP_LOSS/PLAN_UNCONDITIONAL/TAKE_PROFIT，普通当日后排信号不动。
+  - `_PENDING_INDEX` 走 `include_today=True`。
+  - 落盘前合并 index 中 `_mutated` 的当日条目回 `intents_buf`；flush 剔除 `path == intents_path` 条目。
+- 校验: `test_auto_executor_e2e.py` 7 场景全绿（生产文件 sha256 零变化）；include_today 三态单测（历史/含今日/次日）符合预期；合并+flush 链路单测 merged=2 且 flush 后仍 FILLED_UNVERIFIED；真实意向文件 e2e 两腿成交（500→300 / 1200→800，成本保留）。
+- 教训: ① 「按设计跳过」与「有人消费」是两件事——任何 skip 分支都要能回答「谁接手」；② 内存 index 改写 + 另一个 buffer 整文件落盘 = 状态回档温床，消费腿与落盘腿必须共享同一份真值或显式合并；③ 同一路径被两条 flush 路径写（主流程落盘 + 历史回写）必须显式分工。
