@@ -1658,3 +1658,13 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
   - 落盘前合并 index 中 `_mutated` 的当日条目回 `intents_buf`；flush 剔除 `path == intents_path` 条目。
 - 校验: `test_auto_executor_e2e.py` 7 场景全绿（生产文件 sha256 零变化）；include_today 三态单测（历史/含今日/次日）符合预期；合并+flush 链路单测 merged=2 且 flush 后仍 FILLED_UNVERIFIED；真实意向文件 e2e 两腿成交（500→300 / 1200→800，成本保留）。
 - 教训: ① 「按设计跳过」与「有人消费」是两件事——任何 skip 分支都要能回答「谁接手」；② 内存 index 改写 + 另一个 buffer 整文件落盘 = 状态回档温床，消费腿与落盘腿必须共享同一份真值或显式合并；③ 同一路径被两条 flush 路径写（主流程落盘 + 历史回写）必须显式分工。
+
+## ERR-20261208-IntentsConsumeAtCloseNotOpen
+
+- 日期: 2026-12-08
+- 现象: 修好 `include_today` 后仍不成交——`portfolio-sim-daily` 一天只在 15:45 跑一次扫描，意向「T+1 开盘执行」实际消费时点是 T+1 15:45（收盘后，取当日收盘价），名不副实。
+- 尝试与放弃: 加 `--intent-sweep` 盘中模式（09:45-14:55，跳过补录腿、不落 regime），代码写完跑通但**回滚**：盘中跑 `prepare_regime_t1` 会把 `data/regime_t1_config.json` 的 signal_date 提前、污染次日仓位上限口径；补录腿在盘中会把实时价当日线写进缓存，污染当日收盘口径；且 10 分钟一次全池扫描成本高。判定风险 > 收益。
+- 采用方案: cron `b954c808` 改为 `0,15,30,45 15 * * 1-5`（15 点起 4 次），脚本内 15:00-16:00 窗口守卫收敛，首次执行落 15:00-15:15 —— 消费仍在收盘后、口径不变，但不再依赖单次 15:45 触发的运气（该 job 若失败一次，意向要多等一天）。
+- 校验: `cron get` 复核 expr/delivery.mode=none/enabled=true/next 12-08 15:00；门禁 4 项 RC=0；`test_auto_executor_e2e.py` 7 场景全绿。
+- 副作用处理: 夜间 FORCE_RUN 测试生成的 `2026-12-08_portfolio_sim.md` / `_plan_execution.md` 已改名为 `*.tmpnight-polluted` 隔离；`data/regime_t1_config.json` 已 `git checkout` 复原（该文件实际路径 `data/runtime/` 与 `data/` 双写，本次只污染了 `data/`）。
+- 教训: ① 「意向有加载」≠「意向被执行」——要一路追到**谁在什么时刻调 consume**，链路终点是调度；② 盘中补扫不是收盘扫描的廉价替身（数据口径 + 派生配置都会被污染），宁可用窗口收敛改调度时刻；③ 夜里用 FORCE_RUN 跑生产入口等于写真账本，必须先 md5 基线 + 事后核对 + 产物改名隔离。
