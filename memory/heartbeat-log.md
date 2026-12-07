@@ -485,3 +485,14 @@
 - **本轮实质发现（待修 #9）**：`intraday-watch-1207`(3c6e4fdf) 的 cron command 仍是裸 `close_scan_v2.py --intraday > /tmp/iw_cron_last.json`，**没接线** 12-07 已落库的 `scripts/intraday_watch_1207.sh`（exec 重定向 + scan_rc/appended 计数）。后果：① 今日 09:00 后每 10 分钟会无日志跑一次，待修#6 的可诊断性只存在于脚本文件、不在生产路径；② `data/runtime/intraday_watch_20261207.jsonl` 已硬编码 1207 日期，明日 eod 若沿用会错读。
 - `auto_executor --verify --dry-run` = checked 0（12-08 意向尚无 UNVERIFIED 单），符合预期。
 - 待修 6 项不变；#8 close_scan 陈旧价待 12-08 18:36 收盘首扫实证。凌晨静默窗，不推送。
+
+## 03:48 心跳-main（2026-12-08 周二凌晨，非交易时段）
+
+- **本轮动作：待修 #9 闭环**（12-08 03:18 发现，今日 09:00 前必须处置，否则盘中每 10 分钟无日志盲跑）。
+  - 新增 `scripts/intraday_watch_cron.sh`（单轮版），cron `intraday-watch-1207`(3c6e4fdf) command 由裸 `close_scan_v2.py --intraday > /tmp/...` 改指该脚本 → 日志/台账真正上生产路径：`data/runtime/intraday_watch_<date>.jsonl` + `logs/intraday_watch_<date>.log`（按当日日期，不再写死 1207）。
+  - `scripts/intraday_watch_1207.sh` 同步改单轮（原 `while true + sleep 600` 长驻在 cron 下会重复起循环），保留时段守卫。
+  - 实测：窗口外静默 exit 0；强制窗口内跑 rc=0，jsonl 1 行、scan_rc=0、er 0 字节；snapshot 路径产出 `intraday_watch_cron_<date>_<HHMM>.json`（与原 eod 消费者格式一致，raw scan dict）。
+  - **顺带发现真实污染**：`close_scan_v2.evaluate_strategy_alerts` 直写 `data/intraday_alert_state.json`，绕过 `intraday_alert.py` 的跨日重置 → 03:51 夜间探测把 date 改成 2026-12-08 并重写 fired，覆盖 21 条历史去重记忆。已从 `.bak` 复原（date 2026-12-07 / 21 条，与备份逐字段一致）；并验证 12-08 首次推送会按跨日重置清零（load_state 实测 date=2026-12-08 fired=0），开盘推送不受影响。cron 新路径不再触碰该文件。
+  - commit `7b5c4f4` 已推 origin/main。
+- cron 87 job：error 1 = blogwatcher-health-check 03:05（ce=1，RC=1 瞬时，04:05 自然复跑观察）；overdue 0。
+- 待修 #8 close_scan 陈旧价待 12-08 18:36 收盘首扫实证；其余 5 项不变。
