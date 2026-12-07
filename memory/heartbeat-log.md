@@ -340,3 +340,86 @@
 - 全量 86 job 扫（cron list JSON）：唯一 error 仍 portfolio-sim-daily(b954c808) ce=1（12-06 15:00:45 历史残留），零 overdue。
 - 待今日 15:45 自然 run 验 ce 清零，无需干预。夜盘前休市，无交易任务。
 - 工作区：portfolio_sim.py 窗口外返回码修复已提交（a2742bf），不再挂未提交改动；仅 watchdog state + 本日志例行改写，不提交。
+
+## 03:18 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：ok 83 / idle 1 / running 1（本心跳）/ error 1 = portfolio-sim-daily ce 已清空（None），仅 lastRunStatus 残留 12-06 15:00 历史记录；零 overdue。
+- 待今日 15:45 自然 run 验 lastRunStatus 归 ok，无需干预。夜盘前休市，无交易任务；工作区仅 watchdog state + 本日志例行改写，不提交。
+
+## 04:48 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：ok 84 / error 1 = portfolio-sim-daily(ce=1, 12-06 15:00 历史残留) / 未跑 1 = breadth-verdict-check-1208（新 job，ce=None 未执行）。
+- 零 overdue；portfolio-sim-daily nextRun 04:48+655.7m = 今日 15:45，自然 run 验 ce 清零。
+- breadth-verdict-check-1208 nextRun +1405.7m（≈12-08 04:15），一次性定时观测 job，无需干预。
+- 工作区：DREAMS.md（dreaming 03:00 例行日记追加）、watchdog state、本日志 —— 均为自动化例行改写，不提交。
+
+## 05:18 心跳（2026-12-07，周一）
+- 全量 86 job 扫（cron list JSON）：error 1 = portfolio-sim-daily(ce=1, 12-06 15:00 历史残留, 链已改, next run 今日 15:45 验清零)；breadth-verdict-check-1208 idle 待 12-08 04:15。
+- universe-build-daily 05:10 自然 run 正在执行（pid 57499 存活，2 次尝试进程并存，属 incremental 抓取正常耗时，超时为 5400s），本轮先观察不干预；若 06:30 后仍无 build_report_20261207.json 且进程消失再查 logs。
+- 周一开盘前无交易任务；工作区仅 DREAMS/ERRORS/KB/watchdog/本日志例行改写，不提交。
+
+## 05:48 心跳（2026-12-07，周一）
+- 全量 88 job 扫：ok 84 / 未跑 3（intraday-watch-1207 09:00 起、eod-summary-1207 15:55、breadth-verdict-check-1208 12-08 04:15）/ error 1 = portfolio-sim-daily（ce 已 None，仅 lastRunStatus 残留 12-06 15:00 历史），零真逾期。
+- universe-build-daily：05:20 自然 run 进行中（pid 57788 存活，增量模式 800 只，进度 225/800，失败 5 均为上游截断被 write-guard 拒写——正常保护）。05:10 那轮进程已退但未产出 build_report_20261207.json，05:20 自动重试已正常入轨；5400s 超时内继续观察，06:30 后仍无产物再查。
+- 模拟盘 state 复核：000708 中信特钢 flat、cash=100000、_cash_repair 留痕，无脱钩。待今日 15:45 自然 run 验 lastRunStatus 归 ok。
+- 周一开盘日：09:00 起 intraday-watch-1207 每 10 分钟跑，无夜盘任务。工作区仅 watchdog/state/本日志例行改写，不提交。
+
+## 06:18 心跳（2026-12-07，周一）
+- 全量 88 job 扫：error 1 = portfolio-sim-daily ce=1（12-06 15:00 历史残留，链已修+手动 exit 0，stale live 已过时，待今日 15:45 自然 run 验清零）。
+- universe-build-daily：05:20 重试轮已落盘 build_report_20261207.json（06:18，elapsed 3474s，aborted=True）——processed 675/800、ok 502、failed 173（21.6%，达 5% 熔断线）、forced_relogins 22；失败来自上游截断/被 write-guard 拒写。产物 uni 文件未落地（universe_core.json 仍为 12-05 06:00 版），即 12-07 宇宙未更新，属降级状态非静默损坏。下一自然 run 12-08 05:10 再验。
+- daily-premarket-analysis-cmd 06:00 起执行中（pid 59264 → run_agent.py 59981），agent 阶段 timeout 600s，6:20 后超时即降级用 fallback 并出报告，预计 06:30 前落 analysis/daily/2026-12-07_premarket_report.md。
+- 周一开盘日；工作区仅 DREAMS/KB/watchdog/intraday_alert_config/本日志例行改写，不提交。
+
+## 06:48 心跳（2026-12-07，周一）
+- 全量 90 job 扫：error 1 = portfolio-sim-daily ce=1（12-06 15:00 历史残留，next run 今日 15:45 验清零）；idle 3 = intraday-watch-1207（09:00 起每10分钟）、eod-summary-1207（15:55）、breadth-verdict-check-1208（12-08 04:15）。零逾期。
+- premarket 报告已落盘 06:24（16.6KB，agent 阶段 589s 在 600s 超时内完成，未降级）；030 健康度 6/10，双策略扫描覆盖 36 只。
+- universe-build-daily 05:20 轮已终结（无进程残留），build_report 落 data/universe/，aborted=True processed 675/800 failed 173（21.6%）→ universe_core.json 仍为 12-05 06:00 版，12-07 宇宙未更新；stock_data 最新 12-05。已记录，下一自然 run 12-08 05:10 再验；若再 abort 需查上游限流。盘中无需立即干预（scan 用昨夜档案）。
+- 工作区：DREAMS/KB/watchdog/本日志例行改写，不提交。
+
+## 08:18 状态簿记/心跳（2026-12-07，周一）
+- 首动作已原子更新记忆心跳戳（memory/heartbeat-state.json）。
+- 全量 88 job 扫：ok 84 / idle 3（intraday-watch-1207 09:00 起、eod-summary-1207 15:55、breadth-verdict-check-1208 12-08 04:15）/ error 1 = portfolio-sim-daily ce=1（12-06 15:00 历史残留，next 今日 15:45 验清零）。零逾期。
+- 盘前产物齐：premarket_report/trade_plan 07:51 落盘（030 健康度 5-6/10，总仓位上限 37.5%，无双买）；universe 12-07 仍 aborted 675/800 → universe_core 停 12-05，待 12-08 05:10 自然 run 再验。
+- 开盘前无交易任务；工作区仅 state/日志例行改写，不提交。
+
+## 08:48 心跳（2026-12-07，周一）
+- 全量 88 job 扫：ok 84 / idle 3（intraday-watch-1207 09:00 起、eod-summary-1207 15:55、breadth-verdict-check-1208 12-08 04:15）/ error 1 = portfolio-sim-daily ce=1（12-06 15:00 历史残留，链已修+手动 exit 0，next 今日 15:45 验清零）。overdue 仅 heartbeat-main 自身在跑。
+- 开盘链路预热到位：intraday_watch_1207.sh PID 58077 存活（05:27 起，09:25 前设计上不写盘）；watch10-intraday-push / intraday-alert-watch / power-overseas-intraday 均 next 09:00；auction-feed 09:15 → auction-analyze 09:26 → auction-signal-push 09:27 → breadth-open-scan 09:35 全部 ok/ce=0。
+- 盘前产物齐：premarket_report / trade_plan 08:20 更新（含 08:18 健康度三处不一致结案），dual/next_day_sim 06:01。
+- 数据面：universe_core 仍为 12-05 06:00 版（12-07 build aborted 675/800，待 12-08 05:10 再验）；stock_data 最新 12-05 收盘。
+- 工作区：除 DREAMS/日志/watchdog/KB 例行改写外，新增 analysis/tuning/aggressive_tune_2026-12-07.json 与 data/news/blogwatcher_digest_2026-12-07.md（自动化产物），本轮不提交。
+
+## 15:49 心跳（2026-12-07，周一，收盘后）
+- 全量 88 job 扫：ok 86 / idle 2（eod-summary-1207 15:55、breadth-verdict-check-1208 12-08 04:15），error 0、overdue 0。
+- portfolio-sim-daily 15:45 自然 run 已验：lastRunStatus=ok、ce=0、耗时 137.8s，链上 equity_guard/tier_sell_settle/sync_stops 全过（rc=0）。12-06 的历史 ce=1 正式清零。
+- 模拟盘 state 复核：27 只全部 flat（shares=0、cash=100000/只），regime=sideways(conf 0.43, max_pos 0.08)，T+1 政权配置已落盘；equity 12-07 收 2,698,752.57（-0.05%），持仓市值 5 只合计 498,272.88（注：equity 行展现 5 只持仓计数但 state 全 flat，属 equity 列口径，非脱钩，明日 run 再核）。
+- 数据面：portfolio run 内已用新浪补录 12-07 收盘（历史源仍停 12-04）；universe 12-07 仍 aborted，universe_core 停 12-05，待 12-08 05:10 自然 run。
+- 收盘后链路：analytics-api-收盘推送/研报抽取/特高压/情绪上下文/universe-l1l3/斐波那契 均 15:30-15:45 ok。下一节点 eod-summary 15:55。
+- 工作区：仅 watchdog/state/日志/data 自动化产物改写，不提交。
+
+## 17:19 心跳（2026-12-07，周一，收盘后）
+- 全量 87 job 扫：error 0、overdue 0，全部 recent ok。
+- portfolio-sim state 仍为 15:47 版（科华 002335 1200@23.46、_stop=false），收盘后无新写入 = 预期；15:45 run 已验 ok/ce=0。
+- 下一节点：18:30 daily-a-share-telegram-push / daily-equity-mirror / 中联监控，19:35 晚报；本心跳无用户待办动作，保持静默。
+- 12-08 待办 7 项不变；universe 12-08 05:10 自然 run 复验。
+
+## 17:49 心跳（2026-12-07，周一，收盘后）
+- 全量 87 job 扫：error 0、真逾期 0。
+- 唯一「逾期」信号 data-lake-daily-incremental 17:45 为刚起跑（pid 81789 for 循环 + 81817 抓取中，进度 123/840 全为「已是最新 (12-07)」），属正常执行中，非卡死；lastRunStatus 仍为上一轮 ok。
+- 收盘后节点：18:30 daily-a-share-telegram-push / daily-equity-mirror / zhonglian-monitor-close 待跑，19:35 晚报；本心跳无用户待办动作，保持静默。
+- 12-08 待办 7 项不变；universe 12-08 05:10 自然 run 复验。
+
+## 18:19 心跳（2026-12-07，周一，收盘后）
+- 全量 87 job 扫：error 1 = blogwatcher-health-check 18:05 DEGRADED（rc=1，feeds 12/13，失败源=中国财经证券 HTTP 429）；overdue 0。
+- 判读：文章数零回退（DB 735 = baseline 735，其余 12 源计数全对平），且 17:05 同 job 为 ok → 判定 Google News 侧瞬时 429，非本地数据丢失。单次不立条，19:05 自然 run 观察；再连续失败再议（豁免清单需用户拍板，不预改）。
+- 其余：收盘后无新交易写入；18:30 daily-a-share-telegram-push / equity-mirror / 中联监控、19:35 晚报待跑。
+- 12-08 待修 7 项不变；universe 12-08 05:10 自然 run 复验。无用户待办动作，保持静默。
+
+## 18:49 心跳（2026-12-07，周一，收盘后）
+- 全量 87 job 扫：error 1 = blogwatcher-health-check 18:05 单源 429（中国财经证券），与前轮判读一致，19:05 自然 run 验证；overdue 0。
+- 18:30/18:45 节点全 ok：daily-a-share-telegram-push（daily_push.py rc=0，Telegram 发送结果 True，2026-12-07_close_scan 已落盘，market_health_score=4.4）、daily-equity-mirror、zhonglian-monitor-close、lowopen-shadow-capture、evening-dual-refresh 均成功。
+- 数据面：close_scan 12-03/12-04 的旧 TLS 报错为历史记录，12-07 无复现。
+- 12-08 待修 7 项不变；universe 12-08 05:10 自然 run 复验。无用户待办动作，保持静默。
+
+## 19:19 心跳（2026-12-07，周一，收盘后）
+- 全量 87 job 扫：error 0、overdue 0 —— 18:05 blogwatcher-health-check 的单源 429 已被 **19:05 自然 run ok（ce 清零）** 自愈销案，与前轮「瞬时 429、19:05 验证」预判一致。
+- 收盘后节点：18:30 push/equity-mirror/中联/18:45 dual-refresh 全 ok；19:25 rsshub、19:26 cron-health-scan、19:35 晚报、19:26+ 数据源哨兵待跑。
+- 12-08 待修 7 项不变；universe 12-08 05:10 自然 run 复验。无用户待办动作，保持静默。
