@@ -62,6 +62,10 @@ with open(_fy, "w", encoding="utf-8") as f:
         "TESTSELL1": _pending("卖出", 10.0, "e2e 卖"),
         "TESTSTALE1": _pending("买入", 10.0, "e2e 滞后"),
         "TESTDEDUP1": _pending("买入", 10.0, "e2e dedup"),
+        # 2026-12-07：计划无条件减仓（plan_intents.py 产物形态）——带 plan_action + plan_shares
+        "TESTPLANSELL1": {**_pending("卖出", 10.0, "[计划无条件] e2e 减 200"),
+                          "plan_action": True, "plan_shares": 200, "force_stop": True,
+                          "type": "PLAN_UNCONDITIONAL", "strategy": "plan"},
     }, f, ensure_ascii=False)
 _fo = os.path.join(SANDBOX, "data", "trade_intents", old_date + "_intents.json")
 with open(_fo, "w", encoding="utf-8") as f:
@@ -88,7 +92,7 @@ _CTX = {
     "position_plan": {"buy_signal_multiplier": 1.0, "single_stock_max_amount": 100000.0},
     "max_age_days": 5,
 }
-assert set(_CTX["pending_index"].keys()) == {"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1"}, _CTX["pending_index"].keys()
+assert set(_CTX["pending_index"].keys()) == {"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1", "TESTPLANSELL1"}, _CTX["pending_index"].keys()
 
 
 def _mk_df(open_price, close_price, date_str, n=70):
@@ -110,7 +114,7 @@ def _mk_pos(sym, position=False, cash=100000.0):
     return {"name": sym, "_symbol": sym, "strategy": "macd", "bucket": "core",
             "position": position, "shares": 100 if position else 0,
             "cash": cash, "entry_price": 10.0 if position else 0.0,
-            "entry_date": yesterday if position else None, "trade_count": 0,
+            "entry_date": yesterday if position else None, "trade_count": 0, "total_pl": 0.0,
             "_last_atr": 0.2, "_last_amount": 2e7}
 
 
@@ -156,13 +160,24 @@ act5, _ = auto_executor.consume_pending_for_symbol(_CTX, "TESTDEDUP1", "测试�
 assert act5 is None
 assert _CTX["pending_index"]["TESTDEDUP1"][-1]["intent"]["status"] == "BLOCKED"
 
+# ⑤b 计划无条件减仓（PLAN_UNCONDITIONAL + plan_shares）→ 部分卖出，不被 fib 截半、不整仓清掉
+pos_plan = _mk_pos("TESTPLANSELL1", position=True)
+pos_plan["shares"] = 500  # 500 → 减 200 后应剩 300（100 股档位截断会舍成 0，故用真实手数）
+act5b, msg5b = auto_executor.consume_pending_for_symbol(
+    _CTX, "TESTPLANSELL1", "测试计划卖", pos_plan, df_today, _today, strat="plan")
+assert act5b == "SELL", (act5b, msg5b)
+assert _CTX["pending_index"]["TESTPLANSELL1"][-1]["intent"]["status"] == "FILLED"
+assert pos_plan["position"] is True and pos_plan["shares"] == 300, \
+    f"计划减 200/500 应剩 300 股，实际 shares={pos_plan.get('shares')} position={pos_plan.get('position')}"
+
 # ⑥ 回写 + 当日 .bak + 持久化断言
 auto_executor.flush_intent_updates(_CTX["pending_index"],
-                                   visited_syms={"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1"},
+                                   visited_syms={"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1", "TESTPLANSELL1"},
                                    today_str=_today)
 assert os.path.exists(_fy + ".bak-" + _today), "回写前 .bak 缺失"
 _re = json.load(open(_fy, encoding="utf-8"))
 assert _re["TESTBUY1"]["status"] == "FILLED" and _re["TESTSELL1"]["status"] == "CANCELLED"
+assert _re["TESTPLANSELL1"]["status"] == "FILLED"
 assert _re["TESTSTALE1"]["status"] == "PENDING"
 assert json.load(open(_fo, encoding="utf-8"))["TESTOLD1"]["status"] == "EXPIRED"
 
