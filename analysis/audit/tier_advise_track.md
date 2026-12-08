@@ -8,10 +8,10 @@
 
 ## 每日验证清单（15:45 与 16:15 cron 后）
 
-### 2026-12-08（新代码首跑日）
-- [ ] 15:45 后：`grep -c 'ADVISE' audit/trades_audit.jsonl` 或确认金力永磁降级持有
-- [ ] 16:15 后：`grep -c 'advise_signal' data/failure_cases/ledger.jsonl`
-- [ ] 任一为 0 且当日 kdj_cci 有卖出信号 → 排查链路断裂
+### 2026-12-08（新代码首跑日）✅ 14:5x 已验证
+- [x] 15:01 run：金力永磁 300748 raw=持有（CCI 仍 98% 高位但 EMA12 23.40≥EMA26 23.37 → 降级观望）——EMA 确认修复实盘生效
+- [x] 今日无 kdj_cci 卖出信号 → 无 ADVISE 案（非链路断裂：无触发即无案）
+- [ ] 16:15 后若 attribution 跑完：ledger 无新 advise_signal 为预期结果（无卖出触发）
 
 ### 2026-12-09 起每交易日
 - [ ] 新 advise_signal 案数（目标：滚动积累）
