@@ -517,6 +517,19 @@ rg -n 'breakpoint\(|pdb\.set_trace|debugpy\.' --type py   # 人工快速版
 
 注意：注释/docstring 里的提及不算残留（AST 扫描不误报）；`import pdb`/`post_mortem` 仅 WARN 报告不阻断。
 
+## 🔴 回测结果可信三铁律（2026-12-08 用户拍板，Jesse 框架语境/通用方法论）
+
+> **为什么强制**：三条都是「回测跑完了但结果不可信」的静默陷阱——不报错、不出警告，
+> 拿着假夏普/旧结果做策略决策。
+
+1. **改策略代码后回测必须 `--cache none`**：回测框架默认缓存策略计算结果，
+   缓存键不含代码版本 → 改了代码结果纹丝不动（假结果）。凡调参/改信号逻辑后的回测命令一律带 `--cache none`。
+2. **夏普只认 `Sharpe (daily wallet balance)` 行**，不看 `closed trades` 行：
+   多仓位重叠时 closed-trades 口径虚高（逐笔收益的方差 ≠ 资金曲线方差）。
+   本仓 `analysis/backtest_strategies.py` 的 sharpe 已是全资金曲线 mark-to-market 口径（合规，12-08 核对）。
+3. **`config.json` 不留 `timeframe` 字段**：它会静默覆盖策略自带的 timeframe 设置，
+   造成「策略写的周期」与「实际回测周期」分叉。周期设置归属策略单点，配置层不重复声明。
+
 ## 🌐 Telegram 推送网络故障兜底（2026-10-14 坐实）
 
 - api.telegram.org 直连会被 TLS 拦截（curl 60 证书域名不匹配 / SSL_ERROR_SYSCALL / curl_cffi 报 invalid library）。
