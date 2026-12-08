@@ -299,8 +299,11 @@ class FinancialDataFetcher:
         return self._router.baostock.get_daily(symbol, start_date=start_date)
 
     def get_daily_hist(self, symbol: str, name: str,
-                       start_date: str = "20250101") -> Optional[pd.DataFrame]:
-        return get_daily_hist(symbol, name, start_date)
+                       start_date: str = "20250101",
+                       asof_floor: Optional[str] = None) -> Optional[pd.DataFrame]:
+        # [2026-12-08 修复] main() 探针调用传 asof_floor（数据湖陈旧度判据），
+        # 旧包装缺参 → TypeError → 晚间全池扫描崩溃 → 降级半口径推送
+        return get_daily_hist(symbol, name, start_date, asof_floor=asof_floor)
 
 
 # ============================================================================
