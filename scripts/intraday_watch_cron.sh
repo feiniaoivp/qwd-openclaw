@@ -62,6 +62,10 @@ else
   echo "$T snapshot skipped (minute=$M, hourly only)"
 fi
 
+# 3) 盘中止损哨兵（2026-12-08 用户批准）：跌破止损线 → STOP_LOSS 意向 + _stop 置位
+#    15:00-16:00 窗口由 portfolio_sim 收盘口径强平；告警落盘 intraday_stop_alerts_*.jsonl
+python3 analysis/intraday_stop_watch.py >>"$LOG" 2>&1 || echo "$T stop_watch_rc=$?"
+
 rm -f "$TMP" "$ERR"
 echo "$T done ok"
 exit 0
