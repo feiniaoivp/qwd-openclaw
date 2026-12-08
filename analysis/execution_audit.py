@@ -102,6 +102,31 @@ def parse_dual_sells(dual_path: str) -> dict:
     return sells
 
 
+def _load_intent_status(date: str) -> dict:
+    """[2026-12-08 口径修正] 读 {date}_intents.json → {symbol: status}；缺文件/空 = {}（所有未执行买 = 无执行通道）。
+    兼容两种文件形态：list[intent] / dict[symbol→intent]。"""
+    path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception as e:
+        log.warning("意向档案解析失败 %s: %s", path, e)
+        return {}
+    items = d if isinstance(d, list) else (d.get("intents") or d.get("items") or [])
+    out = {}
+    if isinstance(d, dict) and not items:
+        # dict[symbol→intent] 形态（plan_intents 写出）
+        for sym, it in d.items():
+            if isinstance(it, dict) and it.get("status"):
+                out[str(sym)] = it.get("status")
+    for it in items if isinstance(items, list) else []:
+        if isinstance(it, dict) and it.get("symbol"):
+            out[str(it["symbol"])] = it.get("status")
+    return out
+
+
 def held_marker_from_arbitration(arbitration: list) -> dict:
     """持仓标记: stop_loss 非空 ⟺ 真实持仓（10-29 幽灵过滤后的仲裁口径）"""
     return {r.get("symbol"): r.get("stop_loss")
@@ -132,7 +157,8 @@ def audit(date: str) -> dict:
             entry["strategies"].extend(info["strategies"])
             entry["sources"].append(os.path.basename(p))
 
-    result = classify_audit(arbitration, held, day_trades, dual_sells)
+    result = classify_audit(arbitration, held, day_trades, dual_sells,
+                            intent_status_by_sym=_load_intent_status(date))
     result.update({
         "date": date,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -147,8 +173,13 @@ def audit(date: str) -> dict:
     return result
 
 
-def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: dict) -> dict:
-    """纯逻辑分类（可对抗自测）。held: {symbol: stop_loss}；dual_sells: {symbol: {name, strategies, sources}}"""
+def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: dict,
+                   intent_status_by_sym: dict = None) -> dict:
+    """纯逻辑分类（可对抗自测）。held: {symbol: stop_loss}；dual_sells: {symbol: {name, strategies, sources}}
+
+    intent_status_by_sym [2026-12-08 口径修正]: {symbol: PENDING/FILLED/FILLED_UNVERIFIED/CANCELLED/EXPIRED/None}
+    缺键 = 无意向文件或无该票意向 → 买侧未执行时标「无执行通道」而非「纪律未执行」。"""
+    intent_status_by_sym = intent_status_by_sym or {}
     executed_by_sym = {}
     for t in day_trades:
         # 冲销单不算已执行；SELL 不看 shares（平仓量不入档），BUY 需 shares>0
@@ -215,10 +246,28 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
             })
         elif act in BUY_ACTIONS and mult > 0:
             done = "BUY" in executed_by_sym.get(sym, [])
+            # [2026-12-08 口径修正] 区分三类未执行：
+            #   executed           → 已执行
+            #   intent_missing     → 无执行通道（030 买入裁决从未生成 PENDING 意向 →
+            #                        执行器根本没收到，管道缺口而非纪律问题）
+            #   blocked_by_cap     → 额度已满（总仓上限/单股上限/簇上限拦截，符合纪律）
+            #   discipline_skip    → 有意向未成交且无拦截理由 = 真纪律未执行
+            intent_status = intent_status_by_sym.get(sym)
+            if done:
+                status = "已执行"
+            elif intent_status is None:
+                status = "未执行-无执行通道"
+            elif intent_status in ("PENDING", "FILLED_UNVERIFIED", "FILLED"):
+                status = "未执行-纪律未执行" if intent_status == "PENDING" else "已执行(意向已成交)"
+            elif intent_status in ("CANCELLED", "EXPIRED"):
+                status = "未执行-意向被取消"
+            else:
+                status = "未执行-纪律未执行"
             actionable.append({
                 "kind": "buy", "symbol": sym, "name": name, "action": act,
                 "position_mult": mult, "executed": done,
-                "status": "已执行" if done else "未执行-纪律未执行",
+                "intent_status": intent_status,
+                "status": status,
                 "reason": r.get("reason", ""),
             })
         elif act in BUY_ACTIONS and mult <= 0:
@@ -246,6 +295,14 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
     n_exec = sum(1 for a in actionable if a["executed"])
     exec_rate = round(n_exec / n_actionable, 3) if n_actionable else None
 
+    # [2026-12-08 口径修正] 非纪律类未执行不计入执行率分母：
+    #   无执行通道（管道缺口）/ 意向被取消（上游拦截） = 管道问题，不骂纪律
+    def _pipeline_gap(a):
+        return a.get("status") in ("未执行-无执行通道", "未执行-意向被取消")
+    pipeline_gaps = [a for a in actionable if not a["executed"] and _pipeline_gap(a)]
+    n_denominator = n_actionable - len(pipeline_gaps)
+    exec_rate_adj = round(n_exec / n_denominator, 3) if n_denominator else None
+
     return {
         "actionable": actionable,
         "blocked_buys": blocked_buys,
@@ -254,9 +311,15 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
         "n_actionable": n_actionable,
         "n_executed": n_exec,
         "execution_rate": exec_rate,
+        "pipeline_gaps": [{"symbol": a["symbol"], "name": a["name"], "kind": a["kind"],
+                           "status": a.get("status"), "intent_status": a.get("intent_status")}
+                          for a in pipeline_gaps],
+        "execution_rate_adjusted": exec_rate_adj,
         "verdict": ("无应执行项" if n_actionable == 0
                     else ("执行率 100% ✅" if n_exec == n_actionable
-                          else f"⚠️ 执行率 {n_exec}/{n_actionable} —— 执行率 < 100% = 无系统")),
+                          else (f"⚠️ 执行率 {n_exec}/{n_actionable} —— 执行率 < 100% = 无系统"
+                                if not pipeline_gaps
+                                else f"⚠️ 执行率 {n_exec}/{n_actionable}（其中 {len(pipeline_gaps)} 项无执行通道，管道缺口另计；纪律口径 {n_exec}/{n_denominator}）"))),
     }
 
 
@@ -303,6 +366,11 @@ def render_brief(result: dict) -> str:
             stage_s = f" 轨迹:{'>'.join(stages[-3:])}" if stages else ""
             lines.append(f"- 🟡 {t['name']}({t['symbol']}): 日报🔴卖出({','.join(t['sell_strategies'])}) "
                          f"但仲裁={t['arbitration']}{why_s}{stage_s} [{','.join(t['sources'])}]")
+        lines.append("")
+    if result.get("pipeline_gaps"):
+        lines.append(f"🔌 无执行通道（管道缺口，不计纪律执行率）: {len(result['pipeline_gaps'])} 项")
+        for g in result["pipeline_gaps"][:6]:
+            lines.append(f"  - {g['name']}({g['symbol']}): 030裁决有买入意向但未生成 PENDING 意向 → 执行器从未收到")
         lines.append("")
     if result.get("blocked_buys"):
         lines.append(f"系统拦截买入: {len(result['blocked_buys'])} 只（mult=0，不计应执行项）")
@@ -367,9 +435,15 @@ def _selftest() -> int:
     # 场景3: 卖出+无仓标记 -> 不算应执行项
     r = classify_audit([arb("000002", "乙", "卖出", 0.0, 9.9)], {"000009": 1.0}, [], dual)
     t3 = r["n_actionable"] == 0 and r["verdict"] == "无应执行项"
-    # 场景4: 买入 mult>0 未成交 -> 应执行未执行
+    # 场景4: 买入 mult>0 未成交 -> [2026-12-08 口径修正] 无意向 = 无执行通道（非纪律）
     r = classify_audit([arb("000003", "丙", "买入", 0.7)], held, [], dual)
-    t4 = r["actionable"][0]["status"] == "未执行-纪律未执行"
+    t4 = (r["actionable"][0]["status"] == "未执行-无执行通道"
+          and len(r["pipeline_gaps"]) == 1 and r["execution_rate_adjusted"] is None)
+    # 场景4b: 买入有意向 PENDING 未成交 = 真纪律未执行
+    r = classify_audit([arb("000003", "丙", "买入", 0.7)], held, [], dual,
+                       {"000003": "PENDING"})
+    t4b = (r["actionable"][0]["status"] == "未执行-纪律未执行"
+           and not r["pipeline_gaps"] and r["execution_rate_adjusted"] == 0.0)
     # 场景5: 买入 mult=0 -> 系统拦截，非应执行项
     r = classify_audit([arb("000003", "丙", "买入", 0.0)], held, [], dual)
     t5 = r["n_actionable"] == 0 and len(r["blocked_buys"]) == 1
@@ -410,7 +484,8 @@ def _selftest() -> int:
     t12 = len(r["contradictions"]) == 0
 
     cases = [("卖出已执行(零股平仓单)", t1), ("卖出未执行", t2), ("无仓标记不算应执行", t3),
-             ("买入未执行", t4), ("系统拦截透明", t5), ("日报卖出未转仲裁", t6), ("冲销单排除", t7),
+             ("买入未执行(无意向=无执行通道)", t4), ("买入PENDING未成交=纪律未执行", t4b),
+             ("系统拦截透明", t5), ("日报卖出未转仲裁", t6), ("冲销单排除", t7),
              ("透明行附原因+轨迹", t8), ("旧格式仲裁向后兼容", t9),
              ("执行器计划外买入矛盾", t10), ("计划外买入检测", t11), ("正常买入不矛盾", t12)]
     failed = [n for n, ok in cases if not ok]
