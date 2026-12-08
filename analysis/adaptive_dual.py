@@ -1550,6 +1550,18 @@ def main():
                 f.write(f"\n**💰 仓位建议**: 最大¥{pa['max_amount']:,.0f} | 方向额度¥{pa['direction_alloc']:,.0f} | 买入乘数{pa['buy_signal_multiplier']:.1f}x\n")
     print(f"📄 日报已保存: {report_path}")
 
+    # 030 买入执行接线（2026-12-08 用户批准）：仲裁落盘后自动生成 T+1 买入意向。
+    # 此前 030 买入裁决只写 JSON 无消费方 → execution_audit 0/3「纪律未执行」实为无执行通道。
+    # 失败不阻断主流程（告警可见，禁静默）：意向缺失会被次日 execution_audit 的
+    # 「未执行-无执行通道」口径暴露。
+    try:
+        from analysis.arb_intents import run as _arb_intents_run
+        _rc = _arb_intents_run(today)
+        if _rc != 0:
+            print(f"⚠️ arb_intents 接线返回 {_rc}（买入意向可能缺失，见 reports/arb_execution_{today}.md）")
+    except Exception as _e:  # noqa: BLE001 — 接线失败必须可见，不能炸掉 030 主报告
+        print(f"⚠️ arb_intents 接线异常: {_e}")
+
 
 if __name__ == "__main__":
     main()
