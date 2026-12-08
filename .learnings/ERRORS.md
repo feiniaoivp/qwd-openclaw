@@ -1623,7 +1623,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261207-PlanNotWiredToEngine（人工计划与引擎信号两套体系混写）
 
-- **Pattern-Key**: ops.intent-execution-chain-gap（家族主条：12-06 首证 / 12-07 复发定性；与 ERR-20261208-TodayIntentsNeverConsumed、ERR-20261208-IntentsConsumeAtCloseNotOpen 共享计数）| **RC**: 3 | **状态**: promoted (2026-12-08 → AGENTS.md 配套铁律「意向/计划动作按四点链路验收」)
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族主条：12-06 首证 / 12-07 复发定性；与 ERR-20261208-TodayIntentsNeverConsumed、ERR-20261208-IntentsConsumeAtCloseNotOpen、ERR-20261208-Arb030BuyNoIntentChannel 共享计数）| **RC**: 4（12-09 维护 bump：12-08 晚第 4 实证 030 买入裁决无意向通道）| **状态**: promoted (2026-12-08 → AGENTS.md 配套铁律「意向/计划动作按四点链路验收」)
 
 **现象**：12-06、12-07 连续两日「计划里的无条件减仓全部零成交」，被当成执行率空转。
 
@@ -1681,3 +1681,37 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - 校验: `cron get` 复核 expr/delivery.mode=none/enabled=true/next 12-08 15:00；门禁 4 项 RC=0；`test_auto_executor_e2e.py` 7 场景全绿。
 - 副作用处理: 夜间 FORCE_RUN 测试生成的 `2026-12-08_portfolio_sim.md` / `_plan_execution.md` 已改名为 `*.tmpnight-polluted` 隔离；`data/regime_t1_config.json` 已 `git checkout` 复原（该文件实际路径 `data/runtime/` 与 `data/` 双写，本次只污染了 `data/`）。
 - 教训: ① 「意向有加载」≠「意向被执行」——要一路追到**谁在什么时刻调 consume**，链路终点是调度；② 盘中补扫不是收盘扫描的廉价替身（数据口径 + 派生配置都会被污染），宁可用窗口收敛改调度时刻；③ 夜里用 FORCE_RUN 跑生产入口等于写真账本，必须先 md5 基线 + 事后核对 + 产物改名隔离。
+
+## ERR-20261208-Arb030BuyNoIntentChannel — 030 仲裁买入裁决从未生成意向（家族第 4 实证）
+
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族第 4 查：12-08 20:57 深究，共享计数）| **状态**: resolved（arb_intents.py 接线 b931279/878aab2 + 审计三分法 8050d3b，12 场景自测全过）
+- 日期: 2026-12-08（用户转发执行率审计 0/3 → 21:2x 结论）
+- 现象: 越秀资本/通富微电/恒力石化 3 笔 030 买入裁决（data/arbitration_2026-12-08.json，mult 0.1/0.1/0.21）**从未生成 PENDING 意向** → 执行器从未收到；execution_audit 还把这三笔计入「纪律未执行」分母，双重失真。
+- 根因: ① 030 仲裁买入裁决**没有 intent 创建腿**——plan_intents 只接人工计划（且 allow_buy=False），portfolio_core 15:xx 扫描只用自己的策略信号，与 030 仲裁无关（决策系统有动作、链路缺一腿）；② 审计口径混淆——「无执行通道」与「纪律未执行」混在一个执行率里。
+- 修复: ① 新模块 `analysis/arb_intents.py`：mult>0 买入 → T+1 PENDING 意向（type=ARB030_BUY，幂等，卖出侧不接防双写打架），接线 adaptive_dual.py 仲裁落盘后自动跑（:1558）；排队只补通道不跳门（消费端 auto_executor 自带 TTL/禁买/政权缩放/上限执法）。② execution_audit 三分法：未执行买侧拆「无执行通道」/「意向被取消」（剔出分母）与「纪律未执行」（真纪律问题），12 场景自测全过。
+- 家族注记: 与 12-06/07/08 前三查同类（决策体系有动作、四点链路缺一腿）；验收终点=成交账本（次日 15:0x consume 腿，12-09 验证点：3 笔 PENDING 应 FILLED 且 execution_audit 显 3/3）。规则已在位（AGENTS.md「意向/计划动作按四点链路验收」），不重复晋升。
+
+## ERR-20261208-WrapParamNotForwarded — 类包装漏透传新增参数 → 晚间简报降级半口径
+
+- **Pattern-Key**: api.wrapper-param-drift | **RC**: 1 | **状态**: resolved（19:12 类包装透传 asof_floor；编译+探针冒烟：12-05 floor 709 条 / 12-08 floor 正确拒旧湖拉 91 条新K线）
+- 日期: 2026-12-08 19:08（用户转发）
+- 现象: 晚 18:30「每日A股收盘推送」发的是降级半口径简报（15:35 数据）；daily_push 日志 ❌ close_scan_v2 执行失败。
+- 根因: `close_scan_v2.py:1391 main()` 探针调 `fetcher.get_daily_hist(..., asof_floor=_floor)`——模块级函数（:210）支持该参数（数据湖末根K线 ≥ spot pre_close 才可信），但 `FinancialDataFetcher.get_daily_hist` 类包装（:301）**没透传新增参数** → TypeError → returncode!=0 → 按设计走降级分支。降级推送链路本身按设计工作；asof_floor 判据也正确拒了停在 12-07 的数据湖 000157.csv——断点只有包装层这一处。
+- 教训: **模块级函数加参数 ≠ 类包装同名方法自动可用**。给取数函数新增任何参数时，必须 grep 同名包装全仓同步透传；双层签名（module func / class wrapper）必漂移，与「硬编码清单漂离单一来源」同族（同一语义两处定义迟早分叉）。
+
+## ERR-20261209-BaostockIPBlacklist — baostock 服务端按 IP 封禁（10001011 黑名单用户）
+
+- **Pattern-Key**: baostock.ip-blacklist-server-side | **RC**: 1 | **状态**: mitigated（0228ce5：2h 长退避 + data/runtime/baostock_blacklist.json 状态文件 + cron_health_check 短路；自愈观察中）
+- 日期: 2026-12-09 04:39 告警 → 04:5x 定性
+- 现象: baostock 登录报 10001011「黑名单用户」；三出口全中（家宽 en0 物理口旁路 0.2s 即回黑名单 / TUN 美国出口 / TUN 新加坡出口），raw TCP 对照确认服务端可达、应答真实——**服务端按 IP 封禁**，非 12-04 定性的「代理出口被拒」同款，也非挂死。
+- 定性: 社区实证（掘金 Baostock IP 限流教训 / zxygithub/baostock blacklist.py；Prismfy query used: "baostock 黑名单用户 10001011 登录失败" ×2 均 empty → 转内置 web_search(tavily) 命中）：匿名登录按 IP 限流，高频批量拉数触发；封数小时~24h 自愈，**封禁期继续请求可能延长**。最后成功拉数 data/stock_data/*.csv 停在 12-05 07:19 → 封禁大概率始于 12-05。
+- 止血: ① bs_session 命中 10001011 → 2h 长退避（env BAOSTOCK_BLACKLIST_COOLDOWN 可调），退避期内 ensure_login 零网络请求，判据=落盘状态文件 last_seen（不依赖进程内变量，跨 job 感知）；② cron_health_check 退避期内跳过 baostock 探测（显式 baostock_blacklist 字段 + note，不重试不误报挂死）。
+- 影响边界: 日K链路 DataRouter 顺序 sina→pytdx→baostock→akshare，前两者正常 → 15:00 扫描/18:30 推送不受影响（12-08 已实证）；受影响的是 fill_missing_stock_csv 等以 baostock 为主的补数任务，恢复前继续降级。恢复自愈：2h 后自然探测成功即自动清除；24h 仍黑名单需换出口 IP。
+- 教训: **服务端封禁必须「长退避 + 探测短路」**，高频重试会延长封禁；退避判据用落盘状态文件（跨进程/跨 cron job 生效）。与 err.dist-io-no-timeout 家族（12-03 recv 挂死 / 12-04 EOF 空转）机制不同——那两案防「挂死」，本条防「服务端拒绝」，交叉引用不共享计数。
+
+## [2026-12-09 每日维护 · 自查（家族 RC bump 1 + 新入账 2 条）]
+① **RC bump**：`ops.intent-execution-chain-gap` RC 3→4（12-08 晚 20:57 第 4 实证：030 仲裁买入裁决从未生成 PENDING 意向、execution_audit 又将其计入纪律未执行分母；同日双修 arb_intents 接线 + 审计三分法；规则已在位不重复晋升）→ 详见 ERR-20261208-Arb030BuyNoIntentChannel。
+② **新入账 2 条**（均 RC=1）：ERR-20261208-WrapParamNotForwarded（api.wrapper-param-drift：类包装漏透传 asof_floor → 12-08 晚简报降级半口径，resolved）；ERR-20261209-BaostockIPBlacklist（baostock.ip-blacklist-server-side：服务端 IP 封禁 10001011，2h 退避+探测短路，mitigated 自愈观察中）。
+③ RC≥3 存量 12 家族 grep 复核防治规则全部在位（含 12-08 新晋升「意向/计划动作按四点链路验收」与「回测结果可信三铁律」AGENTS.md 落盘 12fba53 复核在位）；RC=2 观察条零新复发维持观察；Pattern-Key 查重：本轮 2 个新 key（api.wrapper-param-drift / baostock.ip-blacklist-server-side）全库无重复，baostock 与 12-03/12-04 两变体机制不同不合并。
+④ 全库 pending 残留 0。
+⑤ 红线核对：cron list 实跑 86 jobs——除本 job 与「每日盘前深度分析报告」06:00 running 外全部 ok/suppressed(ok)，无新增「Cron: X failed」未核事件；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
