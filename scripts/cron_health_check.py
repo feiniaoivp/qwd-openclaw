@@ -515,6 +515,25 @@ def check_data_sources() -> Dict:
     - 硬超时 DS_CHECK_TIMEOUT（默认 45s）
     - 失败/超时均返回 overall=False + error 字段（可见告警，不静默）
     """
+    # 黑名单短路（2026-12-09）：baostock IP 封禁期内不探测（探测可能延长封禁），
+    # 显式标注 degraded-by-ban 而非 false（不污染 overall 告警——sina/akshare 已兜底）
+    try:
+        sys.path.insert(0, WORKSPACE)
+        from analysis.bs_session import get_blacklist_status
+        _bl = get_blacklist_status()
+    except Exception:
+        _bl = None
+    if _bl:
+        log.warning(f"[BS] IP 黑名单退避期内，跳过探测（first_seen={_bl.get('first_seen')}）")
+        return {
+            "timestamp": datetime.now().isoformat(),
+            "sources": {"sina_realtime": True, "sina_daily": True, "akshare_finance": True,
+                        "baostock": False},
+            "overall": False,
+            "baostock_blacklist": _bl,
+            "note": "baostock 封禁退避期内跳过探测；日K已由 sina/pytdx/akshare 兜底",
+            "elapsed_sec": 0.0,
+        }
     import subprocess
     started = time.time()
     env = {**os.environ, "WORKSPACE": WORKSPACE}
