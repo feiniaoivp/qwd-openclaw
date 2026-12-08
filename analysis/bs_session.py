@@ -21,6 +21,9 @@ import baostock as bs
 import threading
 import time
 import logging
+import json
+import os
+from datetime import datetime
 
 # 网络兜底：baostock 内部 socket 多数不传 timeout，默认永久等待
 # （2026-09-16 事故：拉取时阻塞在 sock_recv 导致进程永久挂起）
@@ -228,6 +231,12 @@ _bs_logged_in = False
 _last_login_time = 0.0
 _LAST_LOGIN_FAIL_TIME = 0.0
 _LOGIN_FAIL_COOLDOWN = 300  # 登录失败后 5 分钟内不再重试（2026-10-02：baostock 服务端不可用时每次失败登录要 ~60s，无负缓存会把整个回测拖死）
+# IP 黑名单长退避（2026-12-09）：10001011 = 服务端按 IP 封禁（匿名登录限流触发，
+# 家宽/代理出口均实测命中）。社区实证（zxygithub/baostock blacklist.py 同判）：
+# 封禁期继续发登录请求可能延长封禁，数小时~24h 自愈 → 黑名单命中后 2h 内零重试，
+# 状态落盘供 sentry/cron 读（避免每轮告警重复探测同一黑名单）。
+_BLACKLIST_COOLDOWN = int(os.getenv("BAOSTOCK_BLACKLIST_COOLDOWN", "7200"))
+_BLACKLIST_STATE = os.path.join(_WORKSPACE, "data", "runtime", "baostock_blacklist.json")
 _LOGIN_TTL = 1800  # 30 分钟重新登录一次
 
 # 会话死亡错误关键词（2026-10-27 故障定性）：
@@ -255,6 +264,9 @@ def _do_login() -> bool:
         if lg.error_code != "0":
             log.error(f"[BS] 登录失败: {lg.error_msg}")
             _LAST_LOGIN_FAIL_TIME = time.time()
+            # 10001011 黑名单 → 长退避 + 状态落盘（2026-12-09，见 _BLACKLIST_COOLDOWN 注释）
+            if str(getattr(lg, "error_code", "")) == "10001011":
+                _record_blacklist(str(lg.error_msg or ""))
             return False
         _bs_logged_in = True
         _last_login_time = time.time()
@@ -268,12 +280,49 @@ def _do_login() -> bool:
         return False
 
 
+def _record_blacklist(msg: str):
+    """黑名单命中：写状态文件（幂等，首次命中记 ts）+ log 告警。"""
+    try:
+        os.makedirs(os.path.dirname(_BLACKLIST_STATE), exist_ok=True)
+        st = {"first_seen": None, "last_code": "10001011", "msg": msg[:80]}
+        if os.path.exists(_BLACKLIST_STATE):
+            try:
+                with open(_BLACKLIST_STATE, encoding="utf-8") as f:
+                    old = json.load(f)
+                if isinstance(old, dict):
+                    st["first_seen"] = old.get("first_seen")
+            except Exception:
+                pass
+        if not st["first_seen"]:
+            st["first_seen"] = datetime.now().isoformat(timespec="seconds")
+        st["last_seen"] = datetime.now().isoformat(timespec="seconds")
+        with open(_BLACKLIST_STATE, "w", encoding="utf-8") as f:
+            json.dump(st, f, ensure_ascii=False, indent=1)
+        log.warning(f"[BS] IP 黑名单(10001011)：长退避 {_BLACKLIST_COOLDOWN}s，状态 {_BLACKLIST_STATE}；封禁期避免重试，数小时~24h 自愈")
+    except Exception as e:
+        log.warning(f"[BS] 黑名单状态落盘失败(不阻断): {e}")
+
+
+def get_blacklist_status() -> dict | None:
+    """读黑名单状态（sentry/日报用）；未命中/已过退避期返回 None。"""
+    try:
+        with open(_BLACKLIST_STATE, encoding="utf-8") as f:
+            st = json.load(f)
+        last = datetime.fromisoformat(st.get("last_seen"))
+        if (datetime.now() - last).total_seconds() < _BLACKLIST_COOLDOWN:
+            return st
+    except Exception:
+        pass
+    return None
+
+
 def ensure_login() -> bool:
     """
     确保已登录（线程安全）。
     - 首次调用时登录
     - 超过 TTL 自动重新登录
     - 并发调用只登录一次
+    - 黑名单长退避：10001011 命中后 _BLACKLIST_COOLDOWN 内零重试（防延长封禁）
     """
     global _bs_logged_in, _last_login_time
     with _bs_lock:
@@ -281,6 +330,11 @@ def ensure_login() -> bool:
             return True
         # 负缓存：失败冷却期内直接返回，不重复发起 ~60s 的失败登录
         if time.time() - _LAST_LOGIN_FAIL_TIME < _LOGIN_FAIL_COOLDOWN:
+            return False
+        # 黑名单长退避（2026-12-09）：退避期内零网络请求（判据=状态文件 last_seen，
+        # 不依赖 _LAST_LOGIN_FAIL_TIME——调用方可能已重置该值）
+        _bl = get_blacklist_status()
+        if _bl:
             return False
         return _do_login()
 
