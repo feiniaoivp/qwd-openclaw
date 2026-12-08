@@ -1395,6 +1395,9 @@ def main(target_date: str = None):
                                      asof_floor=_floor)
     use_full = test_df is not None and len(test_df) >= 2
 
+    # 盘中预警价位派生溯源（供 close-scan 结果输出引用）
+    derived_levels, levels_prov = derive_alert_levels()
+
     if use_full:
         log.info("✅ 历史接口可用，进行完整技术指标扫描...")
         output["data_source"] = "hist_scan"
@@ -1568,6 +1571,9 @@ def main(target_date: str = None):
     total_amt = round(sum(s.get("amount", 0) for s in spot_results if "error" not in s) / 1e8, 2)
     output["market_overview"] = {"up": up, "down": down, "total": len(spot_results),
                                   "total_amount_billion": total_amt}
+    
+    # 补入价位溯源元数据 (levels_provenance)
+    output["levels_provenance"] = levels_prov
 
     # ── 盘中策略预警 ──
     log.info("🔔 盘中策略预警对照...")
