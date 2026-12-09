@@ -81,6 +81,22 @@ def next_trading_day(date_str: str) -> str:
         return (datetime.strptime(date_str, "%Y-%m-%d") + timedelta(days=1)).strftime("%Y-%m-%d")
 
 
+def _last_close(symbol: str):
+    """数据湖该票最近收盘价（意向 price 仅用于消费端 gap 计算；缺湖/异常返回 None 可容忍）。"""
+    fp = os.path.join(DATA_DIR, "stock_data", f"{symbol}.csv")
+    try:
+        import pandas as pd
+        df = pd.read_csv(fp)
+        col = "close" if "close" in df.columns else None
+        if col is not None and len(df):
+            v = pd.to_numeric(df[col], errors="coerce").dropna()
+            if len(v):
+                return round(float(v.iloc[-1]), 4)
+    except Exception as e:  # noqa: BLE001 — 价格缺省可容忍（gap=None），必须可见
+        print(f"⚠️ [arb_intents] {symbol} 昨收取数失败（price=None）: {e}")
+    return None
+
+
 def build_buy_intents(arbitration: list, date_str: str):
     """仲裁 rows → {symbol: intent}；返回 (intents, notes)。"""
     intents, notes = {}, []
@@ -112,7 +128,7 @@ def build_buy_intents(arbitration: list, date_str: str):
             "stop_loss": r.get("stop_loss"),
             "type": "ARB030_BUY",
             "signal_date": date_str,
-            "price": r.get("close_price") or r.get("price"),
+            "price": _last_close(sym),  # 仲裁 JSON 无价格字段（2026-12-09 坐实）→ 湖内昨收
         }
     return intents, notes
 

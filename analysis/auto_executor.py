@@ -166,12 +166,15 @@ def _is_human_action_intent(intent: dict) -> bool:
     """今日文件里哪些条目该由消费腿接管（与当日信号流程解耦的人类判断动作）。
 
     2026-12-08：计划无条件动作 / 强制止损不依赖当日信号是否再触发，必须当天可消费。
+    2026-12-09：ARB030_BUY（030 仲裁买入→T+1 意向桥，commit 878aab2）同样不由当日
+    信号流程重排队 → 不入白名单则意向文件躺 PENDING 永不消费（12-09 实测
+    3 笔 0/3 FILLED、audit 0 次 ARB030，同族缺口第二段：意向→消费未通）。
     """
     if not isinstance(intent, dict):
         return False
     if intent.get("plan_action") or intent.get("force_stop"):
         return True
-    return intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL", "TAKE_PROFIT")
+    return intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL", "TAKE_PROFIT", "ARB030_BUY")
 
 
 def load_pending_intents(today_str: str, include_today: bool = False) -> dict:
