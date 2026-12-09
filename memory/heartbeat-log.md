@@ -505,3 +505,46 @@
 - git：HEAD @18d2921 与 origin/main 同步；工作区仅生成物/数据改动（无未提交代码）。
 - 待修清单收敛为 5 项（#4 与 #8 合并观察、#5 观察池噪音、#7 1207 sleep 相位、盘中触线 vs 收盘定案规则落文档、tier 卖出侧待拍板）。
 - 无可执行动作，凌晨静默不推送。
+
+## 13:18 心跳-main（2026-12-08 周二午后，交易时段）
+
+- intraday-watch-1207（#9 生产路径）继续健康：13:20 tick rc=0、er 0B、jsonl 累计 16 行、整点快照正常（1000/1100/1300 落盘）。全上午至今无异常。
+- cron 无新 error；overdue 0。
+- #8 close_scan 18:36 收盘首扫最终实证仍待跑（今日唯一验证点，未到点，不改判）。
+- 待修清单不变（5 项）。无可执行动作，静默不推送。
+
+## 04:1x 心跳-main（2026-12-09 周三盘前，非交易时段）
+- 全量 cron 扫：无 error、无 overdue；net tg:302 google:302。
+- **销案 #8 provenance 待办**：上一轮遗留「补 levels_provenance 入 main() close-scan 输出」已由未提交 diff 落地（derive_alert_levels 调用 + output 赋值），compile OK，commit 246f8df 已推 origin/main。今日 18:36 close_scan 首扫将带溯源字段。
+- 今日开盘验证点（12-08 已布）：3 笔 ARB030_BUY PENDING 待 15:0x consume 腿成交（execution_audit 应 3/3）；盘中止损哨兵首日。未到点，不改判。
+- 待修清单不变（5 项，均非 urgent）。凌晨静默，不推送。
+
+## 05:18 心跳-main（2026-12-09 周三盘前，非交易时段）
+- 全量 cron 扫：无 error、无 overdue；net tg:302 google:302（EGRESS 健康）。
+- 待修清单 5 项不变，均非 urgent。
+- 今日开盘验证点（12-08 已布）未到点：3 笔 ARB030_BUY PENDING 待 15:0x consume 腿成交（execution_audit 应 3/3）；盘中止损哨兵首日。09:00 后盘中链路由各 job 负责，本心跳无新增可执行动作。
+- 凌晨/盘前静默窗，不推送。
+
+## 10:49 心跳-main（2026-12-09 周三交易时段）
+- 全量 cron 扫：无 error、无 overdue；盘中止损哨兵首日运行健康（10:40/10:50 tick rc=0、er 0B，持仓5/盘中价6/仲裁止损5，无触发）；watch10-intraday-push ok。
+- 3 笔 ARB030_BUY PENDING（越秀/通富/恒力）仍待今日 15:0x consume 腿成交，未到点不改判。
+- 待修清单 5 项不变，均非 urgent；net tg:302 google:302。
+- 无可执行动作，静默不推送。
+
+## 12:49 心跳-main（2026-12-09 周三交易时段）
+- 全量 cron 扫：error 1 / overdue 0。唯一 error = blogwatcher-health-check 11:05（rc=1，feeds 11/13，失败源 = A股动态/中国财经证券 双 Google News RSS HTTP 429）——已知瞬时 429 签名，同既往先例（不立条），13:05 自然 run 复跑观察，预期自愈。
+- 盘中止损哨兵首日午休正常：11:40/11:50 tick 落 lunch break 窗（09:25-11:35 / 12:55-15:05）外正确 skip；午前无触发。
+- 3 笔 ARB030_BUY PENDING（越秀/通富/恒力）仍待今日 15:0x consume 腿成交，未到点不改判。
+- 待修清单 5 项不变，均非 urgent；net tg:302 google:302。无可执行动作，静默不推送。
+
+## 18:19 心跳-main（2026-12-09 周三盘后）
+- 🔴 **今日头号验证点落空**：3 笔 ARB030_BUY PENDING（000987 越秀/002156 通富/600346 恒力，signal_date 12-08，写盘 12-09_intents.json）**未消费**——今日 audit 中 ARB030 出现 0 次，三标的 15:01-15:45 全 HOLD；意向文件仍 PENDING/price null。
+- **根因（已定位）**：auto_executor.load_pending_intents(today, include_today=True) 对今日文件条目仅纳入 _is_human_action_intent（plan_action/force_stop/STOP_LOSS/PLAN_UNCONDITIONAL/TAKE_PROFIT），**ARB030_BUY 不在白名单** → 今日文件被整体跳过、不进入 pending_index → 消费腿永不触达 → 与 ERR-20261208-Arb030BuyNoIntentChannel 同族（intent-execution-chain-gap RC:4）的「消费腿缺口」。
+- 网络 tg:302 google:302；cron 无新 error（12:49 已记 blogwatcher 429 瞬时）；待修清单 5 项不变。
+- 需 user 决策：是否补 ARB030_BUY 入消费白名单 / 或显式成交这 3 笔。已记录，未自动改代码。
+
+## 18:49 心跳-main（2026-12-09 周三盘后·销案更新）
+- **#头号 ARB030 消费缺口已修复并推送**：18:40 commit a7de0c3 已将 ARB030_BUY 纳入今日文件消费白名单（auto_executor._is_human_action_intent），并给 3 笔意向回填收盘价（6.35/42.85/13.96，.bak 保留）、4 例 selftest 通过；已推 origin/main。index 已核，待下一交易日（12-10）消费腿自然成交（execution_audit 应 3/3）。
+- 说明：18:19 记录 said "未自动改代码"——其后 18:40 会话已落地修复，故此条销案更新。今日 15:0x 消费窗已过，3 笔转 12-10 消费，非重复告警。
+- 全量 cron 扫：无新 error、无 overdue；net tg:302 google:302。
+- 待修清单其余 5 项不变（均非 urgent）。盘后不推送（见下方对用户简讯）。

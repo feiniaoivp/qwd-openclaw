@@ -1,5 +1,5 @@
 {
- "last_check": 1796675400.537964,
+ "last_check": 1796854800.4019258,
  "known_panics": [
   "Kernel-2026-12-01-052750.panic"
  ],
@@ -10,6 +10,6 @@
  "core_pids": [
   "770"
  ],
- "resource": "0.1  0.9 06-07:52:32",
+ "resource": "0.1  1.0 08-09:42:31",
  "last_alerts": []
 }
