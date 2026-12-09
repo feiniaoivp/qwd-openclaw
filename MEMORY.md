@@ -331,6 +331,8 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **guard_effectiveness strat_summary + sum_excess**（12-07）：中位数≈0 时 sum 揭示净成本方向（tier 卖出 T+3 sum=+0.33 净成本 vs median -0.17%）；「多数小亏+偶发大赚/拦错亏大钱」的不对称结构要用双指标并列读。
 *   **tier1 台账三层污染（12-05，commit 6512779 仪器固化）**：①57/80 条是空仓幻影（tier1 过滤对无持仓信号也留痕）②同股连日拦截=同一经济事件重复计数（巨化五连拦一次下跌数 5 遍）③T+5「持有到 T+5」是稻草人（030 防御层提前接住）。有效仅 5 独立事件，n=5 不能定罪。**裁决纪律：审计口径污染读数时，先修仪器再开庭，不抢跑定罪。**
 *   **12-10 凌晨收尾（a58e713）**：close_scan 12-09 补跑落盘、18:30 TypeError（栈帧行号与任何 commit 不吻合=磁盘源码未知中间态）装 pre-run probe 守望、error-scan 漏报补「close_scan 产物门」、幽灵裁决发现（仲裁对 6 只 stop_loss=None 非持仓票出「减仓 0.09」裁决，无仓可减是正确行为，仲裁端过滤待修低优先）。
+*   **🔴 仲裁减仓卖出桥 ARB030_REDUCE（12-10 06:19 用户批准，commit fae23fa）**：arb_intents.build_sell_intents 把 030 仲裁「减仓」裁决（+ 真实持仓>0）→ ARB030_REDUCE 卖出意向，plan_shares=持仓×30%（signal_arbitrator REDUCE action_mult 口径）取整百；幽灵裁决（无仓可减）跳过可见；不带 force_stop（仓位管理非风控终局）。消费零改动：plan_action+卖出+plan_shares 走 auto_executor:343 既有 partial 通道，白名单 + ARB030_REDUCE。**顺带修复跨文件双排队**：write_intents 加跨文件查重（12-10 实证 000987/002318 在 12-10 与 12-11 意向文件各一份 PENDING=心跳重复跑同一份仲裁），存量 2 条已标 CANCELLED(duplicate)。此桥补齐「030 卖出侧此前只有 tier/force_stop/计划三通道、仲裁减仓无腿」的缺口——与买入腿（878aab2）构成完整 030 仲裁→意向双向通道。
+*   **🔴 cron 环境继承代理毒化国内站直连（12-10，ERR-20261210-CronEnvProxyPoisonsDomesticFetch，RC=2）**：cron/exec 子进程继承 http_proxy=7890 → akshare 对东财等国内站每票 ~200s ProxyError（12-09 close_scan >1500s 超时真身；10-23 backtest 同签名曾被误归因「瞬态代理窗口」）。修复 a58e713：close_scan/daily_push 子进程清 http_proxy/https_proxy/all_proxy + no_proxy=*。**教训：①国内站取数 subprocess 显式清代理；②「瞬态」结论必须排除每次都成立的机制后才可写。**
 
 ### 2026-12-08 执行率 0/3 深究定案（误判纠正，永久记忆）
 *   **「执行率 0/3」双前提全错**：越秀/通富/恒力 3 笔 030 买入裁决从未生成 PENDING 意向（执行通道不存在，非纪律未执行）；「总仓上限已贴满」不成立（equity ¥2.7M×37.5%=¥1,012,500 vs 持仓市值仅 ¥108,953/4%）。**教训：审计数字异常先拆分母口径，不要接受表面叙事。**
