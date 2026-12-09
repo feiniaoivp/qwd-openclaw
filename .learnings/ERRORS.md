@@ -1623,7 +1623,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 
 ## ERR-20261207-PlanNotWiredToEngine（人工计划与引擎信号两套体系混写）
 
-- **Pattern-Key**: ops.intent-execution-chain-gap（家族主条：12-06 首证 / 12-07 复发定性；与 ERR-20261208-TodayIntentsNeverConsumed、ERR-20261208-IntentsConsumeAtCloseNotOpen、ERR-20261208-Arb030BuyNoIntentChannel 共享计数）| **RC**: 4（12-09 维护 bump：12-08 晚第 4 实证 030 买入裁决无意向通道）| **状态**: promoted (2026-12-08 → AGENTS.md 配套铁律「意向/计划动作按四点链路验收」)
+- **Pattern-Key**: ops.intent-execution-chain-gap（家族主条：12-06 首证 / 12-07 复发定性；与 ERR-20261208-TodayIntentsNeverConsumed、ERR-20261208-IntentsConsumeAtCloseNotOpen、ERR-20261208-Arb030BuyNoIntentChannel 共享计数）| **RC**: 5（12-10 维护 bump：12-09 全天第 5 实证——ARB030_BUY 不在 load_pending_intents 白名单，当日文件 3 笔 PENDING 无人消费；详见 Arb030 条家族注记）| **状态**: promoted (2026-12-08 → AGENTS.md 配套铁律「意向/计划动作按四点链路验收」)
 
 **现象**：12-06、12-07 连续两日「计划里的无条件减仓全部零成交」，被当成执行率空转。
 
@@ -1690,11 +1690,12 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - 根因: ① 030 仲裁买入裁决**没有 intent 创建腿**——plan_intents 只接人工计划（且 allow_buy=False），portfolio_core 15:xx 扫描只用自己的策略信号，与 030 仲裁无关（决策系统有动作、链路缺一腿）；② 审计口径混淆——「无执行通道」与「纪律未执行」混在一个执行率里。
 - 修复: ① 新模块 `analysis/arb_intents.py`：mult>0 买入 → T+1 PENDING 意向（type=ARB030_BUY，幂等，卖出侧不接防双写打架），接线 adaptive_dual.py 仲裁落盘后自动跑（:1558）；排队只补通道不跳门（消费端 auto_executor 自带 TTL/禁买/政权缩放/上限执法）。② execution_audit 三分法：未执行买侧拆「无执行通道」/「意向被取消」（剔出分母）与「纪律未执行」（真纪律问题），12 场景自测全过。
 - 家族注记: 与 12-06/07/08 前三查同类（决策体系有动作、四点链路缺一腿）；验收终点=成交账本（次日 15:0x consume 腿，12-09 验证点：3 笔 PENDING 应 FILLED 且 execution_audit 显 3/3）。规则已在位（AGENTS.md「意向/计划动作按四点链路验收」），不重复晋升。
+- **家族第 5 实证（12-09 全天，12-10 维护入账）**: 仲裁→意向腿已通（本条修复生效，3 笔 PENDING 落盘），但**意向→消费腿又断**——`load_pending_intents(include_today=True)` 的人类动作白名单不含 ARB030_BUY → 当日文件条目进不了 pending_index，15:45 消费腿 0 触达。根因=「同一语义两处定义迟早分叉」的清单变体：leg 1 新增 intent type 时 leg 2 的类型白名单未同步（arb_intents.py 与 auto_executor._is_human_action_intent 两处硬编码）。修复 a7de0c3：白名单纳入 ARB030_BUY + 4 例单测；存量 3 笔回填昨收价。验收终点仍是成交账本：12-10 15:0x 消费 4 笔（3 旧 + 002318）。家族 RC 4→5。
 
 ## ERR-20261208-WrapParamNotForwarded — 类包装漏透传新增参数 → 晚间简报降级半口径
 
-- **Pattern-Key**: api.wrapper-param-drift | **RC**: 1 | **状态**: resolved（19:12 类包装透传 asof_floor；编译+探针冒烟：12-05 floor 709 条 / 12-08 floor 正确拒旧湖拉 91 条新K线）
-- 日期: 2026-12-08 19:08（用户转发）
+- **Pattern-Key**: api.wrapper-param-drift | **RC**: 2（12-10 维护 bump：12-09 18:30 同签名 TypeError 复发——修复在盘且探针通过，机制未定论，最疑似 stale pyc 按 (mtime,size) 误匹配；缓解 e8d11e8：daily_push 全池扫描前预跑探针断言签名，源/缓存漂移即时显性化）| **状态**: resolved（19:12 类包装透传 asof_floor；编译+探针冒烟：12-05 floor 709 条 / 12-08 floor 正确拒旧湖拉 91 条新K线；12-09 复发后加 pre-run probe 守门）
+- 日期: 2026-12-08 19:08（用户转发）；复发 2026-12-09 18:30
 - 现象: 晚 18:30「每日A股收盘推送」发的是降级半口径简报（15:35 数据）；daily_push 日志 ❌ close_scan_v2 执行失败。
 - 根因: `close_scan_v2.py:1391 main()` 探针调 `fetcher.get_daily_hist(..., asof_floor=_floor)`——模块级函数（:210）支持该参数（数据湖末根K线 ≥ spot pre_close 才可信），但 `FinancialDataFetcher.get_daily_hist` 类包装（:301）**没透传新增参数** → TypeError → returncode!=0 → 按设计走降级分支。降级推送链路本身按设计工作；asof_floor 判据也正确拒了停在 12-07 的数据湖 000157.csv——断点只有包装层这一处。
 - 教训: **模块级函数加参数 ≠ 类包装同名方法自动可用**。给取数函数新增任何参数时，必须 grep 同名包装全仓同步透传；双层签名（module func / class wrapper）必漂移，与「硬编码清单漂离单一来源」同族（同一语义两处定义迟早分叉）。
@@ -1708,6 +1709,17 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - 止血: ① bs_session 命中 10001011 → 2h 长退避（env BAOSTOCK_BLACKLIST_COOLDOWN 可调），退避期内 ensure_login 零网络请求，判据=落盘状态文件 last_seen（不依赖进程内变量，跨 job 感知）；② cron_health_check 退避期内跳过 baostock 探测（显式 baostock_blacklist 字段 + note，不重试不误报挂死）。
 - 影响边界: 日K链路 DataRouter 顺序 sina→pytdx→baostock→akshare，前两者正常 → 15:00 扫描/18:30 推送不受影响（12-08 已实证）；受影响的是 fill_missing_stock_csv 等以 baostock 为主的补数任务，恢复前继续降级。恢复自愈：2h 后自然探测成功即自动清除；24h 仍黑名单需换出口 IP。
 - 教训: **服务端封禁必须「长退避 + 探测短路」**，高频重试会延长封禁；退避判据用落盘状态文件（跨进程/跨 cron job 生效）。与 err.dist-io-no-timeout 家族（12-03 recv 挂死 / 12-04 EOF 空转）机制不同——那两案防「挂死」，本条防「服务端拒绝」，交叉引用不共享计数。
+- **缓解升级（12-10 维护补记）**: 短路从 cron_health_check 探测层推进到 **provider 取数层**（a58e713：`providers/baostock.py::_query_with_session` 入口接 `get_blacklist_status()`，退避期内零网络请求，每票省 ~2s 登录重试，router 自然落兜底）——黑名单持续期连 18:30 收盘扫描每票的重试成本也一并消除。
+
+## ERR-20261210-CronEnvProxyPoisonsDomesticFetch — cron/exec 环境继承代理变量毒化国内站直连
+
+- **Pattern-Key**: cron.exec-env-inherits-proxy-domestic-poison | **RC**: 2（10-23 quant-backtest akshare ProxyError【当时误归因「瞬态代理窗口」】+ 12-09 close_scan >1500s 超时【根因坐实】；跨 backtest/close_scan 两任务、30 天内）| **状态**: resolved（a58e713；验证点=下个交易日 18:30 自然 run）
+- 日期: 2026-12-09 21:17 取证定性（12-10 维护入账）
+- **签名**: cron 里跑的取数 subprocess 继承 `http_proxy/https_proxy=7890` → akshare 对东财（国内站）的直连被路由进代理 → ProxyError RemoteDisconnected ~200s/票才落新浪兑底；全池 × 200s = close_scan 必超 1500s 预算 →「今日收盘扫描未完成，请人工补跑」，晚间简报降级。
+- **根因**: exec/cron 环境固定自带代理变量（本机 DNS/路由全经 Clash 的已知架构），而 close_scan 数据源（东财/新浪/腾讯/baostock）**全是国内站**，直连即可且更快——代理对它们是纯负资产。10-23 首实例（backtest 36/36 回退新浪不复权）被归因为「瞬态上游+代理窗口」，未归因到环境继承的系统性 → 同型复发。
+- **修复（a58e713）**: daily_push 起 close_scan_v2 子进程时剔除 `http_proxy/https_proxy/all_proxy` + `no_proxy=*`（TG 推送在父进程不受影响）；同步 a58e713 的 baostock provider 短路消除另一腿每票 ~2s 重试成本。
+- **关联**: TOOLS.md「诊断本机服务 curl 必加 --noproxy '*'」= 诊断面同族规则；本条为**取数 subprocess 面**。ERR-20261023-BacktestCaliberDegradedSilentPush 的 akshare ProxyError 根因层由本条补归因（口径标注教训独立成立）。
+- **教训**: ①国内站取数 subprocess 显式清代理 env（或 no_proxy 精确列国内域名），不能依赖「代理一般能过」；②首遇「代理被拒」若归因为「瞬态窗口」而不查环境继承，同型第二杀必然准时到——「瞬态」结论必须排除掉**每次都成立的机制**后才可写；③长跑预算按「最坏腿 × 票数」估时，要把代理失败惩罚算进去。
 
 ## [2026-12-09 每日维护 · 自查（家族 RC bump 1 + 新入账 2 条）]
 ① **RC bump**：`ops.intent-execution-chain-gap` RC 3→4（12-08 晚 20:57 第 4 实证：030 仲裁买入裁决从未生成 PENDING 意向、execution_audit 又将其计入纪律未执行分母；同日双修 arb_intents 接线 + 审计三分法；规则已在位不重复晋升）→ 详见 ERR-20261208-Arb030BuyNoIntentChannel。
@@ -1715,3 +1727,11 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ③ RC≥3 存量 12 家族 grep 复核防治规则全部在位（含 12-08 新晋升「意向/计划动作按四点链路验收」与「回测结果可信三铁律」AGENTS.md 落盘 12fba53 复核在位）；RC=2 观察条零新复发维持观察；Pattern-Key 查重：本轮 2 个新 key（api.wrapper-param-drift / baostock.ip-blacklist-server-side）全库无重复，baostock 与 12-03/12-04 两变体机制不同不合并。
 ④ 全库 pending 残留 0。
 ⑤ 红线核对：cron list 实跑 86 jobs——除本 job 与「每日盘前深度分析报告」06:00 running 外全部 ok/suppressed(ok)，无新增「Cron: X failed」未核事件；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+
+## [2026-12-10 每日维护 · 自查（家族 RC bump 2 + 新入账 1 条）]
+① **RC bump 2 处**：`ops.intent-execution-chain-gap` RC 4→5（12-09 全天第 5 实证：仲裁→意向腿已通但 ARB030_BUY 不在 load_pending_intents 白名单，当日 3 笔 PENDING 无人消费，修复 a7de0c3 白名单+单测；同族「同一语义两处定义迟早分叉」清单变体，规则已在位不重复晋升）；`api.wrapper-param-drift` RC 1→2（12-09 18:30 同签名 TypeError 复发，机制未定论最疑似 stale pyc，缓解 e8d11e8 daily_push 预跑签名探针）。BaostockIPBlacklist 缓解升级补记（provider 取数层短路 a58e713）。
+② **新入账 1 条**：ERR-20261210-CronEnvProxyPoisonsDomesticFetch（cron.exec-env-inherits-proxy-domestic-poison，RC=2：10-23 backtest akshare ProxyError 误归因瞬态 + 12-09 close_scan >1500s 超时根因坐实=环境继承代理毒化国内站；修复 a58e713 子进程清代理 env）。
+③ Pattern-Key 查重：新 key `cron.exec-env-inherits-proxy-domestic-poison` 全库无重复（与 TOOLS.md localhost 诊断规则同族不同面；与 ERR-20261023 口径标注条根因层交叉引用、不合并）；RC=2 观察条（data.sentry-alert-predicate-fragility 已 promoted、ops.stale-relic-misread-as-live-storage、test.sandbox-incomplete-isolation、cron.silent-noop-fake-ok.append-noop、data.state-external-rollback-unconvicted 等）零新复发维持观察。
+④ 全库 pending 残留 0（grep Status 字段无 pending/待审）。
+⑤ 红线核对：cron list 实跑 86 jobs 零 error 行（仅本 job 与「每日盘前深度分析报告」06:00 running 属预期）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑥ 12-09 恢复清单核对销账：②DataRouter baostock 腿短路 ✅（a58e713 provider 层）、③close_scan/daily_push 子进程代理隔离 ✅（a58e713 清 env + no_proxy=*）、⑤error-scan 覆盖 close_scan 段 ✅（e8d11e8 artifact gate 纳入 close_scan md 19:30）——memory/2026-12-09.md 同步回写终态。
