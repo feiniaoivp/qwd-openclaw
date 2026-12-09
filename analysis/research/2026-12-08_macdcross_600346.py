@@ -1,4 +1,11 @@
 #!/usr/bin/env python3
+import os, sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import sys, os
 sys.path.insert(0, '.')
 os.chdir('/Users/duguke/.openclaw/workspace')
