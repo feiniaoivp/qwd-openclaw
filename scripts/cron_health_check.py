@@ -91,6 +91,10 @@ PRODUCT_ARTIFACT_CHECKS = [
     # 原写作 data/runtime/auction/ 导致每日必报「产物缺失」两连假告警。
     ("竞价快照", "data/auction/{today}_9_25.json", "09:30"),
     ("竞价裁决", "data/auction/decision_{today}.json", "09:35"),
+    # 2026-12-09 补：18:30 cron 内部崩渧(TypeError)→降级推送→job 状态仍 ok，
+    # artifact_check 清单却无 close_scan 项 → 心跳报「无新 error」漏报至 20:48。
+    # close_scan json/md 任一在盘即过（18:30 cron + 人工补跑都写这两个路径）。
+    ("收盘全池扫描", "analysis/daily/{today}_close_scan.md", "19:30"),
     ("量化日报", "analysis/backtest/{today}.md", "21:30"),
 ]
 
@@ -813,7 +817,7 @@ if __name__ == "__main__":
             ("交易日 12:00 全缺 -> 5 项", _dt(2026, 10, 21, 12, 0), True, _no, _mtime_missing, 5),
             ("交易日 12:00 全在 -> 0 项", _dt(2026, 10, 21, 12, 0), True, _yes, _mtime_fresh, 0),
             ("交易日 12:00 mtime 陈旧 -> 2 项（mtime 类）", _dt(2026, 10, 21, 12, 0), True, _yes, _mtime_stale, 2),
-            ("交易日 20:00 全缺 -> 7 项", _dt(2026, 10, 21, 20, 0), True, _no, _mtime_missing, 7),
+            ("交易日 20:00 全缺 -> 8 项（2026-12-09 补收盘全池扫描后）", _dt(2026, 10, 21, 20, 0), True, _no, _mtime_missing, 8),
         ]
         failed2 = 0
         for name, now_arg, td_arg, ex_fn, mt_fn, exp in cases2:

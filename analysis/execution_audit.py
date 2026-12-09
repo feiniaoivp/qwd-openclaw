@@ -104,7 +104,11 @@ def parse_dual_sells(dual_path: str) -> dict:
 
 def _load_intent_status(date: str) -> dict:
     """[2026-12-08 口径修正] 读 {date}_intents.json → {symbol: status}；缺文件/空 = {}（所有未执行买 = 无执行通道）。
-    兼容两种文件形态：list[intent] / dict[symbol→intent]。"""
+    兼容两种文件形态：list[intent] / dict[symbol→intent]。
+
+    [2026-12-10 T+1 口径] 只计入 signal_date/created_at 日期 < date 的意向：
+    当天 15:4x 新写入的排队意向（next session 消费）不算当日应执行
+    （12-09 实证：002318 created 15:45:37 被 audit(12-09) 记「纪律未执行」）。"""
     path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
     if not os.path.exists(path):
         return {}
@@ -114,17 +118,62 @@ def _load_intent_status(date: str) -> dict:
     except Exception as e:
         log.warning("意向档案解析失败 %s: %s", path, e)
         return {}
+
+    def _intent_date(it: dict):
+        sd = str(it.get("signal_date") or "")[:10]
+        if len(sd) == 10:
+            return sd
+        ca = str(it.get("created_at") or "")[:10]
+        return ca if len(ca) == 10 else None
+
     items = d if isinstance(d, list) else (d.get("intents") or d.get("items") or [])
     out = {}
     if isinstance(d, dict) and not items:
         # dict[symbol→intent] 形态（plan_intents 写出）
         for sym, it in d.items():
             if isinstance(it, dict) and it.get("status"):
+                idate = _intent_date(it)
+                if idate and idate >= date:
+                    continue  # 当天新信号 → 次日审计
                 out[str(sym)] = it.get("status")
     for it in items if isinstance(items, list) else []:
         if isinstance(it, dict) and it.get("symbol"):
+            idate = _intent_date(it)
+            if idate and idate >= date:
+                continue
             out[str(it["symbol"])] = it.get("status")
     return out
+
+
+def _intent_seen_today(date: str, symbol: str) -> bool:
+    """该票意向是否为 date 当天新生成（signal_date/created_at >= date）→ T+1 未到，不进今日审计。"""
+    path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
+    if not os.path.exists(path):
+        return False
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+    except Exception:
+        return False
+
+    def _idate(it):
+        sd = str((it or {}).get("signal_date") or "")[:10]
+        if len(sd) == 10:
+            return sd
+        return str((it or {}).get("created_at") or "")[:10]
+
+    items = d if isinstance(d, list) else (d.get("intents") or d.get("items") or [])
+    if isinstance(d, dict) and not items:
+        it = d.get(symbol)
+        if isinstance(it, dict):
+            idt = _idate(it)
+            return bool(idt) and idt >= date
+    for it in items if isinstance(items, list) else []:
+        if isinstance(it, dict) and str(it.get("symbol")) == str(symbol):
+            idt = _idate(it)
+            if idt and idt >= date:
+                return True
+    return False
 
 
 def held_marker_from_arbitration(arbitration: list) -> dict:
@@ -149,16 +198,62 @@ def audit(date: str) -> dict:
                     "ghost-risk（仲裁幽灵过滤 10-29 上线前，卖侧应执行项可能含幽灵持仓）")
 
     prev_day, cal_mode = prev_trading_day(date)
+    # [2026-12-10 口径修正] sell 侧应执行取**前一交易日仲裁**的 SELL 裁决。
+    # T+1 语义：D 日 18:4x 仲裁的减仓/卖出裁决 → D+1 日 15:0x 窗口成交。
+    # 原用 arbitration(date) 当天裁决当天审计 → 系统性提前一天记「纪律未执行」
+    # （12-09 实证：600584 减仓 18:49 裁决被 audit(12-09) 记未执行）。
+    # held 标记仍用 date 当天仲裁（判定持仓在册）。
+    prev_sell_actions = {}
+    prev_arb_path = os.path.join(DATA_DIR, f"arbitration_{prev_day}.json")
+    if os.path.exists(prev_arb_path):
+        try:
+            with open(prev_arb_path, encoding="utf-8") as f:
+                for r in json.load(f):
+                    if r.get("final_action") in SELL_ACTIONS:
+                        prev_sell_actions[r.get("symbol")] = r
+        except Exception as e:
+            log.warning("前日仲裁解析失败 %s: %s（sell 应执行集为空，宁漏不误）", prev_arb_path, e)
+    else:
+        log.warning("前日仲裁档案缺失: %s（sell 应执行集为空）", prev_arb_path)
     dual_sells = {}
-    for p in (os.path.join(DAILY_DIR, f"{prev_day}_dual.md"),
-              os.path.join(DAILY_DIR, f"{date}_dual.md")):
+    # [2026-12-09 口径修正] 只取前一交易日的 dual 信号。
+    # 原合并 {prev_day, date} 两天 → date 当天 18:4x 新产生的卖出信号被算进
+    # date 当日应执行，但执行窗口 15:00-16:00 已过，信号天然 T+1 消费 →
+    # 系统性提前一天记「纪律未执行」（12-09 实证：600584 减仓 18:49 信号
+    # 被 audit(12-09) 记未执行；002318 买入 15:45 写盘下一班才能消费，同理）。
+    # 当天新信号归 next-day audit 管。
+    for p in (os.path.join(DAILY_DIR, f"{prev_day}_dual.md"),):
         for sym, info in parse_dual_sells(p).items():
             entry = dual_sells.setdefault(sym, {"name": info["name"], "strategies": [], "sources": []})
             entry["strategies"].extend(info["strategies"])
             entry["sources"].append(os.path.basename(p))
 
+    # 当天新意向集合（T+1 未到，剔除今日分母）
+    seen_today = set()
+    intents_path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
+    if os.path.exists(intents_path):
+        try:
+            with open(intents_path, encoding="utf-8") as f:
+                _d = json.load(f)
+            _items = _d if isinstance(_d, list) else (_d.get("intents") or _d.get("items") or [])
+            if isinstance(_d, dict) and not _items:
+                for _sym, _it in _d.items():
+                    if isinstance(_it, dict) and _it.get("status"):
+                        idt = str(_it.get("signal_date") or _it.get("created_at") or "")[:10]
+                        if len(idt) == 10 and idt >= date:
+                            seen_today.add(str(_sym))
+            for _it in _items if isinstance(_items, list) else []:
+                if isinstance(_it, dict) and _it.get("symbol"):
+                    idt = str(_it.get("signal_date") or _it.get("created_at") or "")[:10]
+                    if len(idt) == 10 and idt >= date:
+                        seen_today.add(str(_it["symbol"]))
+        except Exception as e:
+            log.warning("当天意向文件解析失败 %s: %s", intents_path, e)
+
     result = classify_audit(arbitration, held, day_trades, dual_sells,
-                            intent_status_by_sym=_load_intent_status(date))
+                            intent_status_by_sym=_load_intent_status(date),
+                            prev_sell_actions=prev_sell_actions,
+                            intents_seen_today=seen_today)
     result.update({
         "date": date,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -174,12 +269,18 @@ def audit(date: str) -> dict:
 
 
 def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: dict,
-                   intent_status_by_sym: dict = None) -> dict:
+                   intent_status_by_sym: dict = None, prev_sell_actions: dict = None,
+                   intents_seen_today: set = None) -> dict:
     """纯逻辑分类（可对抗自测）。held: {symbol: stop_loss}；dual_sells: {symbol: {name, strategies, sources}}
 
     intent_status_by_sym [2026-12-08 口径修正]: {symbol: PENDING/FILLED/FILLED_UNVERIFIED/CANCELLED/EXPIRED/None}
-    缺键 = 无意向文件或无该票意向 → 买侧未执行时标「无执行通道」而非「纪律未执行」。"""
+    缺键 = 无意向文件或无该票意向 → 买侧未执行时标「无执行通道」而非「纪律未执行」。
+
+    prev_sell_actions [2026-12-10 口径修正]: {symbol: arb_row} 前一交易日仲裁的 SELL 裁决。
+    sell 应执行以此为准（T+1：D 裁决 → D+1 成交）；arbitration(date) 当天裁决归次日讯计。"""
     intent_status_by_sym = intent_status_by_sym or {}
+    prev_sell_actions = prev_sell_actions or {}
+    intents_seen_today = intents_seen_today or set()
     executed_by_sym = {}
     for t in day_trades:
         # 冲销单不算已执行；SELL 不看 shares（平仓量不入档），BUY 需 shares>0
@@ -236,7 +337,10 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
         mult = r.get("position_mult", 0) or 0
         is_held = sym in held
 
-        if act in SELL_ACTIONS and is_held:
+        if act in SELL_ACTIONS and sym in prev_sell_actions and is_held:
+            # [2026-12-10] 应执行卖 = 前日仲裁裁决（T+1）∩ 真实持仓（is_held）。
+            # 幽灵过滤：12-08 仲裁给 6 只 stop_loss=None 的非持仓票出「减仓0.09」裁决
+            # → 无仓可减、12-09 未成交是正确行为，不得记纪律未执行。
             done = "SELL" in executed_by_sym.get(sym, [])
             actionable.append({
                 "kind": "sell", "symbol": sym, "name": name, "action": act,
@@ -255,6 +359,9 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
             intent_status = intent_status_by_sym.get(sym)
             if done:
                 status = "已执行"
+            elif intent_status is None and sym in intents_seen_today:
+                # [2026-12-10 T+1 口径] 当天新生成的意向（次日消费）不进今日审计
+                status = "T+1未到(当天新意向)"
             elif intent_status is None:
                 status = "未执行-无执行通道"
             elif intent_status in ("PENDING", "FILLED_UNVERIFIED", "FILLED"):
@@ -297,9 +404,12 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
 
     # [2026-12-08 口径修正] 非纪律类未执行不计入执行率分母：
     #   无执行通道（管道缺口）/ 意向被取消（上游拦截） = 管道问题，不骂纪律
+    # [2026-12-10 T+1 口径] 当天新意向（次日消费）同样剔除分母
     def _pipeline_gap(a):
         return a.get("status") in ("未执行-无执行通道", "未执行-意向被取消")
-    pipeline_gaps = [a for a in actionable if not a["executed"] and _pipeline_gap(a)]
+    def _t1_pending(a):
+        return a.get("status") == "T+1未到(当天新意向)"
+    pipeline_gaps = [a for a in actionable if not a["executed"] and (_pipeline_gap(a) or _t1_pending(a))]
     n_denominator = n_actionable - len(pipeline_gaps)
     exec_rate_adj = round(n_exec / n_denominator, 3) if n_denominator else None
 
@@ -319,7 +429,7 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
                     else ("执行率 100% ✅" if n_exec == n_actionable
                           else (f"⚠️ 执行率 {n_exec}/{n_actionable} —— 执行率 < 100% = 无系统"
                                 if not pipeline_gaps
-                                else f"⚠️ 执行率 {n_exec}/{n_actionable}（其中 {len(pipeline_gaps)} 项无执行通道，管道缺口另计；纪律口径 {n_exec}/{n_denominator}）"))),
+                                else f"⚠️ 执行率 {n_exec}/{n_actionable}（其中 {len(pipeline_gaps)} 项非纪律类（无执行通道/T+1未到），另计；纪律口径 {n_exec}/{n_denominator}）"))),
     }
 
 
@@ -367,10 +477,17 @@ def render_brief(result: dict) -> str:
             lines.append(f"- 🟡 {t['name']}({t['symbol']}): 日报🔴卖出({','.join(t['sell_strategies'])}) "
                          f"但仲裁={t['arbitration']}{why_s}{stage_s} [{','.join(t['sources'])}]")
         lines.append("")
-    if result.get("pipeline_gaps"):
-        lines.append(f"🔌 无执行通道（管道缺口，不计纪律执行率）: {len(result['pipeline_gaps'])} 项")
-        for g in result["pipeline_gaps"][:6]:
+    _gaps_real = [g for g in result.get("pipeline_gaps", []) if g.get("status") != "T+1未到(当天新意向)"]
+    _gaps_t1 = [g for g in result.get("pipeline_gaps", []) if g.get("status") == "T+1未到(当天新意向)"]
+    if _gaps_real:
+        lines.append(f"🔌 无执行通道（管道缺口，不计纪律执行率）: {len(_gaps_real)} 项")
+        for g in _gaps_real[:6]:
             lines.append(f"  - {g['name']}({g['symbol']}): 030裁决有买入意向但未生成 PENDING 意向 → 执行器从未收到")
+        lines.append("")
+    if _gaps_t1:
+        lines.append(f"⏭ T+1 未到（当天新意向，次日消费，不计执行率）: {len(_gaps_t1)} 项")
+        for g in _gaps_t1[:6]:
+            lines.append(f"  - {g['name']}({g['symbol']}): 当天信号/仲裁排队中 → 次日 15:0x 窗口消费")
         lines.append("")
     if result.get("blocked_buys"):
         lines.append(f"系统拦截买入: {len(result['blocked_buys'])} 只（mult=0，不计应执行项）")
@@ -426,12 +543,19 @@ def _selftest() -> int:
     dual = {}
 
     # 场景1: 卖出+有仓标记+当日有 SELL 成交(shares=0 平仓单) -> 已执行
+    prev_sell_1 = {"000001": arb("000001", "甲", "卖出", 0.0, 6.5)}
     r = classify_audit([arb("000001", "甲", "卖出", 0.0, 6.5)], held,
-                       [{"symbol": "000001", "action": "SELL", "shares": 0}], dual)
+                       [{"symbol": "000001", "action": "SELL", "shares": 0}], dual,
+                       prev_sell_actions=prev_sell_1)
     t1 = r["actionable"][0]["status"] == "已执行" and r["execution_rate"] == 1.0
     # 场景2: 卖出+有仓+无成交 -> 纪律未执行
-    r = classify_audit([arb("000001", "甲", "减仓", 0.0, 6.5)], held, [], dual)
+    prev_sell_2 = {"000001": arb("000001", "甲", "减仓", 0.0, 6.5)}
+    r = classify_audit([arb("000001", "甲", "减仓", 0.0, 6.5)], held, [], dual,
+                       prev_sell_actions=prev_sell_2)
     t2 = r["actionable"][0]["status"] == "未执行-纪律未执行" and r["execution_rate"] == 0.0
+    # 场景2b [2026-12-10 T+1 口径]: 当天新裁决(不在 prev_sell_actions) → 不进今日应执行
+    r = classify_audit([arb("000001", "甲", "减仓", 0.0, 6.5)], held, [], dual)
+    t2b = r["n_actionable"] == 0 and r["verdict"] == "无应执行项"
     # 场景3: 卖出+无仓标记 -> 不算应执行项
     r = classify_audit([arb("000002", "乙", "卖出", 0.0, 9.9)], {"000009": 1.0}, [], dual)
     t3 = r["n_actionable"] == 0 and r["verdict"] == "无应执行项"
@@ -452,8 +576,10 @@ def _selftest() -> int:
     r = classify_audit([arb("000001", "甲", "持有", 0.0, 6.5)], held, [], dsells)
     t6 = len(r["transparency"]) == 1 and r["transparency"][0]["arbitration"] == "持有"
     # 场景7: 冲销单不算已执行
+    prev_sell_7 = {"000001": arb("000001", "甲", "卖出", 0.0, 6.5)}
     r = classify_audit([arb("000001", "甲", "卖出", 0.0, 6.5)], held,
-                       [{"symbol": "000001", "action": "SELL", "shares": 0, "note": "冲销"}], dual)
+                       [{"symbol": "000001", "action": "SELL", "shares": 0, "note": "冲销"}], dual,
+                       prev_sell_actions=prev_sell_7)
     t7 = r["actionable"][0]["executed"] is False
     # 场景8: 透明行附仲裁原因+轨迹阶段（B阶段 2026-11-01 决策留痕契约）
     arb_with_trace = {"symbol": "000001", "name": "甲", "final_action": "持有",
@@ -483,7 +609,7 @@ def _selftest() -> int:
                        [{"symbol": "000011", "action": "BUY", "shares": 800}], dual)
     t12 = len(r["contradictions"]) == 0
 
-    cases = [("卖出已执行(零股平仓单)", t1), ("卖出未执行", t2), ("无仓标记不算应执行", t3),
+    cases = [("卖出已执行(零股平仓单)", t1), ("卖出未执行", t2), ("当天新裁决不计今日(T+1)", t2b), ("无仓标记不算应执行", t3),
              ("买入未执行(无意向=无执行通道)", t4), ("买入PENDING未成交=纪律未执行", t4b),
              ("系统拦截透明", t5), ("日报卖出未转仲裁", t6), ("冲销单排除", t7),
              ("透明行附原因+轨迹", t8), ("旧格式仲裁向后兼容", t9),
@@ -494,7 +620,7 @@ def _selftest() -> int:
     if failed:
         print(f"SELFTEST FAILED: {failed}")
         return 1
-    print("SELFTEST PASSED (12/12)")
+    print(f"SELFTEST PASSED ({len(cases)}/{len(cases)})")
     return 0
 
 

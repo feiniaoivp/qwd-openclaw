@@ -11,6 +11,7 @@ import json
 import subprocess
 import os
 import shutil
+from typing import Optional
 from datetime import datetime, timedelta
 
 WORKSPACE = "/Users/duguke/.openclaw/workspace"
@@ -234,10 +235,36 @@ def _fallback_brief_from_universe(expected_date: str) -> str | None:
         return None
 
 
+def _pre_run_wrapper_probe() -> Optional[str]:
+    """运行前自检：探针调用 FinancialDataFetcher.get_daily_hist(asof_floor=...)。
+
+    背景（2026-12-09）：c2fee46 修复落地后 18:30 cron 仍复现 TypeError（栈帧行号与
+    任何 commit 版本都不吻合，疑似当时磁盘源码/字节码中间态），且 error-scan 未覆盖
+    该段日志 → 崩溃静默到 20:48 才被发现。此探针在同一解释器内直接断言包装签名，
+    源码/缓存不一致时第一时间在日志里报白纸黑字。
+    """
+    try:
+        import importlib
+        import inspect
+        m = importlib.import_module("close_scan_v2") if WORKSPACE in sys.path else None
+        if m is None:
+            sys.path.insert(0, os.path.join(WORKSPACE, "analysis"))
+            m = importlib.import_module("close_scan_v2")
+        sig = inspect.signature(m.FinancialDataFetcher.get_daily_hist)
+        if "asof_floor" not in sig.parameters:
+            return f"FinancialDataFetcher.get_daily_hist 缺 asof_floor 参数（签名={sig}）——源码/缓存与预期不符，勿跑全池扫描"
+        return None
+    except Exception as e:  # noqa: BLE001 —— 探针自身失败也要可见，但不阻断主流程
+        return f"wrapper probe 异常（不阻断，仅告警）: {e}"
+
+
 def run_and_push():
     # 运行 close_scan_v2 并捕获 JSON 输出
     # 2026-11-23: TimeoutExpired 原先未被捕获 → 裸 traceback 退出（无 TG 告警、无降级）。
     # 实证：11-23 18:30 close_scan_v2 晚间数据源慢耗尽 720s → exit 1。现捕获后显式告警。
+    _probe_fail = _pre_run_wrapper_probe()
+    if _probe_fail:
+        print(f"❌ [pre-run probe] {_probe_fail}")
     try:
         result = subprocess.run(
             [sys.executable, "analysis/close_scan_v2.py"],
