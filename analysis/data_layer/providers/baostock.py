@@ -13,7 +13,8 @@ from datetime import datetime
 
 from analysis.bs_session import (
     ensure_login, query_history_k_data_plus_retry, 
-    session_scope, get_session_status, force_relogin
+    session_scope, get_session_status, force_relogin,
+    get_blacklist_status
 )
 
 log = logging.getLogger(__name__)
@@ -37,6 +38,11 @@ class BaostockProvider:
     def _query_with_session(self, bs_code: str, fields: str, start_ymd: str, end_ymd: str,
                            frequency: str, adjustflag: str) -> Optional[list]:
         """在会话上下文内执行查询，自动复用登录态"""
+        # 2026-12-09：IP 黑名单长退避期内直接跳过 baostock 腿（省每票 ~2s 登录重试、
+        # 防延长服务端封禁）；router 会自然落到 akshare/新浪兜底。
+        if get_blacklist_status():
+            log.warning("[Baostock] IP 黑名单退避期内，跳过查询 %s（走兜底源）", bs_code)
+            return None
         with session_scope(auto_login=True):
             rs = query_history_k_data_plus_retry(
                 bs_code, fields,

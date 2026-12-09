@@ -266,11 +266,19 @@ def run_and_push():
     if _probe_fail:
         print(f"❌ [pre-run probe] {_probe_fail}")
     try:
+        # 2026-12-09 取证（memory/2026-12-09.md）：close_scan 晚间 >1500s 超时真因 =
+        # exec/cron 环境 http_proxy=7890 毒化 akshare 对东财的直连（每票 ~200s ProxyError
+        # 才落新浪兜底）+ baostock 黑名单重试。close_scan 的数据源（东财/新浪/腾讯/baostock）
+        # 全是国内站，子进程内清掉代理 env，直连即可；TG 推送在本进程不受影响。
+        _scan_env = {k: v for k, v in os.environ.items()
+                     if k.lower() not in ("http_proxy", "https_proxy", "all_proxy")}
+        _scan_env["no_proxy"] = "*"
         result = subprocess.run(
             [sys.executable, "analysis/close_scan_v2.py"],
             cwd=WORKSPACE,
             capture_output=True,
             text=True,
+            env=_scan_env,
             # 2026-10-06: 实测 close_scan_v2 全池扫描 363.7s（资金流占 2m18s），原写死 120s 必超时。
             # 2026-11-30: 晚间数据源系统性劣化，11-23/25/26/27 连续 4 次在 720s 内部超时 exit 1
             # （cron 层未 SIGTERM，实测上限为 payload timeoutSeconds=1800s），故内部超时提至 1500s，
