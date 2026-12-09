@@ -32,6 +32,7 @@
 
 import os
 import sys
+import glob
 import json
 import shutil
 import argparse
@@ -48,6 +49,12 @@ REPORTS_DIR = os.path.join(WORKSPACE, "reports")
 MULT_FLOOR = float(os.getenv("ARB_INTENT_MULT_FLOOR", "0.05"))
 
 BUY_WORDS = ("买入", "小仓买入", "积极买入")
+
+# 2026-12-10 用户拍板：仲裁「减仓」补卖出桥。减仓比例沿用 signal_arbitrator
+# REDUCE 的 action_mult=0.3 口径（30%），股数取整百（A股一手 100 股，向上取整）。
+REDUCE_RATIO = 0.30
+
+# 持仓供给方：portfolio_core.load_state()（真实台账，非仲裁内存态）
 
 
 def _bak(path: str):
@@ -133,10 +140,88 @@ def build_buy_intents(arbitration: list, date_str: str):
     return intents, notes
 
 
+def load_holdings() -> dict:
+    """真实持仓 {sym: shares}（data/portfolio_sim_state.json）；读不到 = 空（fail-closed 不排卖出）。"""
+    path = os.path.join(DATA_DIR, "portfolio_sim_state.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            st = json.load(f)
+        out = {}
+        for sym, pos in (st.get("positions") or {}).items():
+            sh = int((pos or {}).get("shares") or 0)
+            if sh > 0:
+                out[sym] = sh
+        return out
+    except Exception as e:  # noqa: BLE001 — 持仓读不到时不排卖出（宁少勿错杀）
+        print(f"⚠️ [arb_intents] 持仓读取失败，跳过卖出桥: {e}")
+        return {}
+
+
+def build_sell_intents(arbitration: list, date_str: str, holdings: dict = None):
+    """仲裁「减仓」→ ARB030_REDUCE 卖出意向（2026-12-10 用户拍板）。
+
+    - 只对**真实持仓>0**的标的排队（仲裁含幽灵标的过滤由 holdings 交叉保证）；
+    - plan_shares = shares×REDUCE_RATIO 取整百（≥100），走消费腿 partial 通道
+      （plan_action+卖出+plan_shares → auto_executor:343 已有分支，零消费侧改动）；
+    - 不带 force_stop：减仓是仓位管理不是风控终局，允许 TTL/计划通道正常约束；
+    - 无持仓的「减仓」= 仲裁幽灵裁决，跳过并可见（与 e8d11e8 audit 幽灵过滤同口径）。
+    """
+    if holdings is None:
+        holdings = load_holdings()
+    intents, notes = {}, []
+    for r in arbitration or []:
+        sym = str(r.get("symbol") or "")
+        name = r.get("name") or sym
+        if (r.get("final_action") or "") not in ("减仓",):
+            continue
+        sh = int(holdings.get(sym) or 0)
+        if sh <= 0:
+            notes.append(f"SKIP-SELL {sym} {name}: 仲裁减仓但无真实持仓（幽灵裁决）")
+            continue
+        plan_shares = max(100, round(sh * REDUCE_RATIO / 100.0) * 100)
+        if plan_shares >= sh:
+            plan_shares = (sh // 100) * 100  # 不超过持仓
+        if plan_shares < 100:
+            notes.append(f"SKIP-SELL {sym} {name}: 持仓{sh}股不足一手减仓")
+            continue
+        intents[sym] = {
+            "name": name,
+            "action": "卖出",
+            "reason": f"[030仲裁减仓] {(r.get('reason') or '')[:120]}",
+            "bucket": None,
+            "strategy": "arb030",
+            "created_at": datetime.now().isoformat(),
+            "status": "PENDING",
+            "plan_action": True,
+            "plan_shares": plan_shares,
+            "reduce_ratio": REDUCE_RATIO,
+            "hold_shares_at_signal": sh,
+            "type": "ARB030_REDUCE",
+            "signal_date": date_str,
+            "price": _last_close(sym),
+        }
+    return intents, notes
+
+
 def write_intents(target_date: str, intents: dict, dry_run: bool = False):
     """合并写 T+1 意向文件；幂等规则：同向 PENDING 跳过、同日已 FILLED 跳过。"""
     fp = os.path.join(INTENTS_DIR, f"{target_date}_intents.json")
     existing = {}
+    # 2026-12-10：跨文件幂等 —— 12-10 实证 000987/002318 在 12-10 与 12-11 文件各一份
+    # PENDING 买入（心跳重复跑同一份仲裁），双份买入 = 仓位翻倍。排队前查所有
+    # *_intents.json：同标的已有 PENDING 同向意向 → 跳过（无论文件日期）。
+    _pending_same_action = set()
+    try:
+        for _fp in glob.glob(os.path.join(INTENTS_DIR, "*_intents.json")):
+            if os.path.abspath(_fp) == os.path.abspath(fp):
+                continue
+            with open(_fp, encoding="utf-8") as _f:
+                _d = json.load(_f)
+            for _sym, _it in (_d or {}).items():
+                if isinstance(_it, dict) and _it.get("status") == "PENDING":
+                    _pending_same_action.add((_sym, _it.get("action")))
+    except Exception as e:  # noqa: BLE001 — 查重失败宁可多查不静默放行
+        print(f"⚠️ [arb_intents] 跨文件查重失败（继续按文件内幂等）: {e}")
     if os.path.exists(fp):
         try:
             with open(fp, encoding="utf-8") as f:
@@ -149,16 +234,23 @@ def write_intents(target_date: str, intents: dict, dry_run: bool = False):
 
     merged, added = dict(existing), []
     for sym, it in intents.items():
+        _act = it.get("action") or "买入"
         cur = merged.get(sym)
         if isinstance(cur, dict):
-            if cur.get("status") == "PENDING" and cur.get("action") == "买入":
-                added.append(f"SKIP {sym} {it['name']}: 已有 PENDING 买入意向，幂等跳过")
+            if cur.get("status") == "PENDING" and cur.get("action") == _act:
+                added.append(f"SKIP {sym} {it['name']}: 本文件已有 PENDING {_act}意向，幂等跳过")
                 continue
-            if cur.get("status") in ("FILLED", "FILLED_UNVERIFIED"):
+            if cur.get("status") in ("FILLED", "FILLED_UNVERIFIED") and _act == "买入":
                 added.append(f"SKIP {sym} {it['name']}: 当日该标的已成交，幂等跳过")
                 continue
+        if (sym, _act) in _pending_same_action and it.get("status") == "PENDING":
+            added.append(f"SKIP {sym} {it['name']}: 其他意向文件已有 PENDING {_act}（跨文件幂等）")
+            continue
         merged[sym] = it
-        added.append(f"QUEUE {sym} {it['name']} 买入 mult={it.get('position_mult')} (T+1 开盘执行)")
+        if _act == "买入":
+            added.append(f"QUEUE {sym} {it['name']} 买入 mult={it.get('position_mult')} (T+1 开盘执行)")
+        else:
+            added.append(f"QUEUE {sym} {it['name']} 卖出 plan_shares={it.get('plan_shares')} (T+1 开盘执行)")
 
     if dry_run:
         return fp, added, merged
@@ -175,7 +267,7 @@ def write_report(date_str: str, target_date: str, notes: list, added: list):
     os.makedirs(REPORTS_DIR, exist_ok=True)
     path = os.path.join(REPORTS_DIR, f"arb_execution_{date_str}.md")
     lines = [
-        f"# 030 买入执行接线 {date_str} → 意向日 {target_date}",
+        f"# 030 仲裁执行接线（买入+减仓） {date_str} → 意向日 {target_date}",
         f"- 生成: {datetime.now().strftime('%Y-%m-%d %H:%M')}",
         f"- 排队: {sum(1 for a in added if a.startswith('QUEUE'))} | 幂等跳过: "
         f"{sum(1 for a in added if a.startswith('SKIP'))} | 风控跳过: {len(notes)}",
@@ -198,6 +290,14 @@ def run(date_str: str, dry_run: bool = False) -> int:
         print(f"❌ 仲裁档案缺失: data/arbitration_{date_str}.json（030 未跑或日期错）")
         return 1
     intents, notes = build_buy_intents(arb, date_str)
+    # 2026-12-10 用户拍板：减仓卖出桥（只对真实持仓>0 排队，partial 通道消费）
+    sell_intents, sell_notes = build_sell_intents(arb, date_str)
+    for sym, it in sell_intents.items():
+        if sym in intents:
+            notes.append(f"CONFLICT {sym}: 同标的当日既有买入又有减仓 → 以买入为准，减仓跳过")
+            continue
+        intents[sym] = it
+    notes.extend(sell_notes)
     target = next_trading_day(date_str)
     if not target:
         print("❌ 无法确定 T+1 交易日")
@@ -261,6 +361,30 @@ def selftest() -> int:
     # 8. 重复仲裁行去重
     intents, notes = build_buy_intents([arb_row("600007", "买入", 0.1), arb_row("600007", "买入", 0.1)], "2026-12-08")
     _chk("重复行去重", len(intents) == 1)
+    # 9. 减仓卖出桥（2026-12-10）：真实持仓才排队、30% 取整百
+    intents, notes = build_sell_intents(
+        [arb_row("600010", "减仓", 0.09, reason="技术倾向卖出")],
+        "2026-12-08", holdings={"600010": 300})
+    _chk("减仓入队 ARB030_REDUCE",
+         len(intents) == 1 and intents["600010"]["type"] == "ARB030_REDUCE")
+    _chk("plan_shares 30% 取整百(300→100)",
+         intents["600010"]["plan_shares"] == 100 and intents["600010"]["plan_action"] is True)
+    _chk("减仓不带 force_stop", not intents["600010"].get("force_stop"))
+    # 10. 无持仓幽灵裁决跳过
+    intents, notes = build_sell_intents(
+        [arb_row("600011", "减仓", 0.09, reason="r")],
+        "2026-12-08", holdings={"600010": 300})
+    _chk("无持仓减仓跳过(幽灵)", len(intents) == 0 and any("幽灵" in n for n in notes))
+    # 11. 小持仓不足一手
+    intents, notes = build_sell_intents(
+        [arb_row("600012", "减仓", 0.09, reason="r")],
+        "2026-12-08", holdings={"600012": 80})
+    _chk("80股不足一手跳过", len(intents) == 0)
+    # 12. 大持仓 1200×30%=360→400
+    intents, notes = build_sell_intents(
+        [arb_row("600013", "减仓", 0.09, reason="r")],
+        "2026-12-08", holdings={"600013": 1200})
+    _chk("1200→400股", intents["600013"]["plan_shares"] == 400)
     print("SELFTEST " + ("PASSED" if ok else "FAILED"))
     return 0 if ok else 1
 

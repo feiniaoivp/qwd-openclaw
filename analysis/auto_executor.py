@@ -174,7 +174,8 @@ def _is_human_action_intent(intent: dict) -> bool:
         return False
     if intent.get("plan_action") or intent.get("force_stop"):
         return True
-    return intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL", "TAKE_PROFIT", "ARB030_BUY")
+    return intent.get("type") in ("STOP_LOSS", "PLAN_UNCONDITIONAL", "TAKE_PROFIT",
+                                  "ARB030_BUY", "ARB030_REDUCE")
 
 
 def load_pending_intents(today_str: str, include_today: bool = False) -> dict:
