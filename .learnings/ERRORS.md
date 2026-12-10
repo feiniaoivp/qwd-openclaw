@@ -1735,3 +1735,10 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ④ 全库 pending 残留 0（grep Status 字段无 pending/待审）。
 ⑤ 红线核对：cron list 实跑 86 jobs 零 error 行（仅本 job 与「每日盘前深度分析报告」06:00 running 属预期）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
 ⑥ 12-09 恢复清单核对销账：②DataRouter baostock 腿短路 ✅（a58e713 provider 层）、③close_scan/daily_push 子进程代理隔离 ✅（a58e713 清 env + no_proxy=*）、⑤error-scan 覆盖 close_scan 段 ✅（e8d11e8 artifact gate 纳入 close_scan md 19:30）——memory/2026-12-09.md 同步回写终态。
+
+## [2026-12-11 每日维护 · 自查（零 bump / 零新入账，验证点通过日）]
+① **零 RC bump**：三个在观察家族的验证点全部通过——`ops.intent-execution-chain-gap`（RC=5）12-09 排队的 4 笔 ARB030_BUY 于 12-10 15:00–15:45 全部 FILLED 且带 verified 价格/股数（a7de0c3 白名单修复实证生效，家族零新复发）；`api.wrapper-param-drift`（RC=2）12-10 18:30 close_scan 干净跑完（logs/daily_push_cron.log 尾段「已落盘 2026-12-10_close_scan.md + market_health 5.9 + TG True」），e8d11e8 签名探针生效，无第 3 次同签名复发；`cron.exec-env-inherits-proxy-domestic-poison`（RC=2, resolved a58e713）12-10 18:44 扫描按时完成、无 >1500s 超时，代理隔离修复实证生效。
+② **零新入账**：blogwatcher-health-check（dbaf7fb3，在列 job 非误报）12-11 04:05 全 feed EOF/404 + 05:05 12/13（仅财新 RSSHub 超时）→ 属 04:05 代理断流窗瞬态 + RSSHub 慢；RSSHub 本机复测 root/caixin 均 200，06:05 复跑 13/13 全 OK 自愈 → 瞬态降级不入 ERRORS（与 ERR-20261027-BlogwatcherFeedUrlTruncated 结构性根因不同面），仅 warn 记录。
+③ Pattern-Key 查重：5 组双键（runtime.failure / ops.silent-orchestrator / exec.timeout-orphan-child / data.datasource-failover / ops.intent-execution-chain-gap）逐一核对，全部为已注记共享计数或家族成员条（10-10/12-04 维护注记 + 「家族第 N 查，不单独计 RC」），无未登记重复。
+④ 全库 pending 残留 0。
+⑤ 红线核对：cron list 实跑 86 jobs——唯一 error 行为 blogwatcher-health-check（在列真 job，②已定性瞬态自愈）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
