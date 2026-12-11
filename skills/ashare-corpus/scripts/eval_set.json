@@ -1,0 +1,10 @@
+{
+  "_comment": "P3 检索评估集：每条 query 应在 top-K 中命中 expected 任一 id（或其 ticker+kind 组合）。随语料增长扩充。",
+  "queries": [
+    {"q": "招商银行 技术快照", "expect": [{"ticker": "600036", "kind": "ta"}], "k": 3},
+    {"q": "KDJ金叉 统计", "expect": [{"kind": "backtest", "ticker": "600036"}], "k": 8},
+    {"q": "自选股池 信号 汇总", "expect": [{"id_contains": "backtest:POOL"}], "k": 3},
+    {"q": "券商 行业 汇总", "expect": [{"id_contains": "backtest:IND:"}], "k": 5},
+    {"q": "MACD 指标 手册", "expect": [{"kind": "knowledge"}], "k": 5}
+  ]
+}

@@ -1,12 +1,14 @@
 """个股公告(巨潮资讯，经 AKShare)：增量抓取自选股公告标题/链接/类型标签。
-用法: python fetch_filings.py [--days 30]"""
+用法: python fetch_filings.py [--days 30] [--deep]
+  --deep: P3 深度抓取，尝试下载公告原文(PDF/HTML)抽取正文入库，失败则退化为标题模式。
+"""
 
 import os, sys
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"), os.path.dirname(os.path.abspath(__file__))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
-import argparse, time, random, datetime as dt
+import argparse, time, random, datetime as dt, re
 from common import *
 
 TAGS = {"业绩": ["年度报告", "半年度报告", "季度报告", "业绩预告", "业绩快报"],
@@ -19,8 +21,37 @@ def tag(title):
     return [k for k, ws in TAGS.items() if any(w in title for w in ws)]
 
 
+def deep_fetch_text(url):
+    """P3：下载公告原文并抽取纯文本。带超时，失败返回空串（调用方退化）。"""
+    try:
+        from analysis.net_guard import network_timeout_guard
+        import requests
+        with network_timeout_guard(15):
+            r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+        if r.status_code != 200:
+            return ""
+        ct = r.headers.get("Content-Type", "")
+        raw_dir = ROOT / "raw" / "filings"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        if "pdf" in ct or url.lower().endswith(".pdf"):
+            fp = raw_dir / (sha(url) + ".pdf")
+            fp.write_bytes(r.content)
+            try:
+                from pypdf import PdfReader
+                txt = "\n".join((pg.extract_text() or "") for pg in PdfReader(str(fp)).pages)
+            except Exception:
+                txt = ""
+            return re.sub(r"\n{3,}", "\n\n", txt).strip()
+        text = re.sub(r"<[^>]+>", " ", r.text)
+        return re.sub(r"\s{2,}", " ", text).strip()[:20000]
+    except Exception as e:
+        print("  深度抓取失败:", type(e).__name__, str(e)[:80])
+        return ""
+
+
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--days", type=int, default=30)
+    ap.add_argument("--deep", action="store_true")
     a = ap.parse_args()
     if not is_trade_day():
         print("非交易日，仍抓取公告(公告可在非交易日发布)")
@@ -40,6 +71,12 @@ def main():
         for r in df.itertuples(index=False):
             title, t, url = str(r[2]), str(r[3])[:19], str(r[4])
             body = f"# {title}\n\n- 公司: {w['name']}({w['code']})\n- 披露时间: {t}\n- 类型标签: {', '.join(tag(title)) or '未分类'}\n- 原文: {url}\n"
+            if a.deep:
+                full = deep_fetch_text(url)
+                if full:
+                    body += f"\n## 公告正文(深度抓取)\n\n{full[:20000]}\n"
+                else:
+                    body += "\n> 深度抓取未获正文，仅收录标题/链接。\n"
             save_doc(con, f"filing:{sha(url)}", "filing", f"{w['name']} {title}", body, ticker=w["code"],
                      published_at=t, as_of=t, source="巨潮资讯", source_level="official", url=url)
             newest = max(newest, t[:10]); n += 1
