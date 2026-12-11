@@ -166,3 +166,10 @@ tmp_*.py
 
 # OpenClaw tmp 运行时产物（2026-11-30 清理误提交的 500+ 文件）
 .openclaw/tmp/
+
+# 语料向量化产物（二进制，本地生成）
+data/news_corpus/
+data/ashare_corpus/raw/
+data/ashare_corpus/clean/
+data/ashare_corpus/index.db
+data/ashare_corpus/state.json
