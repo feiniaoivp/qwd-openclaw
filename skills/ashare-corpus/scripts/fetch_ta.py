@@ -25,8 +25,26 @@ def load_kline(code, demo=False):
                            "low": np.minimum(o, c) * 0.99, "volume": rng.integers(1e5, 5e5, n)})
         df["pct"] = df.close.pct_change() * 100
         return df
+    start = (dt.date.today() - dt.timedelta(days=800)).strftime("%Y%m%d")
+    # 主路径：本仓 DataRouter 前复权（baostock qfq → akshare qfq → 新浪日K，2026-12-11 改造：
+    # 东财 push2 接口在本机被代理挡死，直连/代理均 Empty reply，故不再依赖东财）
+    try:
+        from analysis.close_scan_v2 import get_router_instance
+        router = get_router_instance()
+        df = router.get_daily(code, code, start_date=start, adjust="qfq")
+        if df is not None and len(df) >= 60:
+            df = df.copy()
+            df["date"] = pd.to_datetime(df["date"]).dt.strftime("%Y-%m-%d")
+            for c in ("open", "high", "low", "close", "volume"):
+                if c in df.columns:
+                    df[c] = pd.to_numeric(df[c], errors="coerce")
+            df = df.dropna(subset=["close"]).reset_index(drop=True)
+            df["pct"] = df["close"].pct_change() * 100
+            return df[[c for c in ("date", "open", "high", "low", "close", "volume", "pct") if c in df.columns]]
+    except Exception as e:
+        print(f"  ⚠️ {code} DataRouter 失败，降级 akshare: {e}")
+    # 兜底：akshare 直连
     import akshare as ak
-    start = (dt.date.today() - dt.timedelta(days=500)).strftime("%Y%m%d")
     for i in range(3):
         try:
             raw = ak.stock_zh_a_hist(symbol=code, period="daily", start_date=start,
