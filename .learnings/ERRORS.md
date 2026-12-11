@@ -1742,3 +1742,10 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ③ Pattern-Key 查重：5 组双键（runtime.failure / ops.silent-orchestrator / exec.timeout-orphan-child / data.datasource-failover / ops.intent-execution-chain-gap）逐一核对，全部为已注记共享计数或家族成员条（10-10/12-04 维护注记 + 「家族第 N 查，不单独计 RC」），无未登记重复。
 ④ 全库 pending 残留 0。
 ⑤ 红线核对：cron list 实跑 86 jobs——唯一 error 行为 blogwatcher-health-check（在列真 job，②已定性瞬态自愈）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+
+## [2026-12-12 每日维护 · 自查（零 bump / 零新入账，新告警全部瞬态定性）]
+① **零 RC bump**：观察家族继续验证点通过——`api.wrapper-param-drift`（RC=2 维持）：12-11 18:30 close_scan 干净跑完（daily_push_cron.log 尾段「已落盘 2026-12-11_close_scan + market_health 6.1 + TG True」）；且当前源码核验 `FinancialDataFetcher.get_daily_hist`（close_scan_v2.py:301）已接受并透传 asof_floor（:304 注释记 12-08 修复），日志中的 TypeError 块系 12-09 旧复发（早于 12-10/12-11 成功块），非新发，修复在位。`cron.exec-env-inherits-proxy-domestic-poison`（RC=2, resolved）12-11 18:44 按时完成无超时，二次验证通过。`ops.intent-execution-chain-gap`（RC=5）12-11 消费腿（15:00-15:45）正常。
+② **watch10-intraday-push error 定性瞬态（在列真 job，非家族复发）**：cron list 唯一 error 为 watch10-intraday-push（1d88d51b）12-11 14:50 单轮 `if not quotes: return 1`（fetch_quotes 对 hq.sinajs.cn 三腿全 SSLEOF）。旁证独立：proxy-watchdog 14:51–14:54 断流窗（gstatic/cloudflare 均 EOF、节点 🇺🇸 240ms 存活、「断流在别处 DNS/订阅/上游」、14:53 恢复；15:03–15:05 二次窗）。**egress 实证**：本机 `--noproxy '*'` 与走 7890 对 myip.ipip.net 均 162.158.89.141（美 LA）→ 无真直连，env 排毒救不了该类单轮瞬态；与 blogwatcher 12-11 04:05 同类别（断流窗瞬态）。脚本 fail-safe 设计正确（不用空数据触发推送）。**不入 ERRORS 新条目、不 bump env-poison 家族 RC**；仅 warn。AGENTS.md「本机不存在真正「直连」」条目已补传输层 egress 实证 + 「假路径多样性」警示（防后续误归因/错误修复方向）。
+③ **baostock 黑名单缓解观察中**：data/runtime/baostock_blacklist.json last_seen 12-11 17:30（10001011 仍在退避周期内），provider 层短路生效（a58e713），RC=1 mitigated 维持。
+④ Pattern-Key 查重：无新增 Pattern-Key；env-poison 家族与「本机不存在真直连」为证据链互补非重复条目。
+⑤ 全库 pending 残留 0；data_source_sentry 12-11 哨兵 EXIT_CODE=0、heartbeat 数据源 4/4 OK；12-11 20:00 起至 12-12 无新失败入账。红线：`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
