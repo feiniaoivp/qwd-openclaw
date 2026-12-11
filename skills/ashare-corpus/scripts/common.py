@@ -31,7 +31,8 @@ def save_state(s):
 
 
 def db():
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(DB, timeout=60)  # busy_timeout 60s：避免与并发进程写锁冲突
+    con.execute("PRAGMA busy_timeout=60000")
     con.executescript("""
     CREATE TABLE IF NOT EXISTS docs(
       id TEXT PRIMARY KEY, kind TEXT, ticker TEXT, title TEXT,
