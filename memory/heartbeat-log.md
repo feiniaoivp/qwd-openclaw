@@ -548,3 +548,9 @@
 - 说明：18:19 记录 said "未自动改代码"——其后 18:40 会话已落地修复，故此条销案更新。今日 15:0x 消费窗已过，3 笔转 12-10 消费，非重复告警。
 - 全量 cron 扫：无新 error、无 overdue；net tg:302 google:302。
 - 待修清单其余 5 项不变（均非 urgent）。盘后不推送（见下方对用户简讯）。
+
+## 2026-12-12 03:20 心跳 — 周六非交易时段，全清
+- state-bookkeeping ✓（ts 回写）/ cron-health-scan ✓（7 job 全部 healthy，0 alerts）/ 数据源 4/4 OK（sina_realtime / sina_daily / baostock / akshare_finance）。
+- 12-11（周五）收盘链全绿：close_scan market_health 6.1 + daily push Telegram True；watch10 14:50 一条 Sina SSL EOF 瞬态（已知签名），后续 tick 全恢复，job 健康度 1.0，未复发。
+- 今日周六非交易时段，无开盘/收盘链路；静默窗口，不推送。
+- 更新时间: 2026-12-12 03:20
