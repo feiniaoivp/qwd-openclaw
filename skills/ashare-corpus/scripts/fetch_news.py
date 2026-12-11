@@ -1,9 +1,10 @@
 """行业/宏观/政策语料：财联社电报(经AKShare) + 可选政策RSS(corpus/policy_feeds.json)。
 用法: python fetch_news.py [--policy]
 policy_feeds.json 格式: {"国务院政策": "https://...rss", ...}，由你确认来源后自行填写。"""
+
 import os, sys
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
-for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"), os.path.dirname(os.path.abspath(__file__))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import argparse

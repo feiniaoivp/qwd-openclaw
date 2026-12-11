@@ -1,8 +1,9 @@
 """个股公告(巨潮资讯，经 AKShare)：增量抓取自选股公告标题/链接/类型标签。
 用法: python fetch_filings.py [--days 30]"""
+
 import os, sys
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
-for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"), os.path.dirname(os.path.abspath(__file__))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import argparse, time, random, datetime as dt

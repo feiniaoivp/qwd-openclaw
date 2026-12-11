@@ -1,12 +1,12 @@
 """公共模块：路径、状态水位、SQLite(FTS5)入库、交易日判断、自选股读取。"""
-import os, sys, json, sqlite3, hashlib, re, datetime as dt
-from pathlib import Path
-
-# 本仓铁律：脚本模式下 sys.path[0] 是脚本目录，必须插入工作区根 + analysis/
+import os, sys
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+import json, sqlite3, hashlib, re, datetime as dt
+from pathlib import Path
 
 ROOT = Path(os.environ.get("CORPUS_DIR", "~/corpus")).expanduser()
 for _d in ("raw", "clean"):
@@ -40,6 +40,13 @@ def db():
     CREATE VIRTUAL TABLE IF NOT EXISTS docs_fts USING fts5(
       id UNINDEXED, title, body, tokenize='trigram');
     CREATE INDEX IF NOT EXISTS i_kind ON docs(kind, ticker, published_at);
+    CREATE TABLE IF NOT EXISTS signal_stats(
+      code TEXT, tf TEXT, signal TEXT, horizon INT,
+      n INT, win REAL, mean REAL, median REAL, plr REAL, p10 REAL,
+      base_win REAL, base_mean REAL, win_lo REAL, win_hi REAL,
+      n_recent INT, win_recent REAL, mean_recent REAL,
+      bars INT, start_date TEXT, end_date TEXT, updated TEXT,
+      PRIMARY KEY(code, tf, signal, horizon));
     """)
     return con
 
@@ -63,26 +70,46 @@ def save_doc(con, id, kind, title, body, ticker="", published_at="", as_of="",
 
 
 def watchlist():
-    """watchlist.md 每行: 代码 名称 [行业]，用空格或 | 分隔，# 开头为注释。"""
-    out = []
-    if WATCHLIST.exists():
+    """自选股 = 本仓 WATCHLIST SSOT(36只) + 行业从 memory/watchlist.md 解析。
+    若 ~/corpus/watchlist.md 存在且含行业列，优先用其行业；否则行业为空。"""
+    try:
+        from analysis.fib_extension_scan import WATCHLIST as _WL
+        codes = list(_WL.keys())
+        names = {k: (v if isinstance(v, str) else v.get("name", "")) for k, v in _WL.items()}
+    except Exception:
+        codes, names = [], {}
+    # 行业映射：优先 ~/corpus/watchlist.md，其次 memory/watchlist.md 表格第三列
+    ind = {}
+    for wl_path in (WATCHLIST, Path(WORKSPACE) / "memory" / "watchlist.md"):
+        if not wl_path.exists():
+            continue
+        for line in wl_path.read_text(encoding="utf-8").splitlines():
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            if line.startswith("|"):
+                cells = [c.strip().strip("*") for c in line.split("|")]
+                if len(cells) >= 4 and re.fullmatch(r"\d{6}", cells[1]):
+                    ind.setdefault(cells[1], cells[3].split("**")[0].strip())
+            else:
+                f = [x for x in re.split(r"[\s|,，]+", line) if x]
+                if f and re.fullmatch(r"\d{6}", f[0]) and len(f) >= 3:
+                    ind.setdefault(f[0], f[2])
+    out = [{"code": c, "name": names.get(c, ""), "industry": ind.get(c, "")} for c in codes]
+    # 兜底：若 WATCHLIST 不可用，退回读 watchlist.md
+    if not out and WATCHLIST.exists():
         for line in WATCHLIST.read_text(encoding="utf-8").splitlines():
             line = line.strip()
             if not line or line.startswith("#"):
                 continue
             f = [x for x in re.split(r"[\s|,，]+", line) if x]
-            if re.fullmatch(r"\d{6}", f[0]):
+            if f and re.fullmatch(r"\d{6}", f[0]):
                 out.append({"code": f[0], "name": f[1] if len(f) > 1 else "",
                             "industry": f[2] if len(f) > 2 else ""})
     return out
 
 
 def is_trade_day(d=None):
-    """交易日判定 SSOT：转发 analysis.service.is_trading_day（本仓唯一事实来源）。"""
-    from analysis.service import is_trading_day as _ssot
-    try:
-        return _ssot(d)
-    except Exception:
-        import logging; logging.getLogger(__name__).warning("is_trading_day SSOT 异常，退化为非周末", exc_info=True)
-        d = d or dt.date.today()
-        return d.weekday() < 5
+    """交易日判定 SSOT：委托给 analysis.service.is_trading_day（本仓唯一事实来源）。"""
+    from analysis.service import is_trading_day as _itd
+    return bool(_itd(d))

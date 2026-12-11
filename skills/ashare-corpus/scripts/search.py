@@ -1,8 +1,9 @@
 """检索语料。用法: python search.py "关键词" [--kind ta|filing|news|policy|knowledge] [--ticker 600519] [--since 2026-12-01] [--limit 8] [--full]
 中文关键词>=3字走FTS5全文，<3字退化为标题LIKE。只给 --ticker/--kind 不给关键词则返回最新文档。"""
+
 import os, sys
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
-for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"), os.path.dirname(os.path.abspath(__file__))):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 import argparse
