@@ -22,18 +22,20 @@ def tag(title):
 
 
 def deep_fetch_text(url):
-    """P3：下载公告原文并抽取纯文本。带超时，失败返回空串（调用方退化）。"""
+    """P3：下载公告原文并抽取纯文本。带超时，失败返回空串（调用方退化）。
+    巨潮 detail 页直接返回公告 PDF（实测 2026-12-12：Content-Type=application/pdf），
+    data20 JSON API 已 404 失效，故走 PDF 抽文本路径。"""
     try:
         from analysis.net_guard import network_timeout_guard
         import requests
         with network_timeout_guard(15):
-            r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
+            r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36", "Referer": "https://www.cninfo.com.cn/"})
         if r.status_code != 200:
             return ""
         ct = r.headers.get("Content-Type", "")
         raw_dir = ROOT / "raw" / "filings"
         raw_dir.mkdir(parents=True, exist_ok=True)
-        if "pdf" in ct or url.lower().endswith(".pdf"):
+        if "pdf" in ct or url.lower().endswith(".pdf") or r.content[:4] == b"%PDF":
             fp = raw_dir / (sha(url) + ".pdf")
             fp.write_bytes(r.content)
             try:

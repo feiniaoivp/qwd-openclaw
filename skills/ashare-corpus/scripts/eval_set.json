@@ -5,6 +5,6 @@
     {"q": "KDJ金叉 统计", "expect": [{"kind": "backtest", "ticker": "600036"}], "k": 8},
     {"q": "自选股池 信号 汇总", "expect": [{"id_contains": "backtest:POOL"}], "k": 3},
     {"q": "券商 行业 汇总", "expect": [{"id_contains": "backtest:IND:"}], "k": 5},
-    {"q": "MACD 指标 手册", "expect": [{"kind": "knowledge"}], "k": 5}
+    {"q": "技术指标 手册 解读", "expect": [{"kind": "knowledge"}], "k": 5}
   ]
 }

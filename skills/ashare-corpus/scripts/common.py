@@ -188,8 +188,16 @@ def search_docs(con, q, kind=None, ticker=None, since=None, tier=None, limit=8):
                 conds.append(f"{col}=?"); params.append(v)
         if since:
             conds.append("d.published_at>=?"); params.append(since)
-        order = "ORDER BY rank" if (match_expr and not (kind or ticker or tier or since or short_list)) \
-            else "ORDER BY d.published_at DESC"
+        # 排序：有 FTS 召回时 title 命中任一查询词的文档优先（title 命中加权），
+        # 其余按 rank；无 FTS 时按时间倒序
+        if match_expr:
+            # CASE 非聚合，可求和：title 命中几个查询词就加几分
+            title_boost = "(" + " + ".join(
+                "CASE WHEN d.title LIKE ? THEN 1 ELSE 0 END" for _ in terms) + ") DESC, rank"
+            params = params[:1] + [f"%{t}%" for t in terms] + params[1:]
+            order = "ORDER BY " + title_boost
+        else:
+            order = "ORDER BY d.published_at DESC"
         sql = f"SELECT {DOC_COLS} FROM {frm}" + (" WHERE " + " AND ".join(conds) if conds else "") + \
               f" {order} LIMIT ?"
         return con.execute(sql, params + [limit]).fetchall()
