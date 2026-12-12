@@ -529,13 +529,14 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - Source: cron/manual-session（cluster_window_ab 回测任务）
 - Reproducible: yes
 - Pattern-Key: err.dist-io-no-timeout（2026-10-19 维护定 key；此前无 key 导致跨任务复发不可计数）
-- Recurrence-Count: 4 [Promoted] (2026-11-10 → TOOLS.md「🔴 网络调用超时铁律」)
+- Recurrence-Count: 5 [Promoted] (2026-11-10 → TOOLS.md「🔴 网络调用超时铁律」；2026-12-13 bump 第 5 实证 12-12 akshare 指数拉取无超时挂死，规则已在位)
 - First-Seen: 2026-09-17
-- Last-Seen: 2026-10-18
+- Last-Seen: 2026-12-12
 - Status: promoted (2026-10-19 → TOOLS.md「🔴 网络调用超时铁律」)
 - Promoted: TOOLS.md「🔴 网络调用超时铁律」(2026-10-19, Source: .learnings/ERRORS.md#err.dist-io-no-timeout)
 - Maintenance (2026-10-23 每日维护): RC=4 ≥3、Last-Seen 10-18 在 30 天窗口内；grep 复核 TOOLS.md「网络调用超时铁律」在位，无新复发，promoted 终态不变。
 - Maintenance (2026-10-24 每周维护): RC 维持 4，Last-Seen 维持 2026-10-18，TOOLS.md 铁律 grep 在位，无新复发，promoted 终态不变。注意：10-23 quant-backtest 窗口内 baostock/akshare 瞬态失败属已降级故障（ERR-20261023-BacktestCaliberDegradedSilentPush，已盖戳修复），非无超时挂死，不计入本 RC。
+- Maintenance (2026-12-13 每日维护): RC 4→5（第 5 实证 2026-12-12：universe_weekly_refresh.py 步骤1 akshare `index_stock_cons_csindex` 拉 zz1000 间歇挂死 >120s、原代码无单步超时 → 整脚本卡死 log 0 字节被外部杀；修复=SIGALRM `fetch_index` 60s 硬超时（backup .bak-20261212-akshare-hang）+ 4b8b6df 分段预算+串行无并行）。规则已在位（AGENTS.md 铁律判据④），不重复晋升；验收点 12-19 06:00 cron 自然 run。
 - See Also: memory/dreaming/daily-report-2026-09-17.md（sock_recv 挂起 → net_guard 立项）；
   memory/dreaming/daily-report-2026-09-30.md（baostock 常驻会话先于护栏建连，遗留未治）；
   ERR-20261002-BSL（baostock 登录 ~60s 无负缓存，同类无超时放大因素）
@@ -1416,7 +1417,9 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **教训**: 「已闭环」声明必须可证伪——91d005e 修复只覆盖新建连接路径；凡声称补丁闭环的并发场景（已建连接、库内 select）要有人为挂死对抗自测，否则闭环声明只是未验证的乐观。
 
 ## ERR-20261204-BaostockEofBusyLoop（socket 超时护栏对「EOF 空转」免疫的机制盲区）
-- **日期**: 2026-12-03~04 | **RC**: 2（12-03 哨兵挂死 + 12-04 cron_health_check 600s 连坐；同根因跨 2 任务）| **状态**: resolved（commit c85ff06）
+- **日期**: 2026-12-03~04（第 3 实证 2026-12-12）| **RC**: 3（12-03 哨兵挂死 + 12-04 cron_health_check 600s 连坐 + 12-12 universe_filter 绕过 bs_session 挂死；同根因跨 3 任务）| **状态**: resolved（commit c85ff06；RC=3 达阈但防治规则已在位不重复晋升，见 12-13 维护注记）
+- **Pattern-Key**: err.dist-io-no-timeout.eof-busy-loop（家族主键 err.dist-io-no-timeout；本条为家族「EOF 空转」变体）
+- **Maintenance (2026-12-13)**: 第 3 实证 = 12-12 06:00 universe-weekly-refresh：universe_filter.py 裸 `import baostock` 未走 bs_session（EOF 守卫/物理口旁路均未安装）→ 封禁期 EOF 空转 CLOSE_WAIT 挂死被杀、log 0 字节。修复 10fc0e8：universe_filter 头部 import analysis.bs_session + ensure_login()（黑名单退避+15s 超时），手动重跑 40s 干净完成。规则已在位（AGENTS.md 铁律判据⑤ + bs_session 连接创建点守卫），不重复晋升；验收点 = 12-19 06:00 cron 自然 run。
 - **签名**: baostock 调用进程 CPU 全速空转、无网络阻塞、无产出；socket 超时（net_guard 20s / login guard 15s / 常驻连接钉住）全部不触发；probe/日志以 MB 级增长（12-03 /tmp probe 67MB）。
 - **根因**: `baostock/util/socketutil.py:67` `send_msg()` 的 `while True: recv()` **无 EOF 判断**——服务端 accept 后立即 close（EOF 潮汐）时 `recv()` 秒回 `b''`，循环以 CPU 全速空转且**永不阻塞** → 一切基于「阻塞等待」的超时机制（socket timeout / SIGALRM 外层 / 子进程 timeout）只能事后杀进程，无法让循环自己退出。鉴别测试：原生 baostock login 15s 硬顶内挂死，EOF 守卫版 5s 快速失败（`网络接收错误`）。
 - **修复（三层）**: ① `analysis/bs_session.py::_install_baostock_eof_guard()`——包装 `SocketUtil.connect`（单例，全库 40+ 调用点均经 `sock.send_msg` 动态属性命中），给连接换 EOF 感知代理：`recv()==b''` 时改返回协议分隔符 `_EOF_SENTINEL`，循环按消息边界退出，残缺报文走既有解析错误路径快速失败；② `cron_health_check.check_data_sources()` 子进程隔离（45s 硬超时，对抗性挂死实测准时切断）+ `_cli_cron` 90s→45s×2；③ main() 阶段计时 + 420s 全轮 deadline（保 JSON/落盘必达）。
@@ -1749,3 +1752,28 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ③ **baostock 黑名单缓解观察中**：data/runtime/baostock_blacklist.json last_seen 12-11 17:30（10001011 仍在退避周期内），provider 层短路生效（a58e713），RC=1 mitigated 维持。
 ④ Pattern-Key 查重：无新增 Pattern-Key；env-poison 家族与「本机不存在真直连」为证据链互补非重复条目。
 ⑤ 全库 pending 残留 0；data_source_sentry 12-11 哨兵 EXIT_CODE=0、heartbeat 数据源 4/4 OK；12-11 20:00 起至 12-12 无新失败入账。红线：`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+
+## [2026-12-13 每日维护 · 自查（RC bump 2 + 补录 12-12 白日事故 2 条）]
+① **RC bump 2 处（12-12 白日事故，均晚于 12-12 06:00 维护窗）**：`err.dist-io-no-timeout.eof-busy-loop`（ERR-20261204）RC 2→3（第 3 实证：12-12 06:00 universe-weekly-refresh 的 universe_filter.py 裸 import baostock 未走 bs_session → EOF 空转挂死；修复 10fc0e8 纳入 bs_session import + ensure_login；达阈但防治规则已在位不重复晋升，维持 resolved）；`err.dist-io-no-timeout`（家族主键）RC 4→5（同 job 步骤1 akshare index_stock_cons_csindex 拉 zz1000 间歇挂死 >120s 无超时；修复 SIGALRM fetch_index 60s + 4b8b6df 分段预算+串行；规则已在位不重复晋升；两处验收点均 12-19 06:00 cron 自然 run）。
+② **补录 2 条**（12-12 19:0x 用户在场的深究轮，来源 memory/2026-12-12.md）：ERR-20261212-BaostockCrossProcKickLivelock（RC=1，87f994e 跨进程 flock）+ ERR-20261212-LiqSilentRateLimitOverwrite（RC=1，「空值覆盖好值」变体；遗留 TODO 进观察轨）。baostock 封禁 ~63h 后 12-12 07:28 实证解封、湖增量管道恢复，ip-blacklist 条维持 mitigated 观察（黑名单机制保留作常备保险）。
+③ **瞬态 warn（不入账）×2**：特高压出海-周复盘报告(6cd3fcb4，在列真 job) 12-12 09:00 新浪行情 SSL UNEXPECTED_EOF → 拒绝生成空模板 exit 1（5.4s）——与 watch10 12-11 14:50 同类 TLS 断流窗瞬态，fail-safe 设计正确（拒绝空模板），下周六自然 run 自愈；model-perf-sentry 12-13 00:30~05:30 ticks amd-direct 97~100%、00-04 socket reset tide 12 次级错误全部被重试吸收、consecutive_low=0 零告警。watch10-intraday-push(1d88d51b) 状态 error 系 12-11 旧残留已定性，非新失败。
+④ RC≥3 存量 12 家族 grep 复核防治规则全部在位；Pattern-Key 查重：本轮 2 个新 key 全库无重复（baostock 家族内三 key 机制不同已注记互斥）；RC=2 观察条（api.wrapper-param-drift / cron.exec-env-inherits-proxy-domestic-poison）零新复发维持观察。
+⑤ 全库 pending 残留 0。红线核对：cron list 实跑 87 jobs——error 行 3 job（watch10-intraday-push / universe-weekly-refresh / 特高压出海-周复盘报告）全部在列=真 job 非历史误报（定性见①③）；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑥ 观察轨（不立条）：model-perf-sentry 归因口径待改（requestedProvider=nvidia 的失败被按 requestedModel 记到 amd-direct 账上，12-12 22:30 发现，现数据不可直接当 amd-direct 健康度，待评估另开改动）；liq stale 判据 TODO（None 但 as_of==end 需重拉）；universe-weekly-refresh 12-19 验收；data/baostock_batch.lock 根目录遗留锁文件（代码实际用 data/runtime/，无害待清理）。
+⑦ **本周总结（12-07~12-13）**：新晋升 1 条（ops.intent-execution-chain-gap RC=3→5，AGENTS.md「意向/计划动作按四点链路验收」）；达阈但规则已在位的 bump 3 处（eof-busy-loop 2→3、err.dist-io-no-timeout 4→5、api.wrapper-param-drift 1→2）；新入账 9 条（RC=1 为主）、瞬态不入账 4 起、pending 恒 0。
+
+## ERR-20261212-BaostockCrossProcKickLivelock（baostock 跨进程互踢 livelock——进程内锁防不了跨进程）
+- **日期**: 2026-12-12 18:47~19:0x | **RC**: 1（首证）| **状态**: resolved（87f994e fcntl.flock）
+- **签名**: 并行两个 baostock 脚本（18:47 csv 补拉 + 18:52 refresh-liq）→ csv 写入 80/min 崩到 2/min、failed 涨到 203（全「用户未登录」）、30s 零写入停滞。
+- **根因**: baostock 单账号/出口仅保一个活跃会话，后 login 者踢掉先 login 者；`bs_session._bs_lock` 是 threading.RLock（进程内），两个进程无约束 → A 踢 B → B force_relogin 又踢 A（livelock）。
+- **修复**: `bs_session.baostock_batch_lock()`（fcntl.flock 非阻塞，data/runtime/baostock_batch.lock），fill_universe_csv 主循环与 fetch_liquidity 整段包裹，抢不到=BlockingIOError 快速失败；multiprocessing 双进程冒烟验证并发第二个进程正确快速失败。
+- **规约**: 手动并行跑两个 baostock 脚本 = 自造事故；进程内锁（RLock）不防跨进程竞争，跨进程互斥用 flock；周更链 cron 本身串行是安全的。
+- **Pattern-Key**: baostock.cross-process-session-kick-livelock（与 baostock.session-death.fake-login-flag.retry-spin / err.dist-io-no-timeout.eof-busy-loop 同属 baostock 会话层家族但机制不同，不合并计数）
+
+## ERR-20261212-LiqSilentRateLimitOverwrite（静默限流空返回覆盖有效均值——「空值覆盖好值」变体）
+- **日期**: 2026-12-12 19:43 | **RC**: 1（首证）| **状态**: resolved（修复 a+ 一次性重拉 rebuild_liq_20261212.py 恢复 1805/1805；遗留 TODO 进观察轨）
+- **签名**: refresh-liq 遇 baostock 静默限流（~200 次后空返回、Broken pipe），`amounts[sym] = {..., None}` 把 1186 只原本有效的 20 日均量覆盖成 None，且 as_of 已标 12-11 → stale 判据永不再重拉，L1 下次错杀 1186 只 no_liq_data。
+- **根因**: 空返回当数据写（「禁止缓存空值」铁律的覆盖变体——不是缓存空值，而是用空值覆盖好值）+ as_of 新鲜度标记与值质量脱钩（时间戳新 ≠ 值有效）。
+- **修复**: ① fetch_liquidity 空返回/异常不覆盖既有有效值（n_kept 计数）；② 空返回重试前先 force_relogin（盲重试原样空没意义）；③ 存量 1186 只一次性重拉。
+- **遗留 TODO（观察轨）**: stale 判据需再加「avg_amount_20d 为 None 但 as_of==end」的重拉条件，防同类损伤固化。
+- **Pattern-Key**: data.empty-return-overwrites-valid-cache（根因层与 LEARNINGS data.source-rate-limit-intermittent 交叉引用——限流是上游因，损伤在本地覆盖逻辑，不合并计数）
