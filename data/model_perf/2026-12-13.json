@@ -1,27 +1,29 @@
 {
   "date": "2026-12-13",
   "provider": "amd-direct",
-  "generated_at": "2026-12-13T03:30:39.119735",
+  "generated_at": "2026-12-13T04:30:37.425456",
   "stats": [
     {
       "log_file": "openclaw-2026-12-13.log",
-      "total_decisions": 23,
-      "success": 23,
-      "fail": 0,
+      "total_decisions": 33,
+      "success": 32,
+      "fail": 1,
       "cancelled": 0,
-      "rated_decisions": 23,
-      "success_rate_pct": 100.0,
+      "rated_decisions": 33,
+      "success_rate_pct": 97.0,
       "decisions": {
-        "candidate_succeeded": 23
+        "candidate_succeeded": 32,
+        "candidate_failed": 1
       },
       "reasons": {
-        "?": 23
+        "?": 32,
+        "timeout": 1
       },
       "models": {
-        "deepseek-ai/deepseek-v4.1-flash": 23
+        "deepseek-ai/deepseek-v4.1-flash": 33
       },
       "lanes": {
-        "cron-nested": 23
+        "cron-nested": 33
       },
       "hourly": {
         "00": {
@@ -43,75 +45,25 @@
           "other": 0
         },
         "03": {
-          "success": 3,
+          "success": 7,
           "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "04": {
+          "success": 5,
+          "fail": 1,
           "cancelled": 0,
           "other": 0
         }
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 23,
-          "fail": 0
+          "success": 32,
+          "fail": 1
         }
       },
       "recent_errors": [
-        {
-          "time": "2026-12-13T00:00:00.173+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:00:04.956+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:00:56.210+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:00:59.479+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:01:03.821+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:01:08.561+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:01:20.237+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
-        {
-          "time": "2026-12-13T00:01:32.896+08:00",
-          "type": "provider-error",
-          "model": "DeepSeek-V4-Flash",
-          "error": "Error",
-          "cause": "TypeError"
-        },
         {
           "time": "2026-12-13T01:34:47.805+08:00",
           "type": "provider-error",
@@ -139,9 +91,122 @@
           "model": "DeepSeek-V4-Flash",
           "error": "Error",
           "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:00:10.223+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:00:16.789+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:00:23.594+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:00:32.743+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:00:48.964+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:01:16.036+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:01:18.105+08:00",
+          "model": "deepseek-ai/deepseek-v4.1-flash",
+          "reason": "timeout",
+          "status": 408,
+          "code": "***",
+          "lane": "cron-nested"
+        },
+        {
+          "time": "2026-12-13T04:01:39.197+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:02:08.644+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:02:14.505+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:08:55.110+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "TimeoutError",
+          "cause": "?"
+        },
+        {
+          "time": "2026-12-13T04:09:02.107+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:09:09.110+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:09:19.495+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:09:36.516+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T04:09:51.041+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
         }
       ],
-      "error_count": 12
+      "error_count": 28
     }
   ]
 }

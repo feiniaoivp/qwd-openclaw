@@ -1,0 +1,5 @@
+🔧 顺带发现：model_perf_sentry.py 声称走 scripts/send_telegram.py 内置推送，但该路径不存在（实际在仓库根 send_telegram.py）→ 脚本自身的告警推送自建起就是空转，真触发 30% 告警线时不会发出任何消息。待修：push_telegram() 改为 import send_telegram.send_message 或指对根路径。✅ 已修（2026-12-12）：push_telegram() 已改为仓库根 send_telegram import，此文件保留作历史记录，可删。
+
+📌 2026-12-13 04:30 tick 观察：amd-direct 当日 32/33 成功（97.0%），唯一失败=04:0x DeepSeek-V4-Flash timeout。
+但日志另有 19 条 provider-error（DeepSeek-V4-Flash，`causeName=SocketError / causeCode=UND_ERR_SOCKET`，即 undici "other side closed"）：
+这些属**重试后成功**的前置失败，不进分母，dashboard 只显示「错误事件 28」看不出成因。建议 sentry 增加「可重试连接错误计数」列，避免误诊为模型能力问题。
