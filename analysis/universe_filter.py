@@ -44,6 +44,11 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
         sys.path.insert(0, _p)
 
 UNI_DIR = os.path.join(WORKSPACE, "data", "universe")
+# [2026-12-12] baostock 挂死根治：统一走 bs_session（EOF 守卫 + 黑名单退避 + 物理口旁路 + net_guard）。
+# 背景：universe-weekly-refresh 连续 3 次超时日志全空 —— --refresh-basic 在 baostock EOF 后
+# sock_recv 空转（CLOSE_WAIT，sample 坐实），裸 baostock 无任何超时护栏。
+import analysis.bs_session as _bs_session  # noqa: F401  (import 即装 socket patch + net_guard)
+
 IDX_DIR = os.path.join(WORKSPACE, "data", "index_constituents")
 L1_PATH = os.path.join(UNI_DIR, "universe_l1.json")
 L2_PATH = os.path.join(UNI_DIR, "universe_core.json")
@@ -154,9 +159,15 @@ def _last_trade_day_str(days_back: int = 1) -> str:
 
 
 def _bs_login_with_retry(max_attempts: int = 5):
-    """baostock 登录重试（瞬时「网络接收错误」实测频发，退避重试可过）"""
+    """baostock 登录重试。
+
+    [2026-12-12] 首选 bs_session.ensure_login（EOF 守卫/黑名单退避/15s 超时/物理口旁路）；
+    失败则短暂回退到裸登录重试（3/6/9/12/15s 退避，历史行为保留）。
+    """
     import time
     import baostock as bs
+    if _bs_session.ensure_login():
+        return True
     last_err = None
     for i in range(max_attempts):
         try:
