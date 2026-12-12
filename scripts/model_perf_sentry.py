@@ -101,7 +101,10 @@ def parse_amd_direct_stats(log_path: str) -> dict:
             # model_fallback_decision 事件：candidateProvider == amd-direct
             if evt.get("candidateProvider") == TARGET_PROVIDER:
                 dec = evt.get("decision", "?")
-                model = evt.get("candidateModel", "?")
+                # 归集口径：优先用 requestedModel（= 实际被请求的模型），
+                # 避免 fallbackStepTo 的同名展示混入（12-12 事故：nvidia 的
+                # deepseek-v4.1-flash 成功被记到 amd-direct 名下）
+                model = evt.get("requestedModel") or evt.get("candidateModel", "?")
                 reason = evt.get("reason") or "?"
                 lane = evt.get("lane", "?")
                 ts = rec.get("time", "")
@@ -303,35 +306,111 @@ def main():
     print(f"✅ 统计已落盘: {out_file}")
 
     # 生成 dashboard
+    # 校正 candidateModel 事件按 requestedModel 重归类：
+    # 一条 candidate_failed 的 candidateModel 可能来自 fallback 目标（如 GLM），
+    # 但它的 requestedModel 才是被请求的模型；成功/失败都应记在 requestedModel 上。
+    # 旧版按 candidateModel 分组会把 Gemma 的失败算到 GLM 头上（12-12 误判）。
+    for st_ in all_stats:
+        fixed_models = {}
+        fixed_ms = {}
+        for mname, cnt in (st_.get("models") or {}).items():
+            fixed_models[mname] = fixed_models.get(mname, 0) + cnt
+        # 单次遍历原始日志重算（source of truth）
+        log_path = os.path.join(LOG_DIR, st_["log_file"])
+        if os.path.exists(log_path):
+            mstats = {}
+            mcount = {}
+            with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    if TARGET_PROVIDER not in line:
+                        continue
+                    rec = _parse_log_line(line)
+                    if rec is None:
+                        continue
+                    evt = rec.get("event") or {}
+                    if evt.get("candidateProvider") != TARGET_PROVIDER:
+                        continue
+                    mname = evt.get("requestedModel") or evt.get("candidateModel") or "?"
+                    dec = evt.get("decision")
+                    mcount[mname] = mcount.get(mname, 0) + 1
+                    if dec == "candidate_succeeded":
+                        mstats.setdefault(mname, {"success": 0, "fail": 0})["success"] += 1
+                    elif dec == "candidate_failed":
+                        mstats.setdefault(mname, {"success": 0, "fail": 0})["fail"] += 1
+            st_["models"] = dict(sorted(mcount.items(), key=lambda x: -x[1])[:10])
+            st_["model_stats"] = {k: dict(v) for k, v in mstats.items()}
+
     generate_dashboard(all_stats, date_str)
 
-    # 告警逻辑：综合成功率过低
+    # 口径修正（2026-12-12）：分母必须与分子一致——candidate_succeeded +
+    # candidate_failed + caller_signal_aborted 等全部决策；否则成功率被抬高
+    # （旧版 37.9% 实为 106/280，若按 106/209 = 50.7% 会掩盖真实劣化）
     total_success = sum(s["success"] for s in all_stats)
     total_all = sum(s["total_decisions"] for s in all_stats)
     overall_rate = 100.0 * total_success / total_all if total_all > 0 else 100.0
 
+    # 告警逻辑（2026-12-12 改版）：累计成功率对全天单边恶化迟钝——
+    # 连续 8 次 tick 全在 34~38% 却因分母不断放大而 consecutive_low 恒为 0。
+    # 改为「最近 60 分钟增量成功率」为主判据 + 当日累计兜底。
     state = load_state()
-    if total_all > 0 and overall_rate < ALERT_SUCCESS_RATE:
+    hist = state.setdefault("history", [])
+    now = datetime.now()
+
+    # 计算约 60 分钟前该日志的成功/总数（从 history 取最接近 1 小时前的快照）
+    prev = None
+    for h in reversed(hist):
+        try:
+            ts = datetime.fromisoformat(h["ts"])
+        except Exception:
+            continue
+        if h.get("date") == date_str and (now - ts).total_seconds() >= 3600:
+            prev = h
+            break
+    prev_succ = prev.get("success") if prev else 0
+    prev_total = prev.get("total") if prev else 0
+
+    if total_all > 0:
+        recent_total = total_all - (prev_total or 0)
+        recent_succ = total_success - (prev_succ or 0)
+        recent_rate = (100.0 * recent_succ / recent_total) if recent_total > 0 else overall_rate
+    else:
+        recent_total, recent_succ, recent_rate = 0, 0, overall_rate
+
+    low_overall = total_all > 0 and overall_rate < ALERT_SUCCESS_RATE
+    low_recent = recent_total >= 20 and recent_rate < ALERT_SUCCESS_RATE
+    if low_overall or low_recent:
         state["consecutive_low"] = state.get("consecutive_low", 0) + 1
     else:
         state["consecutive_low"] = 0
 
-    state["history"].append({
-        "ts": datetime.now().isoformat(),
+    hist.append({
+        "ts": now.isoformat(),
         "date": date_str,
         "total": total_all,
+        "success": total_success,
         "success_rate": round(overall_rate, 1),
+        "recent_rate": round(recent_rate, 1),
         "consecutive_low": state["consecutive_low"],
     })
-    state["history"] = state["history"][-100:]  # 保留最近 100 条
+    state["history"] = hist[-100:]
 
-    if state["consecutive_low"] >= ALERT_CONSECUTIVE:
+    # 同一小时内只告警一次（避免每小时刷屏）
+    last_alert = state.get("last_alert") or ""
+    alert_recently = False
+    if last_alert:
+        try:
+            alert_recently = (now - datetime.fromisoformat(last_alert)).total_seconds() < 3600
+        except Exception:
+            alert_recently = False
+
+    if state["consecutive_low"] >= ALERT_CONSECUTIVE and not alert_recently:
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
-               f"{ALERT_SUCCESS_RATE}%！当前成功率 {overall_rate:.1f}% "
-               f"（成功 {total_success}/{total_all}）")
+               f"{ALERT_SUCCESS_RATE}%\n"
+               f"近 1 小时: {recent_rate:.1f}%（{recent_succ}/{recent_total}）\n"
+               f"当日累计: {overall_rate:.1f}%（{total_success}/{total_all}）")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)
-        state["last_alert"] = datetime.now().isoformat()
+        state["last_alert"] = now.isoformat()
         state["consecutive_low"] = 0  # 重置，避免重复告警
 
     save_state(state)
