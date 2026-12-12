@@ -347,3 +347,10 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
 *   **静默天数**：投资类语料自 10-06 后连续 **62 日静默**（含 10-31~11-29 门禁停摆期）。
 *   **归档**：`wiki/sources/investment-philosophy-2026-12-07.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
+
+### 2026-12-11 投资理念每日同步（no-op）
+*   **窗口**：12-10 19:30 → 12-11 19:30（严格 24h）。
+*   **扫描**：主源 0 篇投资类（7 天内新增 2 篇 AI 非投资笔记，均早于窗口），副源 0 篇 → 投资层 **0 篇增量**。
+*   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
+*   **静默天数**：投资类语料自 10-06 后连续 **66 日静默**（含 10-31~11-29 门禁停摆期）。
+*   **归档**：`wiki/sources/investment-philosophy-2026-12-11.md`；长期记忆见 `memory/archive/investment-philosophy.md`.

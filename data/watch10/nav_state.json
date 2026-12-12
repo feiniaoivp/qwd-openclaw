@@ -1,7 +1,7 @@
 {
  "entered": true,
  "entry_date": "2026-11-27",
- "cash": 64755.0,
+ "cash": 113137.0,
  "positions": {
   "002563": {
    "name": "森马服饰",
@@ -13,11 +13,11 @@
   },
   "601965": {
    "name": "中国汽研",
-   "shares": 6800,
+   "shares": 3400,
    "entry_price": 14.68,
    "entry_date": "2026-11-27",
    "atr_stop": 13.2143,
-   "reduced": false
+   "reduced": true
   },
   "003816": {
    "name": "中国广核",
@@ -138,6 +138,18 @@
    "date": "2026-12-09",
    "nav": 1118687.0,
    "cash": 64755.0,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-12-10",
+   "nav": 1127740.0,
+   "cash": 64755.0,
+   "n_positions": 10
+  },
+  {
+   "date": "2026-12-11",
+   "nav": 1120099.0,
+   "cash": 113137.0,
    "n_positions": 10
   }
  ]
