@@ -1,0 +1,34 @@
+{
+  "consecutive_low": 0,
+  "last_alert": null,
+  "history": [
+    {
+      "ts": "2026-12-12T10:22:24.549096",
+      "date": "2026-12-12",
+      "total": 199,
+      "success_rate": 36.2,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-12T10:22:36.273757",
+      "date": "2026-12-11",
+      "total": 504,
+      "success_rate": 57.9,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-12T10:22:51.289787",
+      "date": "2026-12-12",
+      "total": 199,
+      "success_rate": 36.2,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-12T10:31:41.220625",
+      "date": "2026-12-12",
+      "total": 204,
+      "success_rate": 35.8,
+      "consecutive_low": 0
+    }
+  ]
+}

@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""model_perf_sentry — amd-direct 模型性能追踪哨兵（2026-12-12）
+
+每小时解析 gateway 日志中 amd-direct 相关调用，统计：
+- 成功率 / 失败率（按小时聚合）
+- 失败原因分布（timeout / unknown / caller_signal_aborted 等）
+- 各模型调用量与成功率
+- lane 分布（cron-nested / main）
+产出落盘 data/runtime/model_perf/YYYY-MM-DD.json，并刷新 dashboard。
+
+用法:
+    python3 scripts/model_perf_sentry.py            # 单次 tick
+    python3 scripts/model_perf_sentry.py --no-push  # 不发 Telegram 告警
+    python3 scripts/model_perf_sentry.py --date 2026-12-11  # 指定日期
+"""
+import os
+import sys
+import json
+import re
+import glob
+from datetime import datetime
+from collections import Counter, defaultdict
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "scripts"), os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 网络超时兜底（本脚本主要读本地文件，但保留铁律）
+try:
+    from analysis.net_guard import install_default_timeout as _install_default_timeout
+    _install_default_timeout()
+except Exception as _e:
+    print(f"⚠️ 网络超时兜底安装失败: {_e}")
+
+LOG_DIR = os.path.expanduser("~/.openclaw/logs")
+OUT_DIR = os.path.join(WORKSPACE, "data", "runtime", "model_perf")
+DASHBOARD_MD = os.path.join(WORKSPACE, "analysis", "dashboards", "model_perf_dashboard.md")
+STATE_FILE = os.path.join(WORKSPACE, "data", "runtime", "model_perf_state.json")
+
+TARGET_PROVIDER = os.getenv("MODEL_PERF_PROVIDER", "amd-direct")
+NO_PUSH = "--no-push" in sys.argv
+DATE_ARG = None
+for i, a in enumerate(sys.argv):
+    if a == "--date" and i + 1 < len(sys.argv):
+        DATE_ARG = sys.argv[i + 1]
+
+# 告警阈值：连续 N 次 tick 成功率低于此值 → 告警
+ALERT_SUCCESS_RATE = float(os.getenv("MODEL_PERF_ALERT_RATE", "30"))
+ALERT_CONSECUTIVE = int(os.getenv("MODEL_PERF_ALERT_CONSEC", "3"))
+
+
+def _parse_log_line(line: str) -> dict | None:
+    """解析一行 gateway JSONL 日志，容错处理非 JSON 字段。"""
+    try:
+        d = json.loads(line)
+    except Exception:
+        return None
+    evt_raw = d.get("1", "{}")
+    if isinstance(evt_raw, str):
+        try:
+            evt = json.loads(evt_raw)
+        except Exception:
+            evt = {}
+    else:
+        evt = evt_raw if isinstance(evt_raw, dict) else {}
+    sub_raw = d.get("0", "{}")
+    if isinstance(sub_raw, str):
+        try:
+            sub = json.loads(sub_raw)
+        except Exception:
+            sub = {}
+    else:
+        sub = sub_raw if isinstance(sub_raw, dict) else {}
+    return {
+        "time": d.get("time", ""),
+        "subsystem": sub.get("subsystem", ""),
+        "event": evt,
+    }
+
+
+def parse_amd_direct_stats(log_path: str) -> dict:
+    """解析单个日志文件，返回 amd-direct 统计。"""
+    decisions = Counter()
+    reasons = Counter()
+    models = Counter()
+    lanes = Counter()
+    hourly = defaultdict(lambda: {"success": 0, "fail": 0, "other": 0})
+    model_stats = defaultdict(lambda: {"success": 0, "fail": 0})
+    errors = []
+
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if TARGET_PROVIDER not in line:
+                continue
+            rec = _parse_log_line(line)
+            if rec is None:
+                continue
+            evt = rec["event"]
+
+            # model_fallback_decision 事件：candidateProvider == amd-direct
+            if evt.get("candidateProvider") == TARGET_PROVIDER:
+                dec = evt.get("decision", "?")
+                model = evt.get("candidateModel", "?")
+                reason = evt.get("reason") or "?"
+                lane = evt.get("lane", "?")
+                ts = rec.get("time", "")
+                hour = ts[11:13] if len(ts) >= 13 else "??"
+
+                decisions[dec] += 1
+                reasons[reason] += 1
+                models[model] += 1
+                lanes[lane] += 1
+
+                if dec == "candidate_succeeded":
+                    hourly[hour]["success"] += 1
+                    model_stats[model]["success"] += 1
+                elif dec == "candidate_failed":
+                    hourly[hour]["fail"] += 1
+                    model_stats[model]["fail"] += 1
+                    errors.append({
+                        "time": ts,
+                        "model": model,
+                        "reason": reason,
+                        "status": evt.get("status"),
+                        "code": str(evt.get("code", ""))[:20],
+                        "lane": lane,
+                    })
+                else:
+                    hourly[hour]["other"] += 1
+
+            # provider-error 事件：provider == amd-direct
+            elif rec.get("subsystem", "").startswith("provider"):
+                ne = evt.get("nativeError", {}) if isinstance(evt, dict) else {}
+                if ne.get("provider") == TARGET_PROVIDER:
+                    errors.append({
+                        "time": rec.get("time", ""),
+                        "type": "provider-error",
+                        "model": ne.get("model", "?"),
+                        "error": ne.get("name", "?"),
+                        "cause": ne.get("causeName", "?"),
+                    })
+
+    total = sum(decisions.values())
+    success = decisions.get("candidate_succeeded", 0)
+    fail = decisions.get("candidate_failed", 0)
+    success_rate = round(100.0 * success / total, 1) if total > 0 else 0.0
+
+    return {
+        "log_file": os.path.basename(log_path),
+        "total_decisions": total,
+        "success": success,
+        "fail": fail,
+        "success_rate_pct": success_rate,
+        "decisions": dict(decisions),
+        "reasons": dict(reasons.most_common(10)),
+        "models": dict(models.most_common(10)),
+        "lanes": dict(lanes.most_common(10)),
+        "hourly": {h: dict(v) for h, v in sorted(hourly.items())},
+        "model_stats": {m: dict(v) for m, v in model_stats.items()},
+        "recent_errors": errors[-20:],
+        "error_count": len(errors),
+    }
+
+
+def load_state() -> dict:
+    if os.path.exists(STATE_FILE):
+        try:
+            with open(STATE_FILE) as f:
+                return json.load(f)
+        except Exception as e:
+            print(f"⚠️ state 文件损坏，重建: {e}")
+    return {"consecutive_low": 0, "last_alert": None, "history": []}
+
+
+def save_state(state: dict) -> None:
+    os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
+    tmp = STATE_FILE + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, STATE_FILE)
+
+
+def push_telegram(msg: str) -> bool:
+    """走现有 send_telegram.py（内置代理兜底），返回是否成功。"""
+    if NO_PUSH:
+        print(f"[NO_PUSH] {msg}")
+        return True
+    try:
+        import subprocess
+        script = os.path.join(WORKSPACE, "scripts", "send_telegram.py")
+        if not os.path.exists(script):
+            print(f"⚠️ send_telegram.py 不存在: {script}")
+            return False
+        r = subprocess.run(
+            [sys.executable, script, msg],
+            capture_output=True, text=True, timeout=60,
+        )
+        if r.returncode == 0:
+            return True
+        print(f"⚠️ Telegram 推送失败 rc={r.returncode}: {r.stderr[:200]}")
+        return False
+    except Exception as e:
+        print(f"⚠️ Telegram 推送异常: {e}")
+        return False
+
+
+def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
+    """生成 Markdown dashboard。"""
+    os.makedirs(os.path.dirname(DASHBOARD_MD), exist_ok=True)
+    lines = [
+        f"# Model Performance Dashboard — {TARGET_PROVIDER}",
+        f"",
+        f"更新时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
+        f"追踪日期: {date_str}",
+        f"",
+    ]
+    for stats in all_stats:
+        lines += [
+            f"## 📊 {stats['log_file']}",
+            f"",
+            f"| 指标 | 数值 |",
+            f"|---|---|",
+            f"| 总决策数 | {stats['total_decisions']} |",
+            f"| 成功 | {stats['success']} |",
+            f"| 失败 | {stats['fail']} |",
+            f"| **成功率** | **{stats['success_rate_pct']}%** |",
+            f"| 错误事件 | {stats['error_count']} |",
+            f"",
+            f"### 失败原因分布",
+            f"",
+        ]
+        if stats["reasons"]:
+            lines.append("| 原因 | 次数 |")
+            lines.append("|---|---|")
+            for r, c in list(stats["reasons"].items())[:8]:
+                lines.append(f"| {r} | {c} |")
+        else:
+            lines.append("（无失败记录）")
+        lines += [f"", f"### 模型调用分布", f""]
+        if stats["models"]:
+            lines.append("| 模型 | 调用次数 | 成功 | 失败 | 成功率 |")
+            lines.append("|---|---|---|---|---|")
+            for m in list(stats["models"].keys())[:8]:
+                ms = stats["model_stats"].get(m, {"success": 0, "fail": 0})
+                mt = ms["success"] + ms["fail"]
+                rate = f"{100.0*ms['success']/mt:.1f}%" if mt > 0 else "N/A"
+                lines.append(f"| {m} | {stats['models'][m]} | {ms['success']} | {ms['fail']} | {rate} |")
+        else:
+            lines.append("（无调用记录）")
+        lines += [f"", f"### Lane 分布", f""]
+        if stats["lanes"]:
+            lines.append("| Lane | 次数 |")
+            lines.append("|---|---|")
+            for l, c in list(stats["lanes"].items())[:5]:
+                lines.append(f"| {l} | {c} |")
+        lines += [f"", f"### 按小时趋势", f""]
+        if stats["hourly"]:
+            lines.append("| 小时 | 成功 | 失败 | 其他 |")
+            lines.append("|---|---|---|---|")
+            for h, v in stats["hourly"].items():
+                lines.append(f"| {h}:00 | {v['success']} | {v['fail']} | {v['other']} |")
+        lines.append("")
+
+    content = "\n".join(lines)
+    tmp = DASHBOARD_MD + ".tmp"
+    with open(tmp, "w") as f:
+        f.write(content)
+    os.replace(tmp, DASHBOARD_MD)
+    print(f"✅ Dashboard 已更新: {DASHBOARD_MD}")
+
+
+def main():
+    date_str = DATE_ARG or datetime.now().strftime("%Y-%m-%d")
+    log_pattern = os.path.join(LOG_DIR, f"openclaw-{date_str}.log")
+    log_files = sorted(glob.glob(log_pattern))
+    if not log_files:
+        print(f"⚠️ 未找到日志文件: {log_pattern}")
+        return 1
+
+    print(f"🔍 解析日志: {[os.path.basename(p) for p in log_files]}")
+    all_stats = []
+    for lf in log_files:
+        stats = parse_amd_direct_stats(lf)
+        all_stats.append(stats)
+        print(f"  {stats['log_file']}: 总计={stats['total_decisions']} "
+              f"成功={stats['success']} 失败={stats['fail']} "
+              f"成功率={stats['success_rate_pct']}%")
+
+    # 落盘每日 JSON
+    os.makedirs(OUT_DIR, exist_ok=True)
+    out_file = os.path.join(OUT_DIR, f"{date_str}.json")
+    payload = {
+        "date": date_str,
+        "provider": TARGET_PROVIDER,
+        "generated_at": datetime.now().isoformat(),
+        "stats": all_stats,
+    }
+    tmp = out_file + ".tmp"
+    with open(tmp, "w") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, out_file)
+    print(f"✅ 统计已落盘: {out_file}")
+
+    # 生成 dashboard
+    generate_dashboard(all_stats, date_str)
+
+    # 告警逻辑：综合成功率过低
+    total_success = sum(s["success"] for s in all_stats)
+    total_all = sum(s["total_decisions"] for s in all_stats)
+    overall_rate = 100.0 * total_success / total_all if total_all > 0 else 100.0
+
+    state = load_state()
+    if total_all > 0 and overall_rate < ALERT_SUCCESS_RATE:
+        state["consecutive_low"] = state.get("consecutive_low", 0) + 1
+    else:
+        state["consecutive_low"] = 0
+
+    state["history"].append({
+        "ts": datetime.now().isoformat(),
+        "date": date_str,
+        "total": total_all,
+        "success_rate": round(overall_rate, 1),
+        "consecutive_low": state["consecutive_low"],
+    })
+    state["history"] = state["history"][-100:]  # 保留最近 100 条
+
+    if state["consecutive_low"] >= ALERT_CONSECUTIVE:
+        msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
+               f"{ALERT_SUCCESS_RATE}%！当前成功率 {overall_rate:.1f}% "
+               f"（成功 {total_success}/{total_all}）")
+        print(f"🚨 告警触发: {msg}")
+        push_telegram(msg)
+        state["last_alert"] = datetime.now().isoformat()
+        state["consecutive_low"] = 0  # 重置，避免重复告警
+
+    save_state(state)
+    print(f"✅ 完成。综合成功率: {overall_rate:.1f}%")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
