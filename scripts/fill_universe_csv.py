@@ -117,78 +117,82 @@ def main(stale_only: bool = False, as_of: str = None):
         # append 模式曾把 error_code!=0 一律当 0 行记 append-noop（假成功），CSV 静默滞后。
         return rows, rs.error_code, rs.error_msg
 
-    try:
-        for i, (sym, mode) in enumerate(todo):
-            try:
-                fp = os.path.join(STOCK_DIR, f"{sym}.csv")
-                exist_df = None
-                if mode == "append":
-                    exist_df = pd.read_csv(fp)
-                    exist_df.columns = [str(c).lower().strip() for c in exist_df.columns]
-                    _last = str(exist_df["date"].iloc[-1])[:10]
-                    start = (pd.Timestamp(_last) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-                else:
-                    start = START
-                rows, err_code, err_msg = _pull(sym, bs, start)
-                # 2026-12-05(audit ②): 空行 + 查询失败码(非空非'0') → 等 2s 重试一次。
-                # 真停牌 = 空行 + err_code=='0'(或空码)，不会进重试。EOF/断连多抛异常走外层 except。
-                if not rows and _err_failed(err_code):
-                    time.sleep(2)
-                    rows, err_code, err_msg = _pull(sym, bs, start)
-                if mode == "rebuild" and len(rows) < 100:  # 疑似限流: 等 2s 重试一次（仅重建模式；追加模式预期行数少）
-                    time.sleep(2)
-                    rows, err_code, err_msg = _pull(sym, bs, start)
-                if mode == "rebuild" and len(rows) < 100:
-                    failed[sym] = f"rows={len(rows)}"
-                else:
-                    df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume", "amount", "turn"])
-                    for c in df.columns[1:]:
-                        df[c] = pd.to_numeric(df[c], errors="coerce")
-                    df = df.dropna(subset=["close"])
+    # 跨进程排他锁（2026-12-12 深究）：baostock 单账号/出口只允许一个活跃会话，
+    # 两个拉取进程并行会互相踢线（A 踢 B → B 重登又踢 A → 集体「用户未登录」）。
+    # 抢不到锁 = 另一进程正占着会话 → 快速失败退出本轮，绝不重试/排队。
+    with _bs_session.baostock_batch_lock():
+        try:
+            for i, (sym, mode) in enumerate(todo):
+                try:
+                    fp = os.path.join(STOCK_DIR, f"{sym}.csv")
+                    exist_df = None
                     if mode == "append":
-                        if df.empty and not _err_failed(err_code):  # 真空：区间无新行情（停牌等），零写入记成功
-                            done[sym] = {"rows": 0, "mode": "append-noop", "at": datetime.now().isoformat()}
-                            failed.pop(sym, None)
-                        elif df.empty:  # 2026-12-05(audit ②): 查询失败被当停牌 → 显式 failed（下次 run 重试），禁假成功
-                            failed[sym] = f"append查询失败 err={err_code}:{str(err_msg)[:60]}"
-                        else:
-                            df = df[[c for c in exist_df.columns if c in df.columns]]  # 列对齐既有文件 schema（6/8/9 列互不污染）
-                            merged = pd.concat([exist_df, df], ignore_index=True)
-                            merged = merged.drop_duplicates(subset=["date"], keep="last").sort_values("date")
-                            tmp = fp + ".tmp"
-                            merged.to_csv(tmp, index=False)
-                            os.replace(tmp, fp)
-                            done[sym] = {"rows": len(df), "mode": "append", "total": len(merged), "at": datetime.now().isoformat()}
-                            failed.pop(sym, None)
-                    elif len(df) >= 100:
-                        if os.path.exists(fp):
-                            bak = fp + ".pre-universe.bak"
-                            if not os.path.exists(bak):  # 备份只增不毁：绝不覆盖既有全历史备份
-                                os.replace(fp, bak)
-                        df.to_csv(fp, index=False)
-                        done[sym] = {"rows": len(df), "mode": "rebuild", "at": datetime.now().isoformat()}
-                        failed.pop(sym, None)
+                        exist_df = pd.read_csv(fp)
+                        exist_df.columns = [str(c).lower().strip() for c in exist_df.columns]
+                        _last = str(exist_df["date"].iloc[-1])[:10]
+                        start = (pd.Timestamp(_last) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
                     else:
-                        failed[sym] = f"有效行不足 {len(df)}"
-            except Exception as e:
-                failed[sym] = str(e)[:80]
-            n_since_login += 1
-            if n_since_login >= 300:  # 周期重登防限流（bs_session 内部管 TTL/重登）
-                _bs_login_with_retry()
-                n_since_login = 0
-                print(f"  🔄 会话重登 @ {i+1}", flush=True)
-            time.sleep(0.15)  # 防限流间隔（baostock 高频查询~200次后静默返空）
-            if (i + 1) % 50 == 0:
-                el = time.time() - t0
-                print(f"进度 {i+1}/{len(todo)} | 成功 {len(done)} 失败 {len(failed)} | {el:.0f}s")
-                json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
-    finally:
-        # 2026-12-12: 不再手动 bs.logout()——会话归 bs_session 单例管理（atexit 统一登出），
-        # 手动登出会把共享会话顶掉，后续脚本拿到的 rs 直接报「用户未登录」。
-        json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
-    print(f"✅ 补拉完成: 成功 {len(done)} 失败 {len(failed)} | 耗时 {time.time()-t0:.0f}s")
-    if failed:
-        print("失败样例:", dict(list(failed.items())[:10]))
+                        start = START
+                    rows, err_code, err_msg = _pull(sym, bs, start)
+                    # 2026-12-05(audit ②): 空行 + 查询失败码(非空非'0') → 等 2s 重试一次。
+                    # 真停牌 = 空行 + err_code=='0'(或空码)，不会进重试。EOF/断连多抛异常走外层 except。
+                    if not rows and _err_failed(err_code):
+                        time.sleep(2)
+                        rows, err_code, err_msg = _pull(sym, bs, start)
+                    if mode == "rebuild" and len(rows) < 100:  # 疑似限流: 等 2s 重试一次（仅重建模式；追加模式预期行数少）
+                        time.sleep(2)
+                        rows, err_code, err_msg = _pull(sym, bs, start)
+                    if mode == "rebuild" and len(rows) < 100:
+                        failed[sym] = f"rows={len(rows)}"
+                    else:
+                        df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume", "amount", "turn"])
+                        for c in df.columns[1:]:
+                            df[c] = pd.to_numeric(df[c], errors="coerce")
+                        df = df.dropna(subset=["close"])
+                        if mode == "append":
+                            if df.empty and not _err_failed(err_code):  # 真空：区间无新行情（停牌等），零写入记成功
+                                done[sym] = {"rows": 0, "mode": "append-noop", "at": datetime.now().isoformat()}
+                                failed.pop(sym, None)
+                            elif df.empty:  # 2026-12-05(audit ②): 查询失败被当停牌 → 显式 failed（下次 run 重试），禁假成功
+                                failed[sym] = f"append查询失败 err={err_code}:{str(err_msg)[:60]}"
+                            else:
+                                df = df[[c for c in exist_df.columns if c in df.columns]]  # 列对齐既有文件 schema（6/8/9 列互不污染）
+                                merged = pd.concat([exist_df, df], ignore_index=True)
+                                merged = merged.drop_duplicates(subset=["date"], keep="last").sort_values("date")
+                                tmp = fp + ".tmp"
+                                merged.to_csv(tmp, index=False)
+                                os.replace(tmp, fp)
+                                done[sym] = {"rows": len(df), "mode": "append", "total": len(merged), "at": datetime.now().isoformat()}
+                                failed.pop(sym, None)
+                        elif len(df) >= 100:
+                            if os.path.exists(fp):
+                                bak = fp + ".pre-universe.bak"
+                                if not os.path.exists(bak):  # 备份只增不毁：绝不覆盖既有全历史备份
+                                    os.replace(fp, bak)
+                            df.to_csv(fp, index=False)
+                            done[sym] = {"rows": len(df), "mode": "rebuild", "at": datetime.now().isoformat()}
+                            failed.pop(sym, None)
+                        else:
+                            failed[sym] = f"有效行不足 {len(df)}"
+                except Exception as e:
+                    failed[sym] = str(e)[:80]
+                n_since_login += 1
+                if n_since_login >= 300:  # 周期重登防限流（bs_session 内部管 TTL/重登）
+                    _bs_login_with_retry()
+                    n_since_login = 0
+                    print(f"  🔄 会话重登 @ {i+1}", flush=True)
+                time.sleep(0.15)  # 防限流间隔（baostock 高频查询~200次后静默返空）
+                if (i + 1) % 50 == 0:
+                    el = time.time() - t0
+                    print(f"进度 {i+1}/{len(todo)} | 成功 {len(done)} 失败 {len(failed)} | {el:.0f}s")
+                    json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
+        finally:
+            # 2026-12-12: 不再手动 bs.logout()——会话归 bs_session 单例管理（atexit 统一登出），
+            # 手动登出会把共享会话顶掉，后续脚本拿到的 rs 直接报「用户未登录」。
+            json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
+        print(f"✅ 补拉完成: 成功 {len(done)} 失败 {len(failed)} | 耗时 {time.time()-t0:.0f}s")
+        if failed:
+            print("失败样例:", dict(list(failed.items())[:10]))
 
 
 if __name__ == "__main__":

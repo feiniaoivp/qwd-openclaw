@@ -227,6 +227,63 @@ def _install_baostock_socket_patch() -> None:
 _install_baostock_socket_patch()
 
 _bs_lock = threading.RLock()  # 2026-11-04 T2-3: Lock→RLock，支持查询全程持锁（内嵌 ensure_login 不死锁）
+
+# ── 跨进程批量拉取互斥（2026-12-12 新增，深究结论）──
+# baostock 单账号/出口只允许一个活跃会话：后登录者会踢掉先登录者的会话。
+# _bs_lock 只是线程锁，**只串行同进程内线程**；两个独立进程（如 csv 补拉 +
+# refresh-liq 并行）各自 login 会互相踢线 → 对方批量查询集体报「用户未登录」
+# （livelock：A 踢 B → B force_relogin 又踢 A → …）。
+# 解法：fcntl.flock 跨进程排他锁。**批量拉取入口必须先抢到此锁**，抢不到说明
+# 另一进程正占着 baostock 会话 → 快速失败（不重试/不排队），避免踢线死循环。
+import fcntl as _fcntl
+from contextlib import contextmanager
+_BAOSTOCK_BATCH_LOCK_PATH = os.path.join(_WORKSPACE, "data", "runtime", "baostock_batch.lock")
+
+
+@contextmanager
+def baostock_batch_lock(block: bool = False, wait_seconds: float = 1.0):
+    """跨进程批量拉取排他锁。
+
+    用法（批量拉取脚本主循环前）：
+        with baostock_batch_lock():  # 抢不到立刻抛 BlockingIOError，由脚本快速失败
+            <整个批量拉取体>
+
+    block=False（默认）：非阻塞抢锁，抢不到抛 BlockingIOError —— 批量脚本应捕获并
+    打可见告警后退出（exit 非 0），不要重试，防两个进程互相踢线。
+    block=True：阻塞等待，仅用于确认可串行的短场景。
+    """
+    os.makedirs(os.path.dirname(_BAOSTOCK_BATCH_LOCK_PATH), exist_ok=True)
+    f = open(_BAOSTOCK_BATCH_LOCK_PATH, "w")
+    try:
+        flags = _fcntl.LOCK_EX | (_fcntl.LOCK_NB if not block else 0)
+        if block:
+            # 带超时的阻塞抢锁（flock 本身无超时，轮询退化）
+            deadline = time.time() + wait_seconds
+            while True:
+                try:
+                    _fcntl.flock(f, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+                    break
+                except (BlockingIOError, OSError):
+                    if time.time() >= deadline:
+                        raise BlockingIOError(
+                            f"baostock 批量拉取锁被其他进程占用（>{wait_seconds}s），{_BAOSTOCK_BATCH_LOCK_PATH}")
+                    time.sleep(0.1)
+        else:
+            try:
+                _fcntl.flock(f, _fcntl.LOCK_EX | _fcntl.LOCK_NB)
+            except (BlockingIOError, OSError):
+                raise BlockingIOError(
+                    f"baostock 批量拉取锁被其他进程占用（{_BAOSTOCK_BATCH_LOCK_PATH}）。"
+                    "baostock 单会话/账号，禁止两个拉取进程并行（会互相踢线）。")
+        f.write(str(os.getpid()))
+        f.flush()
+        yield
+    finally:
+        try:
+            _fcntl.flock(f, _fcntl.LOCK_UN)
+        except Exception:
+            pass
+        f.close()
 _bs_logged_in = False
 _last_login_time = 0.0
 _LAST_LOGIN_FAIL_TIME = 0.0
@@ -443,6 +500,7 @@ __all__ = [
     "get_session_status",
     "force_relogin",
     "SessionContext",
+    "baostock_batch_lock",
 ]
 
 
@@ -450,7 +508,6 @@ __all__ = [
 # 会话上下文管理器（供批量查询显式复用会话）
 # ══════════════════════════════════════
 
-from contextlib import contextmanager
 
 class SessionContext:
     """

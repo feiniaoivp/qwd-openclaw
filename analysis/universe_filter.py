@@ -215,49 +215,52 @@ def fetch_liquidity(symbols: list) -> dict:
             vals.append(rs.get_row_data()[1])
         return vals
 
-    try:
-        todo = stale
-        print(f"流动性拉取: {len(todo)}/{len(symbols)} 只待拉（目标 {end}；缓存命中 {len(symbols)-len(todo)}）")
-        n_since_login = 0
-        for i, sym in enumerate(todo):
-            try:
-                vals = _pull_one(sym, bs)
-                if not vals:  # 疑似限流: 等 2s 重试一次
-                    time.sleep(2)
-                    vals = _pull_one(sym, bs)
-                s = pd.to_numeric(pd.Series(vals), errors="coerce").dropna()
-                if len(s) >= 5:
-                    amounts[sym] = {"avg_amount_20d": float(s.tail(20).mean()),
-                                    "n_days": int(len(s)), "as_of": end}
-                else:
-                    amounts[sym] = {"avg_amount_20d": None, "n_days": int(len(s)), "as_of": end}
-            except Exception as e:
-                amounts[sym] = {"avg_amount_20d": None, "n_days": -1, "error": str(e)[:80]}
-            n_since_login += 1
-            if n_since_login >= 300:  # 周期性重登防会话失效
-                try:
-                    bs.logout()
-                except Exception:
-                    pass
-                _bs_login_with_retry()
-                n_since_login = 0
-                print(f"  🔄 会话重登 @ {i+1}")
-            time.sleep(0.2)  # 防限流间隔
-            if (i + 1) % 100 == 0:
-                print(f"  进度 {i+1}/{len(todo)}")
-                cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
-                              "amounts": amounts})
-                _save_json(LIQ_PATH, cache)  # 增量落盘防中断丢稿
-    finally:
+    # 跨进程排他锁（2026-12-12 深究）：baostock 单会话/账号，并行拉取互相踢线 →
+    # 抢不到锁 = 另一进程（如 fill_universe_csv）正在用会话，快速失败退出。
+    with _bs_session.baostock_batch_lock():
         try:
-            bs.logout()
-        except Exception:
-            pass
-    cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "amounts": amounts})
-    _save_json(LIQ_PATH, cache)
-    ok = sum(1 for v in amounts.values() if v.get("avg_amount_20d"))
-    print(f"✅ 流动性缓存: {ok}/{len(amounts)} 只有有效均值")
-    return cache
+            todo = stale
+            print(f"流动性拉取: {len(todo)}/{len(symbols)} 只待拉（目标 {end}；缓存命中 {len(symbols)-len(todo)}）")
+            n_since_login = 0
+            for i, sym in enumerate(todo):
+                try:
+                    vals = _pull_one(sym, bs)
+                    if not vals:  # 疑似限流: 等 2s 重试一次
+                        time.sleep(2)
+                        vals = _pull_one(sym, bs)
+                    s = pd.to_numeric(pd.Series(vals), errors="coerce").dropna()
+                    if len(s) >= 5:
+                        amounts[sym] = {"avg_amount_20d": float(s.tail(20).mean()),
+                                        "n_days": int(len(s)), "as_of": end}
+                    else:
+                        amounts[sym] = {"avg_amount_20d": None, "n_days": int(len(s)), "as_of": end}
+                except Exception as e:
+                    amounts[sym] = {"avg_amount_20d": None, "n_days": -1, "error": str(e)[:80]}
+                n_since_login += 1
+                if n_since_login >= 300:  # 周期性重登防会话失效
+                    try:
+                        bs.logout()
+                    except Exception:
+                        pass
+                    _bs_login_with_retry()
+                    n_since_login = 0
+                    print(f"  🔄 会话重登 @ {i+1}")
+                time.sleep(0.2)  # 防限流间隔
+                if (i + 1) % 100 == 0:
+                    print(f"  进度 {i+1}/{len(todo)}")
+                    cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                  "amounts": amounts})
+                    _save_json(LIQ_PATH, cache)  # 增量落盘防中断丢稿
+        finally:
+            try:
+                bs.logout()
+            except Exception:
+                pass
+        cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "amounts": amounts})
+        _save_json(LIQ_PATH, cache)
+        ok = sum(1 for v in amounts.values() if v.get("avg_amount_20d"))
+        print(f"✅ 流动性缓存: {ok}/{len(amounts)} 只有有效均值")
+        return cache
 
 
 # ══════════════════════════════════════════════════════════════
