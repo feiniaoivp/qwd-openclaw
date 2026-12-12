@@ -19,6 +19,11 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
+# 2026-12-12: baostock 挂死根治——必须走 analysis.bs_session（import 即装 EOF 空转守卫 +
+# net_guard 超时 + 家宽物理口旁路）。此前裸 import baostock，18:40 首轮 50 只后即
+# sock_recv 永久挂死（lsof 显示 CLOSE_WAIT，判据⑤ EOF 空转型）。
+import analysis.bs_session as _bs_session  # noqa: F401
+
 STOCK_DIR = os.path.join(WORKSPACE, "data", "stock_data")
 L2_PATH = os.path.join(WORKSPACE, "data", "universe", "universe_core.json")
 PROGRESS_PATH = os.path.join(WORKSPACE, "data", "universe", "fill_csv_progress.json")
@@ -42,20 +47,18 @@ def _last_trade_day(days_back=1):
     return d.strftime("%Y-%m-%d")
 
 
-def _bs_login_with_retry(max_attempts: int = 5):
-    import time
-    import baostock as bs
-    last = None
+def _bs_login_with_retry(max_attempts: int = 3):
+    """2026-12-12: 改走 bs_session.ensure_login（单例会话 + 黑名单退避 + 物理口旁路）。
+    退避期内 ensure_login 直接返回 False（不发起必然失败的登录），此处快速失败而非硬熬。"""
     for i in range(max_attempts):
         try:
-            lg = bs.login()
-            if lg.error_code == "0":
+            if _bs_session.ensure_login():
                 return True
-            last = lg.error_msg
         except Exception as e:
-            last = str(e)[:80]
-        time.sleep(3 * (i + 1))
-    raise RuntimeError(f"baostock login 失败(重试{max_attempts}次): {last}")
+            print(f"  ⚠️ bs_session 登录异常: {type(e).__name__}: {str(e)[:120]}", flush=True)
+        time.sleep(5 * (i + 1))
+    raise RuntimeError(
+        f"baostock 登录失败（bs_session，{max_attempts} 次）：{_bs_session.get_session_status()}")
 
 
 def main(stale_only: bool = False, as_of: str = None):
@@ -170,21 +173,18 @@ def main(stale_only: bool = False, as_of: str = None):
             except Exception as e:
                 failed[sym] = str(e)[:80]
             n_since_login += 1
-            if n_since_login >= 300:  # 周期重登防限流
-                try:
-                    bs.logout()
-                except Exception:
-                    pass
+            if n_since_login >= 300:  # 周期重登防限流（bs_session 内部管 TTL/重登）
                 _bs_login_with_retry()
                 n_since_login = 0
-                print(f"  🔄 会话重登 @ {i+1}")
+                print(f"  🔄 会话重登 @ {i+1}", flush=True)
             time.sleep(0.15)  # 防限流间隔（baostock 高频查询~200次后静默返空）
             if (i + 1) % 50 == 0:
                 el = time.time() - t0
                 print(f"进度 {i+1}/{len(todo)} | 成功 {len(done)} 失败 {len(failed)} | {el:.0f}s")
                 json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
     finally:
-        bs.logout()
+        # 2026-12-12: 不再手动 bs.logout()——会话归 bs_session 单例管理（atexit 统一登出），
+        # 手动登出会把共享会话顶掉，后续脚本拿到的 rs 直接报「用户未登录」。
         json.dump({"done": done, "failed": failed}, open(PROGRESS_PATH, "w", encoding="utf-8"), ensure_ascii=False)
     print(f"✅ 补拉完成: 成功 {len(done)} 失败 {len(failed)} | 耗时 {time.time()-t0:.0f}s")
     if failed:

@@ -197,6 +197,12 @@ def fetch_liquidity(symbols: list) -> dict:
     end = _last_trade_day_str()
     cache = _load_json(LIQ_PATH) or {"fetched_at": "", "amounts": {}}
     amounts = cache.get("amounts", {})
+    # 2026-12-12 修复（liquidity as_of 冻在 11-06 的根因）：
+    # 原 todo = [s for s in symbols if s not in amounts] —— 只补「缓存里没有的票」，
+    # 已经有条目的票永远不重拉，as_of 永远停在上次全量拉取的日期。
+    # 正确判据：条目缺失 或 条目 as_of < 本次目标交易日的 → 都要重拉。
+    stale = [s for s in symbols
+             if s not in amounts or (amounts.get(s, {}).get("as_of") or "") < end]
     _bs_login_with_retry()
 
     def _pull_one(sym, bs):
@@ -210,8 +216,8 @@ def fetch_liquidity(symbols: list) -> dict:
         return vals
 
     try:
-        todo = [s for s in symbols if s not in amounts]
-        print(f"流动性拉取: {len(todo)}/{len(symbols)} 只待拉 (缓存命中 {len(symbols)-len(todo)})")
+        todo = stale
+        print(f"流动性拉取: {len(todo)}/{len(symbols)} 只待拉（目标 {end}；缓存命中 {len(symbols)-len(todo)}）")
         n_since_login = 0
         for i, sym in enumerate(todo):
             try:
