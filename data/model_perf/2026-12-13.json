@@ -1,27 +1,27 @@
 {
   "date": "2026-12-13",
   "provider": "amd-direct",
-  "generated_at": "2026-12-13T02:31:06.218604",
+  "generated_at": "2026-12-13T03:30:39.119735",
   "stats": [
     {
       "log_file": "openclaw-2026-12-13.log",
-      "total_decisions": 18,
-      "success": 18,
+      "total_decisions": 23,
+      "success": 23,
       "fail": 0,
       "cancelled": 0,
-      "rated_decisions": 18,
+      "rated_decisions": 23,
       "success_rate_pct": 100.0,
       "decisions": {
-        "candidate_succeeded": 18
+        "candidate_succeeded": 23
       },
       "reasons": {
-        "?": 18
+        "?": 23
       },
       "models": {
-        "deepseek-ai/deepseek-v4.1-flash": 18
+        "deepseek-ai/deepseek-v4.1-flash": 23
       },
       "lanes": {
-        "cron-nested": 18
+        "cron-nested": 23
       },
       "hourly": {
         "00": {
@@ -37,7 +37,13 @@
           "other": 0
         },
         "02": {
-          "success": 4,
+          "success": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "03": {
+          "success": 3,
           "fail": 0,
           "cancelled": 0,
           "other": 0
@@ -45,7 +51,7 @@
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 18,
+          "success": 23,
           "fail": 0
         }
       },
