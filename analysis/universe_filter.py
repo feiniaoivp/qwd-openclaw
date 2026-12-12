@@ -219,23 +219,33 @@ def fetch_liquidity(symbols: list) -> dict:
     # 抢不到锁 = 另一进程（如 fill_universe_csv）正在用会话，快速失败退出。
     with _bs_session.baostock_batch_lock():
         try:
+            n_kept = 0  # 空返回保留旧值的条数（2026-12-12）
             todo = stale
             print(f"流动性拉取: {len(todo)}/{len(symbols)} 只待拉（目标 {end}；缓存命中 {len(symbols)-len(todo)}）")
             n_since_login = 0
             for i, sym in enumerate(todo):
                 try:
                     vals = _pull_one(sym, bs)
-                    if not vals:  # 疑似限流: 等 2s 重试一次
+                    if not vals:  # 疑似限流: 等 2s + 强制重登后再试一次（限流=静默空返回，原样重试还是空）
                         time.sleep(2)
+                        _bs_login_with_retry()
                         vals = _pull_one(sym, bs)
                     s = pd.to_numeric(pd.Series(vals), errors="coerce").dropna()
                     if len(s) >= 5:
                         amounts[sym] = {"avg_amount_20d": float(s.tail(20).mean()),
                                         "n_days": int(len(s)), "as_of": end}
+                    elif amounts.get(sym, {}).get("avg_amount_20d"):
+                        # 2026-12-12：拉到空不覆盖既有有效值（铁律「不要缓存空值」）。
+                        # 19:43 一轮静默限流把 1186 只有效均值覆盖成 None（ Broken pipe/空返回），
+                        # 下次 L1 会把 1186 只错分类 illiquid。保留旧值+旧 as_of，等下轮重拉。
+                        n_kept = n_kept + 1
                     else:
                         amounts[sym] = {"avg_amount_20d": None, "n_days": int(len(s)), "as_of": end}
                 except Exception as e:
-                    amounts[sym] = {"avg_amount_20d": None, "n_days": -1, "error": str(e)[:80]}
+                    if not amounts.get(sym, {}).get("avg_amount_20d"):
+                        amounts[sym] = {"avg_amount_20d": None, "n_days": -1, "error": str(e)[:80]}
+                    else:
+                        n_kept = n_kept + 1  # 同上：异常不清除既有有效值
                 n_since_login += 1
                 if n_since_login >= 300:  # 周期性重登防会话失效
                     try:
@@ -259,7 +269,7 @@ def fetch_liquidity(symbols: list) -> dict:
         cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "amounts": amounts})
         _save_json(LIQ_PATH, cache)
         ok = sum(1 for v in amounts.values() if v.get("avg_amount_20d"))
-        print(f"✅ 流动性缓存: {ok}/{len(amounts)} 只有有效均值")
+        print(f"✅ 流动性缓存: {ok}/{len(amounts)} 只有有效均值 | 空返回保留旧值 {n_kept} 条（不覆盖）")
         return cache
 
 
