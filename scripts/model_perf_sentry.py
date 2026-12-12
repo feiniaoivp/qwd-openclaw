@@ -98,8 +98,13 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                 continue
             evt = rec["event"]
 
-            # model_fallback_decision 事件：candidateProvider == amd-direct
-            if evt.get("candidateProvider") == TARGET_PROVIDER:
+            # 2026-12-13 口径修正（二）：必须限定为 model_fallback_decision。
+            # 旧版只判 candidateProvider == TARGET_PROVIDER，把 embedded_run_failover_decision
+            # 事件的 provider/model（requestedProvider=nvidia 的失败）也算成 amd-direct 的
+            # candidate_failed -> 归因混账（12-13 06:30 tick：60%+ 失败实为 nvidia 侧 timeout）。
+            # 模型级统计（models/model_stats）同因此受影响，一并收敛到同一事件类型。
+            if (evt.get("event") == "model_fallback_decision"
+                    and evt.get("candidateProvider") == TARGET_PROVIDER):
                 dec = evt.get("decision", "?")
                 # 2026-12-12 口径修正：model_fallback_chain_stopped 事件（AbortError /
                 # caller_signal_aborted，调用方主动取消）没有 decision 字段，旧版记成 "?"
@@ -108,10 +113,14 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                 is_cancelled = dec == "?" and evt.get("event") == "model_fallback_chain_stopped"
                 if is_cancelled:
                     dec = "caller_cancelled"
-                # 归集口径：优先用 requestedModel（= 实际被请求的模型），
-                # 避免 fallbackStepTo 的同名展示混入（12-12 事故：nvidia 的
-                # deepseek-v4.1-flash 成功被记到 amd-direct 名下）
-                model = evt.get("requestedModel") or evt.get("candidateModel", "?")
+                # 归集口径（2026-12-13 二次修正）：失败记 candidateModel = 真正出错的模型；
+                # 成功记 requestedModel = 用户请求的主模型（fallback 命中从不算主模型的功劳）。
+                # 旧版一律用 requestedModel，导致 nvidia 主模型 timeout 后 amd-direct 兜底成功
+                # 被记成 "nvidia 成功"，同时 nvidia 的失败又被记进 amd-direct 账。
+                if dec == "candidate_failed":
+                    model = evt.get("candidateModel") or evt.get("requestedModel", "?")
+                else:
+                    model = evt.get("requestedModel") or evt.get("candidateModel", "?")
                 reason = evt.get("reason") or "?"
                 lane = evt.get("lane", "?")
                 ts = rec.get("time", "")
@@ -161,6 +170,25 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     rated = total - cancelled
     success_rate = round(100.0 * success / rated, 1) if rated > 0 else 0.0
 
+    # 2026-12-13 新增：真实上游失败归因（embedded_run_agent_end isError=true）。
+    # 之前的 reason 分布里 69 条是 "?"（成功事件），失败原因只看到 14 条 timeout，
+    # 掩盖了「nvidia 主模型 351 次 timeout 被 amd-direct 兜底吸收」这个真正的大头。
+    # 该视图按 provider/model/failoverReason 汇总主模型侧真实失败，与 fallback 决策分开。
+    upstream_fail = Counter()
+    with open(log_path, "r", encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if '"embedded_run_agent_end"' not in line:
+                continue
+            rec2 = _parse_log_line(line)
+            if rec2 is None:
+                continue
+            ev2 = rec2.get("event") or {}
+            if not ev2.get("isError"):
+                continue
+            upstream_fail[
+                f"{ev2.get('provider')}/{ev2.get('model')}|{ev2.get('failoverReason') or '?'}"
+            ] += 1
+
     return {
         "log_file": os.path.basename(log_path),
         "total_decisions": total,
@@ -177,6 +205,7 @@ def parse_amd_direct_stats(log_path: str) -> dict:
         "model_stats": {m: dict(v) for m, v in model_stats.items()},
         "recent_errors": errors[-20:],
         "error_count": len(errors),
+        "upstream_failures": dict(upstream_fail.most_common(10)),
     }
 
 
@@ -240,6 +269,19 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
             f"| 调用方取消（不计分母） | {stats.get('cancelled', 0)} |",
             f"| **成功率** | **{stats['success_rate_pct']}%** |",
             f"| 错误事件 | {stats['error_count']} |",
+            f"",
+            f"### 上游真实失败（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）",
+            f"",
+        ]
+        if stats.get("upstream_failures"):
+            lines.append("| provider/model | 原因 | 次数 |")
+            lines.append("|---|---|---|")
+            for k, c in stats["upstream_failures"].items():
+                pm, _, why = k.partition("|")
+                lines.append(f"| {pm} | {why} | {c} |")
+        else:
+            lines.append("（无上游失败）")
+        lines += [
             f"",
             f"### 失败原因分布",
             f"",
@@ -339,9 +381,16 @@ def main():
                     if rec is None:
                         continue
                     evt = rec.get("event") or {}
+                    # 2026-12-13 同步口径：只认 model_fallback_decision，且失败记 candidateModel
+                    if evt.get("event") != "model_fallback_decision":
+                        continue
                     if evt.get("candidateProvider") != TARGET_PROVIDER:
                         continue
-                    mname = evt.get("requestedModel") or evt.get("candidateModel") or "?"
+                    dec_tmp = evt.get("decision")
+                    if dec_tmp == "candidate_failed":
+                        mname = evt.get("candidateModel") or evt.get("requestedModel") or "?"
+                    else:
+                        mname = evt.get("requestedModel") or evt.get("candidateModel") or "?"
                     dec = evt.get("decision")
                     mcount[mname] = mcount.get(mname, 0) + 1
                     if dec == "candidate_succeeded":
