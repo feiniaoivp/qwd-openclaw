@@ -126,13 +126,35 @@
       "recent_rate": 100.0,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T02:30:38.633341",
+      "date": "2026-12-13",
+      "total": 18,
+      "rated": 18,
+      "success": 18,
+      "success_rate": 100.0,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T02:31:06.221311",
+      "date": "2026-12-13",
+      "total": 18,
+      "rated": 18,
+      "success": 18,
+      "success_rate": 100.0,
+      "recent_rate": 100.0,
+      "anchored": false,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-13T01:30:38.606648",
+    "ts": "2026-12-13T02:30:38.633341",
     "date": "2026-12-13",
-    "total": 11,
-    "rated": 11,
-    "success": 11
+    "total": 18,
+    "rated": 18,
+    "success": 18
   }
 }
