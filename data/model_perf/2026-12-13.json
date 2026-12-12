@@ -1,0 +1,101 @@
+{
+  "date": "2026-12-13",
+  "provider": "amd-direct",
+  "generated_at": "2026-12-13T00:30:41.643485",
+  "stats": [
+    {
+      "log_file": "openclaw-2026-12-13.log",
+      "total_decisions": 5,
+      "success": 5,
+      "fail": 0,
+      "cancelled": 0,
+      "rated_decisions": 5,
+      "success_rate_pct": 100.0,
+      "decisions": {
+        "candidate_succeeded": 5
+      },
+      "reasons": {
+        "?": 5
+      },
+      "models": {
+        "deepseek-ai/deepseek-v4.1-flash": 5
+      },
+      "lanes": {
+        "cron-nested": 5
+      },
+      "hourly": {
+        "00": {
+          "success": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        }
+      },
+      "model_stats": {
+        "deepseek-ai/deepseek-v4.1-flash": {
+          "success": 5,
+          "fail": 0
+        }
+      },
+      "recent_errors": [
+        {
+          "time": "2026-12-13T00:00:00.173+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:00:04.956+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:00:56.210+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:00:59.479+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:01:03.821+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:01:08.561+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:01:20.237+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-13T00:01:32.896+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        }
+      ],
+      "error_count": 8
+    }
+  ]
+}
