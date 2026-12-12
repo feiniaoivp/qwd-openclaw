@@ -1,30 +1,30 @@
 {
   "date": "2026-12-12",
   "provider": "amd-direct",
-  "generated_at": "2026-12-12T22:30:39.479213",
+  "generated_at": "2026-12-12T23:30:41.608774",
   "stats": [
     {
       "log_file": "openclaw-2026-12-12.log",
-      "total_decisions": 360,
-      "success": 154,
+      "total_decisions": 367,
+      "success": 161,
       "fail": 135,
       "cancelled": 71,
-      "rated_decisions": 289,
-      "success_rate_pct": 53.3,
+      "rated_decisions": 296,
+      "success_rate_pct": 54.4,
       "decisions": {
-        "candidate_succeeded": 154,
+        "candidate_succeeded": 161,
         "candidate_failed": 135,
         "caller_cancelled": 71
       },
       "reasons": {
-        "?": 154,
+        "?": 161,
         "timeout": 133,
         "caller_signal_aborted": 71,
         "unknown": 2
       },
       "models": {
+        "deepseek-ai/deepseek-v4.1-flash": 163,
         "Gemma-4-31B-IT": 161,
-        "deepseek-ai/deepseek-v4.1-flash": 156,
         "GLM-5.3-Flash": 22,
         "DeepSeek-V4-Flash": 13,
         "deepseek-chat": 6,
@@ -32,7 +32,7 @@
       },
       "lanes": {
         "?": 184,
-        "cron-nested": 166,
+        "cron-nested": 173,
         "main": 10
       },
       "hourly": {
@@ -169,7 +169,13 @@
           "other": 0
         },
         "22": {
-          "success": 3,
+          "success": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "23": {
+          "success": 4,
           "fail": 0,
           "cancelled": 0,
           "other": 0
@@ -177,7 +183,7 @@
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 141,
+          "success": 148,
           "fail": 15
         },
         "z-ai/glm-5.3-flash": {
