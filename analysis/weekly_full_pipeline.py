@@ -680,8 +680,13 @@ def main():
     if not r["success"]:
         print("⚠️ 自动微调失败（可能成交不足），继续...")
 
+    # 步骤 7b: 方法论 skill 运用效果追踪（2026-12-12 立项，warn-only；扫描 research 产物判定分布）
+    print("\n🚦 步骤 7b/9: 方法论 skill 运用效果追踪 (skill_effectiveness_tracker.py)")
+    r = run_script("../scripts/skill_effectiveness_tracker.py", timeout=60)
+    results["skill_effectiveness"] = r
+
     # 步骤 8: 生成简报并推送 Telegram（纯文本，绕开 LLM 与 Markdown 实体问题）
-    print("\n📤 步骤 8/8: 生成周报简报并推送 Telegram")
+    print("\n📤 步骤 8/9: 生成周报简报并推送 Telegram")
     brief = build_brief(results, as_of=today)
     results["brief"] = push_brief(brief)
 
