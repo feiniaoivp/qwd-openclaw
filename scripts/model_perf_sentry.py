@@ -349,30 +349,20 @@ def main():
     total_all = sum(s["total_decisions"] for s in all_stats)
     overall_rate = 100.0 * total_success / total_all if total_all > 0 else 100.0
 
-    # 告警逻辑（2026-12-12 改版）：累计成功率对全天单边恶化迟钝——
-    # 连续 8 次 tick 全在 34~38% 却因分母不断放大而 consecutive_low 恒为 0。
-    # 改为「最近 60 分钟增量成功率」为主判据 + 当日累计兜底。
+    # 告警逻辑（2026-12-12 第二次修正）：
+    # 旧版用「当前累计 - history 里≥1h前的快照」，但 history 早先条目没有 success 字段，
+    # 取值 None 被 or 0 兜成 0 → recent_rate 高达 700~1300%（数学上不可能），判据等于失效。
+    # 改为：预留 >=55min 的锚点快照 → 下一次运行只用「该锚点之后的增量」；
+    # 不依赖任何缺字段的旧条目，且分母天然连续无重叠。
     state = load_state()
     hist = state.setdefault("history", [])
     now = datetime.now()
 
-    # 计算约 60 分钟前该日志的成功/总数（从 history 取最接近 1 小时前的快照）
-    prev = None
-    for h in reversed(hist):
-        try:
-            ts = datetime.fromisoformat(h["ts"])
-        except Exception:
-            continue
-        if h.get("date") == date_str and (now - ts).total_seconds() >= 3600:
-            prev = h
-            break
-    prev_succ = prev.get("success") if prev else 0
-    prev_total = prev.get("total") if prev else 0
-
-    if total_all > 0:
-        recent_total = total_all - (prev_total or 0)
-        recent_succ = total_success - (prev_succ or 0)
-        recent_rate = (100.0 * recent_succ / recent_total) if recent_total > 0 else overall_rate
+    anchor = state.get("window_anchor")
+    if anchor and anchor.get("date") == date_str and isinstance(anchor.get("total"), int):
+        recent_total = total_all - anchor["total"]
+        recent_succ = total_success - anchor.get("success", 0)
+        recent_rate = 100.0 * recent_succ / recent_total if recent_total > 0 else overall_rate
     else:
         recent_total, recent_succ, recent_rate = 0, 0, overall_rate
 
@@ -383,6 +373,16 @@ def main():
     else:
         state["consecutive_low"] = 0
 
+    anchor_age = None
+    if anchor:
+        try:
+            anchor_age = (now - datetime.fromisoformat(anchor["ts"])).total_seconds() / 60
+        except Exception:
+            anchor_age = None
+    if anchor_age is None or anchor_age >= 55:
+        state["window_anchor"] = {"ts": now.isoformat(), "date": date_str,
+                                  "total": total_all, "success": total_success}
+    # 兼容旧条目的展示字段：history 统一带 success/total
     hist.append({
         "ts": now.isoformat(),
         "date": date_str,
@@ -404,9 +404,12 @@ def main():
             alert_recently = False
 
     if state["consecutive_low"] >= ALERT_CONSECUTIVE and not alert_recently:
+        window_desc = f"{recent_succ}/{recent_total}"
+        if recent_total < 20:
+            window_desc += "（窗口样本不足，按当日累计判定）"
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
                f"{ALERT_SUCCESS_RATE}%\n"
-               f"近 1 小时: {recent_rate:.1f}%（{recent_succ}/{recent_total}）\n"
+               f"近 1 小时: {recent_rate:.1f}%（{window_desc}）\n"
                f"当日累计: {overall_rate:.1f}%（{total_success}/{total_all}）")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)
