@@ -190,18 +190,14 @@ def push_telegram(msg: str) -> bool:
         print(f"[NO_PUSH] {msg}")
         return True
     try:
-        import subprocess
-        script = os.path.join(WORKSPACE, "scripts", "send_telegram.py")
-        if not os.path.exists(script):
-            print(f"⚠️ send_telegram.py 不存在: {script}")
-            return False
-        r = subprocess.run(
-            [sys.executable, script, msg],
-            capture_output=True, text=True, timeout=60,
-        )
-        if r.returncode == 0:
+        # 唯一的推送入口在仓库根 send_telegram.py（内置代理兜底、分段重试）。
+        # 2026-12-12 修正：此前指向 scripts/send_telegram.py，该路径不存在 →
+        # 推送恒失败被 print 吞掉，告警链路自建起空转。
+        from send_telegram import send_message
+        resp = send_message(msg, parse_mode="")
+        if isinstance(resp, dict) and resp.get("ok"):
             return True
-        print(f"⚠️ Telegram 推送失败 rc={r.returncode}: {r.stderr[:200]}")
+        print(f"⚠️ Telegram 推送失败: {resp}")
         return False
     except Exception as e:
         print(f"⚠️ Telegram 推送异常: {e}")
@@ -311,10 +307,10 @@ def main():
     # 但它的 requestedModel 才是被请求的模型；成功/失败都应记在 requestedModel 上。
     # 旧版按 candidateModel 分组会把 Gemma 的失败算到 GLM 头上（12-12 误判）。
     for st_ in all_stats:
-        fixed_models = {}
-        fixed_ms = {}
-        for mname, cnt in (st_.get("models") or {}).items():
-            fixed_models[mname] = fixed_models.get(mname, 0) + cnt
+        # 每次运行都从原始日志重算；先清空旧累加值，否则与上一轮结果叠加
+        # （12-12 17:30 tick 实测：成功数翻倍成 120→240，导致近1小时率恒为 100%）
+        st_["models"] = {}
+        st_["model_stats"] = {}
         # 单次遍历原始日志重算（source of truth）
         log_path = os.path.join(LOG_DIR, st_["log_file"])
         if os.path.exists(log_path):
@@ -359,15 +355,23 @@ def main():
     now = datetime.now()
 
     anchor = state.get("window_anchor")
+    anchored = False
+    recent_total = recent_succ = 0
     if anchor and anchor.get("date") == date_str and isinstance(anchor.get("total"), int):
         recent_total = total_all - anchor["total"]
         recent_succ = total_success - anchor.get("success", 0)
-        recent_rate = 100.0 * recent_succ / recent_total if recent_total > 0 else overall_rate
+        # 自愈：增量出现负数（历史文件被截断/回退）→ 该锚点不可用，本 tick 不计增量
+        if recent_total > 0 and recent_succ >= 0:
+            recent_rate = min(100.0, 100.0 * recent_succ / recent_total)
+            anchored = True
+        else:
+            recent_total = recent_succ = 0
+            recent_rate = overall_rate
     else:
-        recent_total, recent_succ, recent_rate = 0, 0, overall_rate
+        recent_rate = overall_rate
 
     low_overall = total_all > 0 and overall_rate < ALERT_SUCCESS_RATE
-    low_recent = recent_total >= 20 and recent_rate < ALERT_SUCCESS_RATE
+    low_recent = anchored and recent_total >= 20 and recent_rate < ALERT_SUCCESS_RATE
     if low_overall or low_recent:
         state["consecutive_low"] = state.get("consecutive_low", 0) + 1
     else:
@@ -390,6 +394,7 @@ def main():
         "success": total_success,
         "success_rate": round(overall_rate, 1),
         "recent_rate": round(recent_rate, 1),
+        "anchored": anchored,
         "consecutive_low": state["consecutive_low"],
     })
     state["history"] = hist[-100:]
@@ -405,11 +410,13 @@ def main():
 
     if state["consecutive_low"] >= ALERT_CONSECUTIVE and not alert_recently:
         window_desc = f"{recent_succ}/{recent_total}"
-        if recent_total < 20:
+        if not anchored:
+            window_desc += "（窗口无新增量，按当日累计判定）"
+        elif recent_total < 20:
             window_desc += "（窗口样本不足，按当日累计判定）"
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
                f"{ALERT_SUCCESS_RATE}%\n"
-               f"近 1 小时: {recent_rate:.1f}%（{window_desc}）\n"
+               f"近1小时: {format(recent_rate, '.1f')}%（{window_desc}）\n"
                f"当日累计: {overall_rate:.1f}%（{total_success}/{total_all}）")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)
