@@ -85,7 +85,7 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     reasons = Counter()
     models = Counter()
     lanes = Counter()
-    hourly = defaultdict(lambda: {"success": 0, "fail": 0, "other": 0})
+    hourly = defaultdict(lambda: {"success": 0, "fail": 0, "cancelled": 0, "other": 0})
     model_stats = defaultdict(lambda: {"success": 0, "fail": 0})
     errors = []
 
@@ -101,6 +101,13 @@ def parse_amd_direct_stats(log_path: str) -> dict:
             # model_fallback_decision 事件：candidateProvider == amd-direct
             if evt.get("candidateProvider") == TARGET_PROVIDER:
                 dec = evt.get("decision", "?")
+                # 2026-12-12 口径修正：model_fallback_chain_stopped 事件（AbortError /
+                # caller_signal_aborted，调用方主动取消）没有 decision 字段，旧版记成 "?"
+                # 却计入分母 -> 成功率被系统性压低（今日 147/352=41.8%，实为 147/281=52.3%）。
+                # 主动取消不是模型失败，移出成功率分母，单列 cancelled 统计。
+                is_cancelled = dec == "?" and evt.get("event") == "model_fallback_chain_stopped"
+                if is_cancelled:
+                    dec = "caller_cancelled"
                 # 归集口径：优先用 requestedModel（= 实际被请求的模型），
                 # 避免 fallbackStepTo 的同名展示混入（12-12 事故：nvidia 的
                 # deepseek-v4.1-flash 成功被记到 amd-direct 名下）
@@ -129,6 +136,8 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                         "code": str(evt.get("code", ""))[:20],
                         "lane": lane,
                     })
+                elif is_cancelled:
+                    hourly[hour]["cancelled"] += 1
                 else:
                     hourly[hour]["other"] += 1
 
@@ -147,13 +156,18 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     total = sum(decisions.values())
     success = decisions.get("candidate_succeeded", 0)
     fail = decisions.get("candidate_failed", 0)
-    success_rate = round(100.0 * success / total, 1) if total > 0 else 0.0
+    cancelled = decisions.get("caller_cancelled", 0)
+    # 成功率分母剔除调用方主动取消（不是模型侧失败）
+    rated = total - cancelled
+    success_rate = round(100.0 * success / rated, 1) if rated > 0 else 0.0
 
     return {
         "log_file": os.path.basename(log_path),
         "total_decisions": total,
         "success": success,
         "fail": fail,
+        "cancelled": cancelled,
+        "rated_decisions": rated,
         "success_rate_pct": success_rate,
         "decisions": dict(decisions),
         "reasons": dict(reasons.most_common(10)),
@@ -223,6 +237,7 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
             f"| 总决策数 | {stats['total_decisions']} |",
             f"| 成功 | {stats['success']} |",
             f"| 失败 | {stats['fail']} |",
+            f"| 调用方取消（不计分母） | {stats.get('cancelled', 0)} |",
             f"| **成功率** | **{stats['success_rate_pct']}%** |",
             f"| 错误事件 | {stats['error_count']} |",
             f"",
@@ -255,10 +270,10 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
                 lines.append(f"| {l} | {c} |")
         lines += [f"", f"### 按小时趋势", f""]
         if stats["hourly"]:
-            lines.append("| 小时 | 成功 | 失败 | 其他 |")
-            lines.append("|---|---|---|---|")
+            lines.append("| 小时 | 成功 | 失败 | 取消 | 其他 |")
+            lines.append("|---|---|---|---|---|")
             for h, v in stats["hourly"].items():
-                lines.append(f"| {h}:00 | {v['success']} | {v['fail']} | {v['other']} |")
+                lines.append(f"| {h}:00 | {v['success']} | {v['fail']} | {v.get('cancelled', 0)} | {v['other']} |")
         lines.append("")
 
     content = "\n".join(lines)
@@ -343,7 +358,8 @@ def main():
     # （旧版 37.9% 实为 106/280，若按 106/209 = 50.7% 会掩盖真实劣化）
     total_success = sum(s["success"] for s in all_stats)
     total_all = sum(s["total_decisions"] for s in all_stats)
-    overall_rate = 100.0 * total_success / total_all if total_all > 0 else 100.0
+    total_rated = sum(s.get("rated_decisions", s["total_decisions"]) for s in all_stats)
+    overall_rate = 100.0 * total_success / total_rated if total_rated > 0 else 100.0
 
     # 告警逻辑（2026-12-12 第二次修正）：
     # 旧版用「当前累计 - history 里≥1h前的快照」，但 history 早先条目没有 success 字段，
@@ -358,7 +374,7 @@ def main():
     anchored = False
     recent_total = recent_succ = 0
     if anchor and anchor.get("date") == date_str and isinstance(anchor.get("total"), int):
-        recent_total = total_all - anchor["total"]
+        recent_total = total_rated - anchor.get("rated", anchor["total"])
         recent_succ = total_success - anchor.get("success", 0)
         # 自愈：增量出现负数（历史文件被截断/回退）→ 该锚点不可用，本 tick 不计增量
         if recent_total > 0 and recent_succ >= 0:
@@ -385,12 +401,14 @@ def main():
             anchor_age = None
     if anchor_age is None or anchor_age >= 55:
         state["window_anchor"] = {"ts": now.isoformat(), "date": date_str,
-                                  "total": total_all, "success": total_success}
+                                  "total": total_all, "rated": total_rated,
+                                  "success": total_success}
     # 兼容旧条目的展示字段：history 统一带 success/total
     hist.append({
         "ts": now.isoformat(),
         "date": date_str,
         "total": total_all,
+        "rated": total_rated,
         "success": total_success,
         "success_rate": round(overall_rate, 1),
         "recent_rate": round(recent_rate, 1),
@@ -417,7 +435,7 @@ def main():
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
                f"{ALERT_SUCCESS_RATE}%\n"
                f"近1小时: {format(recent_rate, '.1f')}%（{window_desc}）\n"
-               f"当日累计: {overall_rate:.1f}%（{total_success}/{total_all}）")
+               f"当日累计: {overall_rate:.1f}%（{total_success}/{total_rated}，已剔除主动取消）")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)
         state["last_alert"] = now.isoformat()
