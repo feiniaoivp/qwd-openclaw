@@ -47,7 +47,10 @@ for i, a in enumerate(sys.argv):
 
 # 告警阈值：连续 N 次 tick 成功率低于此值 → 告警
 ALERT_SUCCESS_RATE = float(os.getenv("MODEL_PERF_ALERT_RATE", "30"))
-ALERT_CONSECUTIVE = int(os.getenv("MODEL_PERF_ALERT_CONSEC", "3"))
+# 连续低成功 tick 去抖窗口：2026-12-14 用户拍板 3→2（更快告警；单窗口抖动仍被挡）
+ALERT_CONSECUTIVE = int(os.getenv("MODEL_PERF_ALERT_CONSEC", "2"))
+# 近窗口最少样本数：2026-12-14 用户拍板 20→10（低流量时段也能及时告警；env 可覆盖）
+ALERT_MIN_SAMPLE = int(os.getenv("MODEL_PERF_ALERT_MIN_SAMPLE", "10"))
 
 
 def _parse_log_line(line: str) -> dict | None:
@@ -542,7 +545,7 @@ def main():
         recent_rate = overall_rate if overall_rate is not None else 0.0
 
     low_overall = overall_rate is not None and total_all > 0 and overall_rate < ALERT_SUCCESS_RATE
-    low_recent = anchored and recent_total >= 20 and recent_rate < ALERT_SUCCESS_RATE
+    low_recent = anchored and recent_total >= ALERT_MIN_SAMPLE and recent_rate < ALERT_SUCCESS_RATE
     if low_overall or low_recent:
         state["consecutive_low"] = state.get("consecutive_low", 0) + 1
     else:
