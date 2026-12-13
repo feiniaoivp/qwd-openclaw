@@ -310,7 +310,7 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
     """生成 Markdown dashboard。"""
     os.makedirs(os.path.dirname(DASHBOARD_MD), exist_ok=True)
     lines = [
-        f"# Model Performance Dashboard — {TARGET_PROVIDER}",
+        f"# Model Performance Dashboard — {TARGET_PROVIDER}（含 amd-radeon 别名）",
         f"",
         f"更新时间: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}",
         f"追踪日期: {date_str}",

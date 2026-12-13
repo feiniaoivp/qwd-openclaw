@@ -605,6 +605,19 @@
       "recent_rate": 100.0,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:34:03.721431",
+      "date": "2026-12-14",
+      "total": 19,
+      "all_total": 19,
+      "all_success": 19,
+      "rated": 19,
+      "success": 19,
+      "success_rate": 100.0,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
