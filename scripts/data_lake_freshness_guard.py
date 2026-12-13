@@ -44,12 +44,12 @@ def _expected_csv_date(now_dt, tdays):
     """数据湖 CSV 应有的最新日期（交易日口径）。
 
     写入方 data-lake-daily-incremental / watchlist-data-lake-incremental
-    均为交易日 16:00 cron，故：
-    - 今天是交易日且已过 16:00 → 期望今天
-    - 否则（非交易日 / 交易日 16:00 前）→ 期望最近一个交易日
+    均为交易日 17:45 cron（见 cron 排程 `45 17 * * 1-5`），故：
+    - 今天是交易日且已过 17:45 → 期望今天
+    - 否则（非交易日 / 交易日 17:45 前）→ 期望最近一个交易日
     """
     today = now_dt.strftime("%Y-%m-%d")
-    if today in tdays and now_dt >= now_dt.replace(hour=16, minute=0, second=0, microsecond=0):
+    if today in tdays and now_dt >= now_dt.replace(hour=17, minute=45, second=0, microsecond=0):
         return today
     prior = [d for d in tdays if d < today]
     return prior[-1] if prior else None

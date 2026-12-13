@@ -64,28 +64,37 @@ SCRIPT_HINT_RE = re.compile(r"python3?\s|scripts/|analysis/|\.py\b|bash\s")
 
 
 def fetch_jobs():
-    """只读直查 cron_jobs（毫秒级；失败抛异常由 main 处理为退出码 2）。"""
+    """只读直查 cron_jobs（毫秒级；失败抛异常由 main 处理为退出码 2）。
+
+    2026-12-13 schema 迁移修复：cron 存储改为 job_json/state_json JSON 列，
+    原 session_target / last_run_status / last_duration_ms / last_run_at_ms 列已移除，
+    由 state_json（lastRunStatus/lastDurationMs/lastRunAtMs）与 job_json（sessionTarget）提供。
+    """
     if not os.path.exists(DB_PATH):
         raise FileNotFoundError(f"sqlite 不存在: {DB_PATH}")
     con = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True, timeout=5)
     try:
         con.execute("PRAGMA busy_timeout=3000")
         rows = con.execute(
-            """
-            select job_id, name, payload_kind, session_target, enabled,
-                   last_run_status, last_duration_ms, last_run_at_ms
-            from cron_jobs
-            where enabled = 1
-            """
+            "select job_id, name, payload_kind, enabled, job_json, state_json from cron_jobs where enabled = 1"
         ).fetchall()
-        return [
-            {
-                "job_id": r[0], "name": r[1], "kind": r[2], "target": r[3],
-                "enabled": r[4], "last_status": r[5], "duration_ms": r[6],
-                "last_run_at_ms": r[7],
-            }
-            for r in rows
-        ]
+        out = []
+        for job_id, name, kind, enabled, job_json_raw, state_json_raw in rows:
+            try:
+                job_json = json.loads(job_json_raw) if job_json_raw else {}
+                state_json = json.loads(state_json_raw) if state_json_raw else {}
+            except (ValueError, TypeError):
+                # JSON 损坏：本门禁只读健康，跳过该行但记录可见（不静默）
+                print(f"⚠️ [cron_noop_guard] job {name}({job_id}) 的 job_json/state_json 非 JSON，跳过", file=sys.stderr)
+                continue
+            target = job_json.get("sessionTarget", "") or ""
+            out.append({
+                "job_id": job_id, "name": name, "kind": kind, "target": target,
+                "enabled": enabled, "last_status": state_json.get("lastRunStatus"),
+                "duration_ms": state_json.get("lastDurationMs"),
+                "last_run_at_ms": state_json.get("lastRunAtMs"),
+            })
+        return out
     finally:
         con.close()
 
@@ -95,9 +104,20 @@ def payload_text(job_id):
     try:
         con.execute("PRAGMA busy_timeout=3000")
         row = con.execute(
-            "select payload_message from cron_jobs where job_id = ?", (job_id,)
+            "select job_json from cron_jobs where job_id = ?", (job_id,)
         ).fetchone()
-        return (row[0] or "") if row else ""
+        if not row or not row[0]:
+            return ""
+        try:
+            job_json = json.loads(row[0])
+        except (ValueError, TypeError):
+            return ""
+        payload = job_json.get("payload", {}) or {}
+        msg = payload.get("message", "") or ""
+        if not msg:
+            argv = payload.get("argv", []) or []
+            msg = " ".join(argv) if isinstance(argv, list) else str(argv)
+        return msg
     finally:
         con.close()
 

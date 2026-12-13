@@ -1,14 +1,14 @@
-# Model Performance Dashboard — amd-direct
+# Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-14 02:33:44
+更新时间: 2026-12-14 03:30:37
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 19 |
-| 成功 | 19 |
+| 总决策数 | 24 |
+| 成功 | 24 |
 | 失败 | 0 |
 | 调用方取消（不计分母） | 0 |
 | **成功率** | **100.0%** |
@@ -21,7 +21,7 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 133 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 177 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -35,7 +35,7 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 19 |
+| unknown | 24 |
 
 ### 模型调用分布
 
@@ -45,7 +45,7 @@
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 19 |
+| cron-nested | 24 |
 
 ### 按小时趋势
 
@@ -53,4 +53,5 @@
 |---|---|---|---|---|
 | 00:00 | 7 | 0 | 0 | 0 |
 | 01:00 | 7 | 0 | 0 | 0 |
-| 02:00 | 5 | 0 | 0 | 0 |
+| 02:00 | 6 | 0 | 0 | 0 |
+| 03:00 | 4 | 0 | 0 | 0 |
