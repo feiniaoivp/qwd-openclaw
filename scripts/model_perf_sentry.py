@@ -97,6 +97,8 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     transport_fails = Counter()
     # 2026-12-13 新增：按「原因 × 模型」拆失败，解决 failure reason 全是 "?" 的盲区
     fail_reason_model = Counter()
+    # 2026-12-14 新增：候选链 provider × decision 分布（判定「没轮到兜底」还是「兜底坏了」）
+    cand_breakdown = Counter()
 
     with open(log_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -104,7 +106,8 @@ def parse_amd_direct_stats(log_path: str) -> dict:
             # 不能靠 "amd-direct" 子串预筛——从别的 provider 失败切到 amd-direct 的
             # 那一次请求会整行不含目标 provider，等于漏账。这里只做廉价预筛：
             # 决策行必须含 TARGET_PROVIDER；transport 行按 subsystem 关键字放行。
-            if TARGET_PROVIDER not in line and "model-fetch" not in line:
+            if (TARGET_PROVIDER not in line and "amd-radeon" not in line
+                    and "model-fetch" not in line):
                 continue
             rec = _parse_log_line(line)
             if rec is None:
@@ -116,8 +119,11 @@ def parse_amd_direct_stats(log_path: str) -> dict:
             # 事件的 provider/model（requestedProvider=nvidia 的失败）也算成 amd-direct 的
             # candidate_failed -> 归因混账（12-13 06:30 tick：60%+ 失败实为 nvidia 侧 timeout）。
             # 模型级统计（models/model_stats）同因此受影响，一并收敛到同一事件类型。
+            if evt.get("event") == "model_fallback_decision":
+                _cp = str(evt.get("candidateProvider", "?"))
+                cand_breakdown[f"{_cp}|{evt.get('decision', '?')}"] += 1
             if (evt.get("event") == "model_fallback_decision"
-                    and evt.get("candidateProvider") == TARGET_PROVIDER):
+                    and evt.get("candidateProvider") in (TARGET_PROVIDER, "amd-radeon")):
                 dec = evt.get("decision", "?")
                 # 2026-12-12 口径修正：model_fallback_chain_stopped 事件（AbortError /
                 # caller_signal_aborted，调用方主动取消）没有 decision 字段，旧版记成 "?"
@@ -173,7 +179,6 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                 else:
                     hourly[hour]["other"] += 1
 
-            # provider-error 事件：provider == amd-direct
             # provider-error 事件：provider == amd-direct
             elif rec.get("subsystem", "").startswith("provider-error"):
                 ne = evt.get("nativeError", {}) if isinstance(evt, dict) else {}
@@ -250,6 +255,11 @@ def parse_amd_direct_stats(log_path: str) -> dict:
         "lanes": dict(lanes.most_common(10)),
         "hourly": {h: dict(v) for h, v in sorted(hourly.items())},
         "model_stats": {m: dict(v) for m, v in model_stats.items()},
+        # 2026-12-14 新增：候选链 provider 分布。amd-direct 零样本时，
+        # 用它区分「amd-direct 停摆」与「主模型直连成功/已改道，根本没轮到兜底」——
+        # 零样本本身不能判故障（12-14 实测：nvidia→amd-radeon 兜底仍在工作，且日志里
+        # provider 名还有 amd-radeon 别名，旧口径只看 amd-direct 会恒零）。
+        "candidate_provider_breakdown": dict(cand_breakdown.most_common(10)),
         "recent_errors": errors[-20:],
         "error_count": len(errors),
         "upstream_failures": dict(upstream_fail.most_common(10)),
@@ -550,10 +560,15 @@ def main():
                                   "success": total_success}
     # 兼容旧条目的展示字段：history 统一带 success/total
     cur_ts = now.isoformat()
+    all_total = sum(s["total_decisions"] for s in all_stats)
+    all_rated = sum(s.get("rated_decisions", s["total_decisions"]) for s in all_stats)
+    all_success = sum(s["success"] for s in all_stats)
     hist.append({
         "ts": cur_ts,
         "date": date_str,
         "total": total_all,
+        "all_total": all_total,
+        "all_success": all_success,
         "rated": total_rated,
         "success": total_success,
         "success_rate": overall_rate,
@@ -569,10 +584,29 @@ def main():
     # ≥6h 才告警，且每 6h 最多一次（用 last_silent_alert 去重），避免夜间无人时刷屏。
     SILENT_HOURS_THRESHOLD = float(os.getenv("MODEL_PERF_SILENT_HOURS", "6"))
     SILENT_ALERT_COOLDOWN_H = 6.0
-    if total_all == 0:
+    # 2026-12-14 修正：静默检测的"有流量"不能只认 TARGET_PROVIDER 自己的样本——
+    # 主模型直连成功时根本没轮到兜底，那条链路安静 ≠ 停摆。改为看「任何决策」：
+    # 当日全部 provider 都零决策才算静默候选（可 env 调阈值）。
+    ALL_PROVIDER = os.getenv("MODEL_PERF_ALL_PROVIDER", "1") == "1"
+    def _has_traffic(h: dict) -> bool:
+        return (h.get("all_total", h.get("total", 0)) > 0) if ALL_PROVIDER else (h.get("total", 0) > 0)
+
+    # 2026-12-14 修正（第三处）：只看目标 provider 的样本判"静默"会误报——
+    # 12-14 实测 amd-direct 零样本，但同日志里 nvidia→amd-radeon 兜底 19 次全成功。
+    # 改为：目标 provider 零样本 且 全链路样本占比低 → 只看「全链路是否有决策」，
+    # 全链路有流量就说明链路没停摆，不告警（仅当显式 MODEL_PERF_ALL_PROVIDER=0 才用旧口径）。
+    target_silent = total_all == 0
+    chain_alive = any(s["total_decisions"] > 0 for s in all_stats)
+    if ALL_PROVIDER:
+        any_traffic_now = chain_alive
+        cur_has_traffic = chain_alive
+    else:
+        any_traffic_now = total_all > 0
+        cur_has_traffic = total_all > 0
+    if not any_traffic_now:
         last_active = None
         for h in reversed(hist[:-1]):
-            if h.get("total", 0) > 0:
+            if _has_traffic(h):
                 last_active = h
                 break
         if last_active is not None:
@@ -588,9 +622,9 @@ def main():
                 except Exception:
                     cooldown_ok = True
             if gap_h is not None and gap_h >= SILENT_HOURS_THRESHOLD and cooldown_ok:
-                active_day = last_active.get("date", "?")
-                silent_msg = (f"⚠️ [{TARGET_PROVIDER}] 流量静默告警：已连续约 {gap_h:.0f} 小时零样本"
-                              f"（最后有流量：{last_active['ts'][:16]}，当日累计 {last_active['total']} 次调用）。"
+                seen_n = last_active.get("all_total", last_active.get("total", 0))
+                silent_msg = (f"⚠️ 模型流量静默告警：已连续约 {gap_h:.0f} 小时全链路零决策"
+                              f"（最后有流量：{last_active['ts'][:16]}，当次 {seen_n} 次决策）。"
                               f"若预期有定时任务在跑，说明 amd-direct 链路可能已停摆。")
                 print(f"🚨 {silent_msg}")
                 push_telegram(silent_msg)

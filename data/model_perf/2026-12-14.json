@@ -1,22 +1,58 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T02:31:49.421090",
+  "generated_at": "2026-12-14T02:33:44.679040",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
-      "total_decisions": 0,
-      "success": 0,
+      "total_decisions": 19,
+      "success": 19,
       "fail": 0,
       "cancelled": 0,
-      "rated_decisions": 0,
-      "success_rate_pct": 0.0,
-      "decisions": {},
-      "reasons": {},
-      "models": {},
-      "lanes": {},
-      "hourly": {},
-      "model_stats": {},
+      "rated_decisions": 19,
+      "success_rate_pct": 100.0,
+      "decisions": {
+        "candidate_succeeded": 19
+      },
+      "reasons": {
+        "unknown": 19
+      },
+      "models": {
+        "deepseek-ai/deepseek-v4.1-flash": 19
+      },
+      "lanes": {
+        "cron-nested": 19
+      },
+      "hourly": {
+        "00": {
+          "success": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "01": {
+          "success": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "02": {
+          "success": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        }
+      },
+      "model_stats": {
+        "deepseek-ai/deepseek-v4.1-flash": {
+          "success": 19,
+          "fail": 0
+        }
+      },
+      "candidate_provider_breakdown": {
+        "nvidia|candidate_failed": 19,
+        "amd-radeon|candidate_succeeded": 19
+      },
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {
