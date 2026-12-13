@@ -456,13 +456,24 @@
       "recent_rate": 100.0,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T22:30:39.932328",
+      "date": "2026-12-13",
+      "total": 148,
+      "rated": 148,
+      "success": 123,
+      "success_rate": 83.1,
+      "recent_rate": 85.7,
+      "anchored": true,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-13T21:30:40.104949",
+    "ts": "2026-12-13T22:30:39.932328",
     "date": "2026-12-13",
-    "total": 141,
-    "rated": 141,
-    "success": 117
+    "total": 148,
+    "rated": 148,
+    "success": 123
   }
 }
