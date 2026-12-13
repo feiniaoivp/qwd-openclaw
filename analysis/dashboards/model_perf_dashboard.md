@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-13 19:31:51
+更新时间: 2026-12-13 20:30:38
 追踪日期: 2026-12-13
 
 ## 📊 openclaw-2026-12-13.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 124 |
-| 成功 | 102 |
-| 失败 | 22 |
+| 总决策数 | 134 |
+| 成功 | 110 |
+| 失败 | 24 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **82.3%** |
-| 错误事件 | 76 |
+| **成功率** | **82.1%** |
+| 错误事件 | 84 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,16 +21,16 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 906 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 168 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 968 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 176 |
 | amd-direct/DeepSeek-V4-Flash | timeout | 36 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 30 |
 | amd-radeon/GLM-5.3-Flash | timeout | 20 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 14 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 12 |
+| amd-direct/Gemma-4-31B-IT | ? | 12 |
 | deepseek/deepseek-chat | timeout | 9 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 8 |
-| nvidia/nvidia/nemotron-3-ultra-550b-a55b | timeout | 7 |
-| amd-direct/Gemma-4-31B-IT | ? | 7 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -44,7 +44,7 @@
 
 | 原因 | 模型 | 次数 |
 |---|---|---|
-| timeout | DeepSeek-V4-Flash | 11 |
+| timeout | DeepSeek-V4-Flash | 13 |
 | timeout | Gemma-4-31B-IT | 7 |
 | unknown | DeepSeek-V4-Flash | 4 |
 
@@ -52,25 +52,25 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 106 |
-| timeout | 18 |
+| unknown | 114 |
+| timeout | 20 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| deepseek-ai/deepseek-v4.1-flash | 71 | 71 | 0 | 100.0% |
+| deepseek-ai/deepseek-v4.1-flash | 72 | 72 | 0 | 100.0% |
 | GLM-5.3-Flash | 23 | 23 | 0 | 100.0% |
-| DeepSeek-V4-Flash | 15 | 0 | 15 | 0.0% |
-| mistralai/mistral-large-4-1t-a52b | 8 | 8 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 17 | 0 | 17 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 15 | 15 | 0 | 100.0% |
 | Gemma-4-31B-IT | 7 | 0 | 7 | 0.0% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 72 |
-| ? | 51 |
+| cron-nested | 73 |
+| ? | 60 |
 | main | 1 |
 
 ### 按小时趋势
@@ -91,3 +91,5 @@
 | 11:00 | 2 | 0 | 0 | 0 |
 | 16:00 | 2 | 2 | 0 | 0 |
 | 17:00 | 2 | 2 | 0 | 0 |
+| 19:00 | 1 | 0 | 0 | 0 |
+| 20:00 | 7 | 2 | 0 | 0 |
