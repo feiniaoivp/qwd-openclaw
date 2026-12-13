@@ -648,3 +648,36 @@
 - 今日（周一交易日）待办锚点：12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日=今日，15:00 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收。当前凌晨无执行动作。
 - 静默窗口，不推送。
 - 更新时间: 2026-12-14 00:18
+
+## 2026-12-14 00:48 心跳 — 周一凌晨静默窗口，全清
+- automation scratch 清单为空（automations 仅 heartbeat-main 本 job）；无新 error/overdue。
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- 周一交易日待办锚点：12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日=今日，15:00 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收。当前凌晨无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 00:48
+
+## 2026-12-14 01:22 心跳 — 周一凌晨静默窗口，全清
+- automation scratch 清单为空；cron 3 error 均为已处置已知项（watch10 瞬态 SSL EOF 周一 09:00 复跑 / universe-weekly-refresh ce=4 待 12-19 验收 / 特高压周复盘已补跑落盘），0 overdue。
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- 意向文件实测（周一执行前核对）：12-14 文件 5 笔 ARB030_REDUCE 卖单 PENDING（越秀500/汇川200/久立500/科华200/恒生300，signal_date=12-11）；12-11 文件另有 4 笔 030 防御卖单 PENDING（长电/恒力/通富/福耀，12-11 15:46 排队跨周末）。两条通道今日 15:00-15:45 收盘窗口均可消费（往日文件全量纳入 + 当日文件 ARB 白名单 include_today），无重复排队冲突。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 01:22
+
+## 2026-12-14 02:20 心跳 — 周一凌晨静默窗口，全清
+- automation scratch 清单为空；automations 全量扫描除本 job running 外全部 ok，无新 error/overdue。
+- 410 死端点（nvidia deepseek-v4.1-flash）仍未迁出 fallbacks，待用户拍板（改链需 /approve，无人值守不动），01:50 已报，本 tick 不重复推送。
+- 周一交易日待办锚点：12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生 + 12-11 文件 4 笔 030 防御卖单）意向日=今日，15:00-15:45 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收；watch10 09:00 自然复跑。当前凌晨无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 02:20
+
+## 03:20 心跳（2026-12-14）
+- 01:50 挂账复扫：nvidia/deepseek-v4.1-flash 410 死端点仍在 fallback 链（defaults+main 两链），本 run 启动又撞 7/8 次 410 后落到 GLM-5.3-Flash；02:00-03:20 日志 68 条相关记录。迁移待用户 /approve，无人值守未动，无新变化。
+- 其余健康：网关零 crash/重启；cron 仅 3 个已知历史 error（watch10-intraday-push 12-13 09:30 / universe-weekly-refresh ce4 SIGTERM 12-12 / sector-overseas-weekly SSL EOF 12-12，nextRun 均在未来，零逾期）；heartbeat 30m 节奏正常。
+- 更新时间: 2026-12-14 03:20
+
+## 04:18 心跳（2026-12-14）— 落实改进，推送 2 commits
+- **guard 脚本收尾**：12-13 遗留未提交的 cron_noop_guard（job_json/state_json schema 迁移适配）与 data_lake_freshness_guard（16:00→17:45）修复，本轮实测（cron_noop_guard 88 job 零空转嫌疑；cron_health_check 4/4 数据源 OK、0 alerts）后 commit 13d3c0f 推送。
+- **审出并修复新浪韧性补丁 2 bug**（analysis/sector_review/daily_review.py，commit 27f7004）：①proxy 分支 `opener.open(url, timeout=15, headers=HEADERS)` —— OpenerDirector.open 无 headers 参数，TypeError，代理腿从未生效（实测复现 TypeError；改传 Request 后代理通道实测 276 bytes 返回）；②全败兜底走不到：for-else 死分支 + `attempt==2` 条件在 break 正常路径后仍真 → 静默 `return {}`。已重构为 `text is None` 判定，失败可见降级。今日 09:00 watch10 等新浪抓取链路受益。
+- **挂账不变**：nvidia deepseek-v4.1-flash 410 死端点仍在两链 fallback 中烧时间（03:20-04:23 又 147 次），待用户 /approve 迁出，不重复推送。
+- **周一锚点**：12-11 arb 卖单 9 笔（12-14 文件 5 笔 + 12-11 文件 4 笔）15:00-15:45 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收；watch10 09:00 自然复跑。凌晨无执行动作，静默窗口不推送。
+- 更新时间: 2026-12-14 04:18
