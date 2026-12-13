@@ -569,3 +569,82 @@
 - state-bookkeeping ✓（ts 回写 1797029506）/ cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance）。
 - 周六非交易时段，无开盘/收盘链路；静默窗口，不推送。
 - 更新时间: 2026-12-12 06:51
+
+## 2026-12-12 14:5x 心跳 — 周六非交易时段，全清
+- 周六非交易时段，无开盘/收盘链路；cron-health 无新 error、无 overdue；12-11 收盘链全绿，12-12 周报/dsr_audit 已生成。
+- 12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-12 14:5x
+
+## 2026-12-12 16:48 心跳 — 周六非交易时段，全清
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- 周六非交易时段，无开盘/收盘链路；12-11 收盘链全绿；12-11 arb 排队卖单意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-12 16:48
+
+## 2026-12-13 13:08 心跳 — 周日非交易时段，全清
+- cron-health-check ✓（exit 0，7 job 0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- portfolio-sim-daily 12-11 15:45 自然 run ok ce=0 → 现金桶解耦验证点通过销案。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 13:08
+
+## 2026-12-13 14:10 心跳 — 周日非交易时段，全清
+- automations 全量扫描：除 watch10-intraday-push（lastRun 12-11 14:50，Sina SSL EOF 已知瞬态签名，周一自然复跑清零）外全 ok；overdue 0。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 模型兜底链 10:54 重排后按周观察（model-perf-weekly-review 已建，周日 20:00 首排），本 tick 不涉及。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 14:10
+
+## 2026-12-13 15:20 心跳 — 周日非交易时段，全清
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 15:20
+## 2026-12-13 20:48 心跳 — 周日非交易时段，全清
+- cron 0 error 0 overdue；model-perf-weekly-review 20:00 首次自然 run ok（产物已落盘，下排 12-20）。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 20:48
+
+
+## 2026-12-13 21:48 心跳 — 周日非交易时段，全清
+- automation scratch 清单为空（null）；20:48 上一 tick 后无新 error/overdue/新事项。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 21:48
+
+## 2026-12-13 22:18 心跳 — 周日非交易时段，无新事项
+- automation scratch 清单为空（null）。
+- cron 88 job / 3 error 全为已处置或瞬态：①watch10-intraday-push ce=1（12-11 14:50 新浪 SSL EOF，周一 09:00 自然复跑）；②universe-weekly-refresh ce=4（12-12 SIGTERM；脚本 STEP_TIMEOUTS 预算补丁 + 12-12 20:11 手工刷新 universe_core/l1 已落数据，验证点 12-19）；③sector-overseas-weekly-review ce=1（12-12 新浪 SSL EOF；weekly_2026-12-11.md 已于 12-13 08:30 补跑落盘）。
+- 网络 TG=302 正常，0 overdue；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+
+## 2026-12-13 22:48 心跳 — 周日非交易时段，全清
+- automation scratch 清单为空（null）；22:18 上一 tick 后无新 error/overdue/新事项。
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK，baostock 会话已登录）。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 22:48
+
+## 2026-12-13 23:18 心跳 — 周日非交易时段，全清
+- automation scratch 清单为空；cron-health-check 23:22 复核 ✓（exit 0，0 alerts，抽样 job 全 healthy，4/4 数据源 OK，baostock 会话已登录）。
+- model-perf-sentry 22:30 tick：综合成功率 83.1%（148 决策），失败集中于 DeepSeek-V4-Flash/Gemma（provider 端不可用），告警未触发；3 项 fallback 取舍仍待拍板。
+- 周日非交易时段，无开盘/收盘链路；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 23:18
+
+## 2026-12-13 23:48 心跳 — 周日非交易时段，全清
+- automation scratch 清单为空；88 job / 0 overdue，3 个 error 均为已处置已知项（watch10 瞬态 / universe-weekly-refresh ce=4 待 12-19 验收 / sector 周复盘已补跑）。
+- 近 40 分钟 8 个 job 全 ok（sentry 23:28/23:30、guards、rsshub 等）；TG 302；cron-health 0 alerts。
+- 周日非交易时段；12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日 = 12-14（周一），今日无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-13 23:48
+
+## 2026-12-14 00:18 心跳 — 周一凌晨静默窗口，全清
+- automation scratch 清单为空（automations 仅 heartbeat-main 本 job，无其他 job）；无新 error/overdue。
+- cron-health-check ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK：sina_realtime/sina_daily/baostock/akshare_finance，baostock 会话已登录）。
+- 日志抽查：除已知 nvidia v4.1-flash 410 timeout 链（00:20 仍在复现，待用户拍板迁移 fallbacks）外无新异常；本 tick 一次 sqlite3 state 目录探测被 OpenClaw 沙箱拒绝，属探测方式不当，非系统故障。
+- 今日（周一交易日）待办锚点：12-11 arb 排队卖单（越秀/汇川/久立/科华/恒生）意向日=今日，15:00 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收。当前凌晨无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 00:18
