@@ -1,0 +1,29 @@
+{
+  "date": "2026-12-14",
+  "provider": "amd-direct",
+  "generated_at": "2026-12-14T00:30:38.028889",
+  "stats": [
+    {
+      "log_file": "openclaw-2026-12-14.log",
+      "total_decisions": 0,
+      "success": 0,
+      "fail": 0,
+      "cancelled": 0,
+      "rated_decisions": 0,
+      "success_rate_pct": 0.0,
+      "decisions": {},
+      "reasons": {},
+      "models": {},
+      "lanes": {},
+      "hourly": {},
+      "model_stats": {},
+      "recent_errors": [],
+      "error_count": 0,
+      "upstream_failures": {
+        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 38
+      },
+      "transport_failures": {},
+      "fail_reason_model": {}
+    }
+  ]
+}
