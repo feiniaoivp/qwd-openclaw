@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-13 13:30:39
+更新时间: 2026-12-13 16:30:42
 追踪日期: 2026-12-13
 
 ## 📊 openclaw-2026-12-13.log
@@ -21,11 +21,11 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 656 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 84 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 779 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 127 |
 | amd-direct/DeepSeek-V4-Flash | timeout | 36 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 30 |
-| amd-radeon/GLM-5.3-Flash | timeout | 19 |
+| amd-radeon/GLM-5.3-Flash | timeout | 20 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 12 |
 | deepseek/deepseek-chat | timeout | 9 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 8 |
