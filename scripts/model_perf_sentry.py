@@ -501,6 +501,9 @@ def main():
     # 不依赖任何缺字段的旧条目，且分母天然连续无重叠。
     state = load_state()
     hist = state.setdefault("history", [])
+    # 2026-12-13 修复：原代码引用未定义的 last_alert → NameError，
+    # 导致每次运行都在落盘后崩溃（告警判定与 consecutive_low 状态写入全部被执行前打断）。
+    last_alert = state.get("last_alert")
     now = datetime.now()
 
     anchor = state.get("window_anchor")
@@ -550,9 +553,17 @@ def main():
     })
     state["history"] = hist[-100:]
 
-    # 同一小时内只告警一次（避免每小时刷屏）
-    last_alert = state.get("last_alert") or ""
-    alert_recently = False
+    # 2026-12-13 新增：静默检测
+    # 如果当前 tick 零样本，且历史记录显示之前有流量，则触发警告
+    # 理由：防止「因为没流量而显得成功率很高」的统计假象
+    if total_all == 0 and len(hist) > 0:
+        prev = hist[-1]
+        if prev.get("total", 0) > 0:
+            silent_msg = (f"⚠️ [{TARGET_PROVIDER}] 流量静默告警：本次 tick 零样本，"
+                          f"但前次记录有 {prev['total']} 次调用。链路可能已停摆。")
+            print(f"🚨 {silent_msg}")
+            push_telegram(silent_msg)
+            # 注意：静默告警不增加 consecutive_low，以免干扰成功率逻辑
     if last_alert:
         try:
             alert_recently = (now - datetime.fromisoformat(last_alert)).total_seconds() < 3600
