@@ -72,10 +72,16 @@ def _parse_log_line(line: str) -> dict | None:
             sub = {}
     else:
         sub = sub_raw if isinstance(sub_raw, dict) else {}
+    raw_msg = ""
+    if isinstance(evt_raw, str):
+        raw_msg = evt_raw
+    elif isinstance(d.get("message"), str):
+        raw_msg = d["message"]
     return {
         "time": d.get("time", ""),
         "subsystem": sub.get("subsystem", ""),
         "event": evt,
+        "raw_msg": raw_msg,
     }
 
 
@@ -88,10 +94,15 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     hourly = defaultdict(lambda: {"success": 0, "fail": 0, "cancelled": 0, "other": 0})
     model_stats = defaultdict(lambda: {"success": 0, "fail": 0})
     errors = []
+    transport_fails = Counter()
 
     with open(log_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
-            if TARGET_PROVIDER not in line:
+            # 注意：transport 行（[model-fetch] error）的 provider= 是内嵌字符串，
+            # 不能靠 "amd-direct" 子串预筛——从别的 provider 失败切到 amd-direct 的
+            # 那一次请求会整行不含目标 provider，等于漏账。这里只做廉价预筛：
+            # 决策行必须含 TARGET_PROVIDER；transport 行按 subsystem 关键字放行。
+            if TARGET_PROVIDER not in line and "model-fetch" not in line:
                 continue
             rec = _parse_log_line(line)
             if rec is None:
@@ -151,7 +162,8 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                     hourly[hour]["other"] += 1
 
             # provider-error 事件：provider == amd-direct
-            elif rec.get("subsystem", "").startswith("provider"):
+            # provider-error 事件：provider == amd-direct
+            elif rec.get("subsystem", "").startswith("provider-error"):
                 ne = evt.get("nativeError", {}) if isinstance(evt, dict) else {}
                 if ne.get("provider") == TARGET_PROVIDER:
                     errors.append({
@@ -161,6 +173,29 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                         "error": ne.get("name", "?"),
                         "cause": ne.get("causeName", "?"),
                     })
+
+            # transport 层失败（2026-12-13 新增）：provider-transport-fetch 的
+            # [model-fetch] error 行带 causeCode（ECONNRESET / UND_ERR_SOCKET 等），
+            # 这是「连接被掐/断开」的 transport 失败；与 elapsedMs≈5000 的
+            # 真 timeout（上游 5s 无首包）是两类根因，旧版只按 failoverReason
+            # 全部记成 timeout，导致诊断方向跑偏（12-13 实测：amd 侧 76 条
+            # amd-direct 失败里 74 条断连、仅 2 条真 timeout）。
+            elif rec.get("subsystem", "").startswith("provider-transport"):
+                m = evt if isinstance(evt, str) else ""
+                if not m:
+                    # subsystem 行把正文放在 "1" 字段字符串里
+                    d0 = _parse_log_line(line) or {}
+                    m = str(d0.get("raw_msg", ""))
+                if "[model-fetch]" in m and " error " in m:
+                    kv = {}
+                    for tok in m.split():
+                        if "=" in tok:
+                            k, _, v = tok.partition("=")
+                            kv.setdefault(k, v)
+                    if kv.get("provider") == TARGET_PROVIDER:
+                        transport_fails[
+                            f"{kv.get('model','?')}|{kv.get('causeCode') or kv.get('causeName') or '?'}"
+                        ] += 1
 
     total = sum(decisions.values())
     success = decisions.get("candidate_succeeded", 0)
@@ -206,6 +241,7 @@ def parse_amd_direct_stats(log_path: str) -> dict:
         "recent_errors": errors[-20:],
         "error_count": len(errors),
         "upstream_failures": dict(upstream_fail.most_common(10)),
+        "transport_failures": dict(transport_fails.most_common(10)),
     }
 
 
@@ -281,6 +317,19 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
                 lines.append(f"| {pm} | {why} | {c} |")
         else:
             lines.append("（无上游失败）")
+        lines += [
+            f"",
+            f"### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）",
+            f"",
+        ]
+        if stats.get("transport_failures"):
+            lines.append("| model | causeCode | 次数 |")
+            lines.append("|---|---|---|")
+            for k, c in stats["transport_failures"].items():
+                mm, _, why = k.partition("|")
+                lines.append(f"| {mm} | {why} | {c} |")
+        else:
+            lines.append("（无 transport 失败）")
         lines += [
             f"",
             f"### 失败原因分布",
