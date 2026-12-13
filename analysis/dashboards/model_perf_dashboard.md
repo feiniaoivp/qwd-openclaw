@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-13 11:32:01
+更新时间: 2026-12-13 12:32:59
 追踪日期: 2026-12-13
 
 ## 📊 openclaw-2026-12-13.log
@@ -14,19 +14,22 @@
 | **成功率** | **84.5%** |
 | 错误事件 | 65 |
 
-### 上游真实失败（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
+### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
+
+> ⚠️ 本表为**当日原始日志累计值**：同一故障每小时 tick 都会重新扫整份日志，
+> 数字不随小时重置，请勿当作「当前仍在持续」。判断当前状态看下方 hourly 趋势与本次 tick 增量。
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 568 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 618 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 49 |
 | amd-direct/DeepSeek-V4-Flash | timeout | 36 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 35 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 30 |
-| amd-radeon/GLM-5.3-Flash | timeout | 18 |
+| amd-radeon/GLM-5.3-Flash | timeout | 19 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 12 |
+| deepseek/deepseek-chat | timeout | 9 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 8 |
 | nvidia/nvidia/nemotron-3-ultra-550b-a55b | timeout | 7 |
-| deepseek/deepseek-chat | timeout | 6 |
 | amd-radeon/DeepSeek-V4-Flash | rate_limit | 3 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
@@ -37,13 +40,20 @@
 | DeepSeek-V4-Flash | UND_ERR_SOCKET | 17 |
 | Gemma-4-31B-IT | ECONNRESET | 6 |
 
+### 失败明细（原因 × 模型，fallback 决策侧）
+
+| 原因 | 模型 | 次数 |
+|---|---|---|
+| timeout | DeepSeek-V4-Flash | 9 |
+| timeout | Gemma-4-31B-IT | 6 |
+| unknown | DeepSeek-V4-Flash | 3 |
+
 ### 失败原因分布
 
 | 原因 | 次数 |
 |---|---|
-| ? | 98 |
+| unknown | 101 |
 | timeout | 15 |
-| unknown | 3 |
 
 ### 模型调用分布
 

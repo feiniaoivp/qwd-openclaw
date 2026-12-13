@@ -95,6 +95,8 @@ def parse_amd_direct_stats(log_path: str) -> dict:
     model_stats = defaultdict(lambda: {"success": 0, "fail": 0})
     errors = []
     transport_fails = Counter()
+    # 2026-12-13 新增：按「原因 × 模型」拆失败，解决 failure reason 全是 "?" 的盲区
+    fail_reason_model = Counter()
 
     with open(log_path, "r", encoding="utf-8", errors="replace") as f:
         for line in f:
@@ -132,7 +134,16 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                     model = evt.get("candidateModel") or evt.get("requestedModel", "?")
                 else:
                     model = evt.get("requestedModel") or evt.get("candidateModel", "?")
-                reason = evt.get("reason") or "?"
+                # 2026-12-13：日志里 candidate_failed 常常不带 reason 字段（只有 code，
+                # 如 output-rejected）。旧版回落成 "?"，导致失败原因分布整片未知；
+                # 现在回落 code 并标注来源缺失，并对 code==output-rejected 但无 reason
+                # 的记成 output-rejected (no reason given)，避免误判为 timeout。
+                if evt.get("reason"):
+                    reason = evt["reason"]
+                elif evt.get("code"):
+                    reason = str(evt["code"]) + (" (no reason)" if dec == "candidate_failed" else "")
+                else:
+                    reason = "unknown"
                 lane = evt.get("lane", "?")
                 ts = rec.get("time", "")
                 hour = ts[11:13] if len(ts) >= 13 else "??"
@@ -148,6 +159,7 @@ def parse_amd_direct_stats(log_path: str) -> dict:
                 elif dec == "candidate_failed":
                     hourly[hour]["fail"] += 1
                     model_stats[model]["fail"] += 1
+                    fail_reason_model[f"{reason}|{model}"] += 1
                     errors.append({
                         "time": ts,
                         "model": model,
@@ -242,6 +254,7 @@ def parse_amd_direct_stats(log_path: str) -> dict:
         "error_count": len(errors),
         "upstream_failures": dict(upstream_fail.most_common(10)),
         "transport_failures": dict(transport_fails.most_common(10)),
+        "fail_reason_model": dict(fail_reason_model.most_common(10)),
     }
 
 
@@ -306,7 +319,10 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
             f"| **成功率** | **{stats['success_rate_pct']}%** |",
             f"| 错误事件 | {stats['error_count']} |",
             f"",
-            f"### 上游真实失败（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）",
+            f"### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）",
+            f"",
+            f"> ⚠️ 本表为**当日原始日志累计值**：同一故障每小时 tick 都会重新扫整份日志，",
+            f"> 数字不随小时重置，请勿当作「当前仍在持续」。判断当前状态看下方 hourly 趋势与本次 tick 增量。",
             f"",
         ]
         if stats.get("upstream_failures"):
@@ -330,6 +346,19 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
                 lines.append(f"| {mm} | {why} | {c} |")
         else:
             lines.append("（无 transport 失败）")
+        lines += [
+            f"",
+            f"### 失败明细（原因 × 模型，fallback 决策侧）",
+            f"",
+        ]
+        if stats.get("fail_reason_model"):
+            lines.append("| 原因 | 模型 | 次数 |")
+            lines.append("|---|---|---|")
+            for k, c in stats["fail_reason_model"].items():
+                why, _, mm = k.partition("|")
+                lines.append(f"| {why} | {mm} | {c} |")
+        else:
+            lines.append("（无失败明细）")
         lines += [
             f"",
             f"### 失败原因分布",
@@ -422,6 +451,7 @@ def main():
         if os.path.exists(log_path):
             mstats = {}
             mcount = {}
+            frm2 = Counter()
             with open(log_path, "r", encoding="utf-8", errors="replace") as f:
                 for line in f:
                     if TARGET_PROVIDER not in line:
@@ -446,8 +476,13 @@ def main():
                         mstats.setdefault(mname, {"success": 0, "fail": 0})["success"] += 1
                     elif dec == "candidate_failed":
                         mstats.setdefault(mname, {"success": 0, "fail": 0})["fail"] += 1
+                        _why = evt.get("reason") or str(evt.get("code") or "unknown")
+                        if not evt.get("reason") and evt.get("code"):
+                            _why += " (no reason)"
+                        frm2[f"{_why}|{mname}"] += 1
             st_["models"] = dict(sorted(mcount.items(), key=lambda x: -x[1])[:10])
             st_["model_stats"] = {k: dict(v) for k, v in mstats.items()}
+            st_["fail_reason_model"] = dict(frm2.most_common(10))
 
     generate_dashboard(all_stats, date_str)
 
