@@ -258,13 +258,68 @@
       "recent_rate": 87.5,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T10:30:37.912581",
+      "date": "2026-12-13",
+      "total": 110,
+      "rated": 110,
+      "success": 93,
+      "success_rate": 84.5,
+      "recent_rate": 88.9,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T10:32:55.097810",
+      "date": "2026-12-13",
+      "total": 111,
+      "rated": 111,
+      "success": 94,
+      "success_rate": 84.7,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T10:33:15.565741",
+      "date": "2026-12-13",
+      "total": 111,
+      "rated": 111,
+      "success": 94,
+      "success_rate": 84.7,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T10:33:36.923401",
+      "date": "2026-12-13",
+      "total": 111,
+      "rated": 111,
+      "success": 94,
+      "success_rate": 84.7,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T11:32:01.263531",
+      "date": "2026-12-13",
+      "total": 116,
+      "rated": 116,
+      "success": 98,
+      "success_rate": 84.5,
+      "recent_rate": 83.3,
+      "anchored": true,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-13T09:30:37.655976",
+    "ts": "2026-12-13T11:32:01.263531",
     "date": "2026-12-13",
-    "total": 101,
-    "rated": 101,
-    "success": 85
+    "total": 116,
+    "rated": 116,
+    "success": 98
   }
 }

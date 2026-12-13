@@ -1,57 +1,66 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-13 09:30:37
+更新时间: 2026-12-13 11:32:01
 追踪日期: 2026-12-13
 
 ## 📊 openclaw-2026-12-13.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 101 |
-| 成功 | 85 |
-| 失败 | 16 |
+| 总决策数 | 116 |
+| 成功 | 98 |
+| 失败 | 18 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **84.2%** |
-| 错误事件 | 61 |
+| **成功率** | **84.5%** |
+| 错误事件 | 65 |
 
 ### 上游真实失败（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 464 |
-| amd-direct/DeepSeek-V4-Flash | timeout | 34 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 568 |
+| amd-direct/DeepSeek-V4-Flash | timeout | 36 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 35 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 30 |
-| amd-radeon/GLM-5.3-Flash | timeout | 4 |
-| nvidia/z-ai/glm-5.3-flash | timeout | 4 |
+| amd-radeon/GLM-5.3-Flash | timeout | 18 |
+| amd-radeon/DeepSeek-V4.1-Flash | timeout | 12 |
+| nvidia/z-ai/glm-5.3-flash | timeout | 8 |
+| nvidia/nvidia/nemotron-3-ultra-550b-a55b | timeout | 7 |
+| deepseek/deepseek-chat | timeout | 6 |
 | amd-radeon/DeepSeek-V4-Flash | rate_limit | 3 |
-| amd-radeon/DeepSeek-V4-Flash | ? | 3 |
-| amd-direct/Gemma-4-31B-IT | context_overflow | 1 |
-| nvidia-2/nemotron-3.5-lightning-30b-a3b | model_not_found | 1 |
-| nvidia-2/nemotron-3.5-super-vl-120b-a12b | model_not_found | 1 |
+
+### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
+
+| model | causeCode | 次数 |
+|---|---|---|
+| DeepSeek-V4-Flash | ECONNRESET | 23 |
+| DeepSeek-V4-Flash | UND_ERR_SOCKET | 17 |
+| Gemma-4-31B-IT | ECONNRESET | 6 |
 
 ### 失败原因分布
 
 | 原因 | 次数 |
 |---|---|
-| ? | 85 |
-| timeout | 14 |
-| unknown | 2 |
+| ? | 98 |
+| timeout | 15 |
+| unknown | 3 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| deepseek-ai/deepseek-v4.1-flash | 64 | 64 | 0 | 100.0% |
-| GLM-5.3-Flash | 21 | 21 | 0 | 100.0% |
-| DeepSeek-V4-Flash | 10 | 0 | 10 | 0.0% |
+| deepseek-ai/deepseek-v4.1-flash | 71 | 71 | 0 | 100.0% |
+| GLM-5.3-Flash | 23 | 23 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 12 | 0 | 12 | 0.0% |
 | Gemma-4-31B-IT | 6 | 0 | 6 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 4 | 4 | 0 | 100.0% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 65 |
-| ? | 35 |
+| cron-nested | 72 |
+| ? | 43 |
 | main | 1 |
 
 ### 按小时趋势
@@ -67,4 +76,6 @@
 | 06:00 | 18 | 9 | 0 | 0 |
 | 07:00 | 11 | 1 | 0 | 0 |
 | 08:00 | 8 | 1 | 0 | 0 |
-| 09:00 | 4 | 0 | 0 | 0 |
+| 09:00 | 9 | 1 | 0 | 0 |
+| 10:00 | 6 | 1 | 0 | 0 |
+| 11:00 | 2 | 0 | 0 | 0 |
