@@ -54,6 +54,7 @@ CORE_STOCKS = _load_core_stocks()
 
 REVIEW_DIR = Path("analysis/sector_review/daily")
 SINA_URL = "https://hq.sinajs.cn/list="
+PROXY = "http://127.0.0.1:7890"
 HEADERS = {
     "Referer": "https://finance.sina.com.cn",
     "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36",
@@ -61,15 +62,37 @@ HEADERS = {
 
 
 def fetch_quotes(stocks: list[dict]) -> dict:
-    """批量抓取新浪实时行情。返回 {code: {price, open, prev_close, high, low, vol, amount, date}}"""
+    """批量抓取新浪实时行情。返回 {code: {price, open, prev_close, high, low, vol, amount, date}}
+
+    2026-12-13 网络韧性增强：新浪 TLS 潮汐窗（SSL EOF）本机无真正直连、直连/代理同灭
+    （AGENTS.md 定性）。单次 urlopen 在潮汐窗内必失败导致整个 cron error。
+    改为直连→7890 代理交替重试 3 轮，超时显式（网络超时铁律），失败可见降级。
+    """
     symbols = [f"{s['mkt']}{s['code']}" for s in stocks]
     url = SINA_URL + ",".join(symbols)
     req = Request(url, headers=HEADERS)
-    try:
-        with urlopen(req, timeout=15) as resp:
-            text = resp.read().decode("gbk", errors="ignore")
-    except Exception as e:
-        print(f"[ERROR] 新浪行情抓取失败: {e}")
+    import urllib.request as _ur
+    text = None
+    last_err = None
+    for attempt in range(3):
+        use_proxy = attempt == 1  # 0,2 直连; 1 走 7890 代理
+        try:
+            if use_proxy:
+                proxy_handler = _ur.ProxyHandler({"http": PROXY, "https": PROXY})
+                op = _ur.build_opener(proxy_handler)
+                # OpenerDirector.open 不接受 headers kwarg，须传完整 Request
+                with op.open(req, timeout=15) as resp:
+                    text = resp.read().decode("gbk", errors="ignore")
+            else:
+                with urlopen(req, timeout=15) as resp:
+                    text = resp.read().decode("gbk", errors="ignore")
+            break
+        except Exception as e:
+            last_err = e
+            print(f"[WARN] 新浪行情抓取失败(attempt {attempt + 1}, proxy={use_proxy}): {e}")
+    if text is None:
+        # 3 次均未取到数据（含成功 break 前置条件不成立），可见降级
+        print(f"[ERROR] 新浪行情抓取失败(直连+代理共 3 次均败): {last_err}")
         return {}
 
     out = {}
