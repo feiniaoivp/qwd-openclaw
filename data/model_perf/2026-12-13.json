@@ -1,33 +1,33 @@
 {
   "date": "2026-12-13",
   "provider": "amd-direct",
-  "generated_at": "2026-12-13T20:30:38.819649",
+  "generated_at": "2026-12-13T21:30:40.074263",
   "stats": [
     {
       "log_file": "openclaw-2026-12-13.log",
-      "total_decisions": 134,
-      "success": 110,
+      "total_decisions": 141,
+      "success": 117,
       "fail": 24,
       "cancelled": 0,
-      "rated_decisions": 134,
-      "success_rate_pct": 82.1,
+      "rated_decisions": 141,
+      "success_rate_pct": 83.0,
       "decisions": {
-        "candidate_succeeded": 110,
+        "candidate_succeeded": 117,
         "candidate_failed": 24
       },
       "reasons": {
-        "unknown": 114,
+        "unknown": 121,
         "timeout": 20
       },
       "models": {
-        "deepseek-ai/deepseek-v4.1-flash": 72,
+        "deepseek-ai/deepseek-v4.1-flash": 79,
         "GLM-5.3-Flash": 23,
         "DeepSeek-V4-Flash": 17,
         "mistralai/mistral-large-4-1t-a52b": 15,
         "Gemma-4-31B-IT": 7
       },
       "lanes": {
-        "cron-nested": 73,
+        "cron-nested": 80,
         "?": 60,
         "main": 1
       },
@@ -123,15 +123,21 @@
           "other": 0
         },
         "20": {
-          "success": 7,
+          "success": 10,
           "fail": 2,
+          "cancelled": 0,
+          "other": 0
+        },
+        "21": {
+          "success": 4,
+          "fail": 0,
           "cancelled": 0,
           "other": 0
         }
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 72,
+          "success": 79,
           "fail": 0
         },
         "DeepSeek-V4-Flash": {
@@ -302,12 +308,12 @@
       ],
       "error_count": 84,
       "upstream_failures": {
-        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 968,
-        "amd-radeon/GLM-5.3-Flash|rate_limit": 176,
+        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 1011,
+        "amd-radeon/GLM-5.3-Flash|rate_limit": 183,
         "amd-direct/DeepSeek-V4-Flash|timeout": 36,
         "amd-radeon/DeepSeek-V4-Flash|timeout": 30,
+        "amd-radeon/DeepSeek-V4.1-Flash|rate_limit": 21,
         "amd-radeon/GLM-5.3-Flash|timeout": 20,
-        "amd-radeon/DeepSeek-V4.1-Flash|rate_limit": 14,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 12,
         "amd-direct/Gemma-4-31B-IT|?": 12,
         "deepseek/deepseek-chat|timeout": 9,
