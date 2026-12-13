@@ -681,3 +681,17 @@
 - **挂账不变**：nvidia deepseek-v4.1-flash 410 死端点仍在两链 fallback 中烧时间（03:20-04:23 又 147 次），待用户 /approve 迁出，不重复推送。
 - **周一锚点**：12-11 arb 卖单 9 笔（12-14 文件 5 笔 + 12-11 文件 4 笔）15:00-15:45 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收；watch10 09:00 自然复跑。凌晨无执行动作，静默窗口不推送。
 - 更新时间: 2026-12-14 04:18
+
+## 04:48 心跳（2026-12-14）— 周一凌晨静默窗口，全清
+- automation scratch 清单为空（pendingNotes 无挂账）；cron-health-check 复跑 ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK，baostock 会话已登录）。
+- cron 扫描：3 error 均为已处置已知历史项（watch10 瞬态周一 09:00 复跑 / universe-weekly-refresh ce4 待 12-19 验收 / 特高压周复盘已补跑落盘），nextRun 均在未来，0 overdue。
+- 意向文件复核：12-14 文件 5 笔 ARB030_REDUCE PENDING（越秀500/汇川200/久立500/科华200/恒生300，signal_date=12-11）+ 12-11 文件 4 笔 030 防御卖单 PENDING，今日 15:00-15:45 收盘窗口消费；当前凌晨无执行动作。
+- nvidia 410 死端点挂账不变，不重复推送。静默窗口不推送。
+- 更新时间: 2026-12-14 04:48
+
+## 05:18 心跳（2026-12-14）— 周一凌晨静默窗口，全清
+- automation scratch 清单为空；cron-health-check 复跑 ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK，baostock 会话已登录）。
+- 意向文件复核：12-14 文件 5 笔 ARB030_REDUCE PENDING（越秀500/汇川200/久立500/科华200/恒生300）+ 12-11 文件 4 笔 030 防御卖单 PENDING，今日 15:00-15:45 收盘窗口消费，与既有锚点一致。
+- 已知历史项不变：nvidia 410 死端点待用户拍板、watch10 09:00 复跑、universe-weekly-refresh ce=4 待 12-19 验收；凌晨无执行动作。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 05:18

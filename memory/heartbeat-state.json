@@ -1,6 +1,6 @@
 {
   "lastChecks": {
-    "heartbeat": 1797193223,
+    "heartbeat": 1797196980.13012,
     "security_audit": 1789954238,
     "cron_pipeline_audit": 1790553000,
     "tg_transport_audit": 1789614041,
@@ -24,7 +24,7 @@
     "proactivity-review": 1796159956,
     "self-improving-scan": 1795431719,
     "state-bookkeeping": 1797189795.648118,
-    "heartbeatIso": "2026-12-14T03:20+08:00",
+    "heartbeatIso": "2026-12-14T05:18+08:00",
     "proactivity": "2026-11-21 18:39",
     "self-improving": "2026-11-21 18:39",
     "blogwatcher_feed_repair": 1795868648,
@@ -89,7 +89,8 @@
     "heartbeat_20261213_2218": 1797171907.5349052,
     "heartbeat_20261214_0048": 1797180814.266308,
     "heartbeat_20261214_0122": 1797182774.7093399,
-    "heartbeat_20261214_0320": 1797189795.648118
+    "heartbeat_20261214_0320": 1797189795.648118,
+    "heartbeat_20261214_0448": 1797195140.722547
   },
   "notes": {
     "auction_signal_push_error": {
@@ -377,9 +378,9 @@
       "detail": "portfolio-sim-daily(b954c808) 12-06 15:00 run exit1，equity_guard H1 cash bucket 解耦 000708 中信特钢 (cash-本金)-total_pl=-11917.44 超 50 容差；20:53 已改链 sim→guard→tier_settle→sync_stops 并手动全链 exit0。验证点 12-07 15:45 自然 run 清零。12-07 00:18 心跳复确：ce 仍=1（自然 run 未到期），TG 302 正常，0 overdue。"
     }
   },
-  "lastCheckIso": "2026-12-14T03:20+08:00",
+  "lastCheckIso": "2026-12-14T04:48+08:00",
   "pendingNotes": {},
-  "updatedAt": 1797189795.648118,
+  "updatedAt": 1797195140.722548,
   "history": [
     {
       "t": 1794244338,
@@ -691,6 +692,11 @@
   ],
   "heartbeatIso": "2026-12-13T10:56+08:00",
   "recentResults": [
+    {
+      "ts": 1797196680000,
+      "result": "no_change",
+      "note": "12-14 05:18 heartbeat: 周一凌晨静默窗口全清。cron-health-check exit0（4/4 数据源 OK、0 alerts、0 missing）；12-14 文件 5 笔 ARB030_REDUCE PENDING + 12-11 文件 4 笔防御卖单 PENDING，今日 15:00-15:45 消费；nvidia 410 挂账不变。静默不推送。"
+    },
     {
       "ts": 1797193453388,
       "result": "done",
