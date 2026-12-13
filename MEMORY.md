@@ -354,3 +354,15 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
 *   **静默天数**：投资类语料自 10-06 后连续 **66 日静默**（含 10-31~11-29 门禁停摆期）。
 *   **归档**：`wiki/sources/investment-philosophy-2026-12-11.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
+
+### 2026-12-12~14 模型链深究 + cron re-pin（永久记忆，法证定案）
+*   **🔴 nvidia v4.1-flash 超时归因纠偏（12-14 05:50 法证）**：nvidia/deepseek-v4.1-flash 累计 1389 次 timeout **不是来自 fallback 链**（链 12-13 20:16 早已清空 nvidia），而是 **18 个 cron job 的 payload.model 被 pin 成 nvidia/deepseek-ai/deepseek-v4.1-flash**——日志 `isPrimary:true, requestedModel:nvidia/...` 是铁证。这些 job 每次先吃一次 nvidia 超时再被链首 GLM-5.3-Flash 兜住 → lastStatus ok 但纯浪费 timeout。**教训：上游失败归因前必须先区分「请求入口」——fallback 链 vs 被 pin 的 cron 直接请求；per-request requestedModel 归因会掩盖 cron 层直接 pin 的噪声。**
+*   **🔴 nvidia v4.1-flash = 410 Gone（已退役），非繁忙（12-14 05:58 补录）**：两天失败 status/code 全 410（例外 4×408），管线标 reason=timeout 是误导。**教训：管线标 reason 不等于真相，要读原始 status/code；退役模型永久移除，不按「繁忙」重试。**
+*   **🔴 逐日候选级成功率必须逐日看（12-14）**：model_stats 的跨天混合会骗人——nvidia v4.1-flash「12-13 0%、12-14 0%」确证死亡、GLM-5.3-Flash「12-13 17%（限流风暴）、12-14 100%」是救场主力、DeepSeek-V4-Flash 85-90% 可靠。用户 12-12 原判断「GLM/DeepSeek-V4-Flash 下线」被跨天混合数据误导，12-14 逐日拆开后纠正为「不下线」。**规约：跨天模型健康度判定禁止用累计混合，必须逐日拆分看趋势/风暴。**
+*   **🔴 GLM-5.3-Flash 17% 风暴 = 12-13 早间 config 手术自伤，已闭合**：output-rejected 183 条集中 05:27–10:11，同期 config 备份密集（移 idnormalizer/nvidia2-mirror/chain-reorder），10:55 定型后 12-14 转 100%（41/0）。**教训：config 手术窗内的模型失败不可当模型本身健康度，先排除「自伤」再归因上游。**
+*   **🔴 主链重复位 = 可靠模型缺失（12-14 遗留待 /approve）**：主链 #2+#5 都是 amd-radeon/DeepSeek-V4.1-Flash（仅 5% 可靠，35×429 rate_limit），而 85-94% 可靠的 DeepSeek-V4-Flash 不在主链。链变更需显式批准，已列入待办。
+*   **mistral-large-4-1t-a52b = 死模型（12-14）**：0%（format 错误），未 pin 在任何 cron 仅链历史，无需动。
+*   **re-pin 持久性（12-14 验证）**：全仓无脚本改 cron payload.model；mirror-provider-models 只加 provider 定义不碰链/不 cron 化。
+*   **Gemma fallback 后置（12-12 用户拍板）**：Gemma-4-31B-IT 在 amd-direct 100% timeout → openclaw.json 三处把 Gemma 从最前 fallback 移到末尾（defaults.primary/utilityModel/main.fallbacks），备份 backups/config/openclaw.json.bak.20261212-pre-gemma-demote；热重载即生效（gateway watch 配置文件，无需重启）。
+*   **universe-weekly-refresh 间歇性挂死根治（12-12）**：akshare index_stock_cons_csindex 拉 000852 时 >120s 挂死（中证官网网络不稳 + 无单步超时保护）。修复 analysis/universe_weekly_refresh.py 加单步超时。
+*   **备份**：backups/openclaw.json.bak-20261214-054642-prerepin + backups/cron/cron-store-20261214-054642.sqlite（18 cron re-pin 前）。
