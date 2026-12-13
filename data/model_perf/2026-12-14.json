@@ -1,27 +1,29 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T04:30:37.569310",
+  "generated_at": "2026-12-14T05:30:37.837938",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
-      "total_decisions": 33,
-      "success": 33,
+      "total_decisions": 43,
+      "success": 43,
       "fail": 0,
       "cancelled": 0,
-      "rated_decisions": 33,
+      "rated_decisions": 43,
       "success_rate_pct": 100.0,
       "decisions": {
-        "candidate_succeeded": 33
+        "candidate_succeeded": 43
       },
       "reasons": {
-        "unknown": 33
+        "unknown": 43
       },
       "models": {
-        "deepseek-ai/deepseek-v4.1-flash": 33
+        "deepseek-ai/deepseek-v4.1-flash": 39,
+        "mistralai/mistral-large-4-1t-a52b": 4
       },
       "lanes": {
-        "cron-nested": 33
+        "cron-nested": 39,
+        "?": 4
       },
       "hourly": {
         "00": {
@@ -49,7 +51,13 @@
           "other": 0
         },
         "04": {
-          "success": 6,
+          "success": 8,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "05": {
+          "success": 8,
           "fail": 0,
           "cancelled": 0,
           "other": 0
@@ -57,19 +65,25 @@
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 33,
+          "success": 39,
+          "fail": 0
+        },
+        "mistralai/mistral-large-4-1t-a52b": {
+          "success": 4,
           "fail": 0
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia|candidate_failed": 34,
-        "amd-radeon|candidate_succeeded": 33,
+        "amd-radeon|candidate_succeeded": 43,
+        "nvidia|candidate_failed": 40,
+        "nvidia-2|candidate_failed": 4,
         "nvidia|probe_cooldown_candidate": 1
       },
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {
-        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 243
+        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 286,
+        "nvidia-2/deepseek-ai/deepseek-v4.1-flash|timeout": 5
       },
       "transport_failures": {},
       "fail_reason_model": {}
