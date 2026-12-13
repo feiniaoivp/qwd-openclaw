@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-14 00:30:38
+更新时间: 2026-12-14 01:30:37
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
@@ -21,7 +21,7 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 38 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 82 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
