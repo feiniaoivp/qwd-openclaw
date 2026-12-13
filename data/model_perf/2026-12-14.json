@@ -1,27 +1,27 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T02:34:03.719255",
+  "generated_at": "2026-12-14T04:30:37.569310",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
-      "total_decisions": 19,
-      "success": 19,
+      "total_decisions": 33,
+      "success": 33,
       "fail": 0,
       "cancelled": 0,
-      "rated_decisions": 19,
+      "rated_decisions": 33,
       "success_rate_pct": 100.0,
       "decisions": {
-        "candidate_succeeded": 19
+        "candidate_succeeded": 33
       },
       "reasons": {
-        "unknown": 19
+        "unknown": 33
       },
       "models": {
-        "deepseek-ai/deepseek-v4.1-flash": 19
+        "deepseek-ai/deepseek-v4.1-flash": 33
       },
       "lanes": {
-        "cron-nested": 19
+        "cron-nested": 33
       },
       "hourly": {
         "00": {
@@ -37,7 +37,19 @@
           "other": 0
         },
         "02": {
-          "success": 5,
+          "success": 6,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "03": {
+          "success": 7,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "04": {
+          "success": 6,
           "fail": 0,
           "cancelled": 0,
           "other": 0
@@ -45,18 +57,19 @@
       },
       "model_stats": {
         "deepseek-ai/deepseek-v4.1-flash": {
-          "success": 19,
+          "success": 33,
           "fail": 0
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia|candidate_failed": 19,
-        "amd-radeon|candidate_succeeded": 19
+        "nvidia|candidate_failed": 34,
+        "amd-radeon|candidate_succeeded": 33,
+        "nvidia|probe_cooldown_candidate": 1
       },
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {
-        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 133
+        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 243
       },
       "transport_failures": {},
       "fail_reason_model": {}
