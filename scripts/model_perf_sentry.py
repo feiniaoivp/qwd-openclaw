@@ -492,7 +492,9 @@ def main():
     total_success = sum(s["success"] for s in all_stats)
     total_all = sum(s["total_decisions"] for s in all_stats)
     total_rated = sum(s.get("rated_decisions", s["total_decisions"]) for s in all_stats)
-    overall_rate = 100.0 * total_success / total_rated if total_rated > 0 else 100.0
+    # 2026-12-14 修正：零样本时不应显示"成功率 100.0%"（假象：会把停摆读成完美健康）。
+    # 改为 None，下游打印/no-data 展示用。
+    overall_rate = round(100.0 * total_success / total_rated, 1) if total_rated > 0 else None
 
     # 告警逻辑（2026-12-12 第二次修正）：
     # 旧版用「当前累计 - history 里≥1h前的快照」，但 history 早先条目没有 success 字段，
@@ -525,11 +527,11 @@ def main():
             anchored = True
         else:
             recent_total = recent_succ = 0
-            recent_rate = overall_rate
+            recent_rate = overall_rate if overall_rate is not None else 0.0
     else:
-        recent_rate = overall_rate
+        recent_rate = overall_rate if overall_rate is not None else 0.0
 
-    low_overall = total_all > 0 and overall_rate < ALERT_SUCCESS_RATE
+    low_overall = overall_rate is not None and total_all > 0 and overall_rate < ALERT_SUCCESS_RATE
     low_recent = anchored and recent_total >= 20 and recent_rate < ALERT_SUCCESS_RATE
     if low_overall or low_recent:
         state["consecutive_low"] = state.get("consecutive_low", 0) + 1
@@ -547,30 +549,57 @@ def main():
                                   "total": total_all, "rated": total_rated,
                                   "success": total_success}
     # 兼容旧条目的展示字段：history 统一带 success/total
+    cur_ts = now.isoformat()
     hist.append({
-        "ts": now.isoformat(),
+        "ts": cur_ts,
         "date": date_str,
         "total": total_all,
         "rated": total_rated,
         "success": total_success,
-        "success_rate": round(overall_rate, 1),
+        "success_rate": overall_rate,
         "recent_rate": round(recent_rate, 1),
         "anchored": anchored,
         "consecutive_low": state["consecutive_low"],
     })
     state["history"] = hist[-100:]
 
-    # 2026-12-13 新增：静默检测
-    # 如果当前 tick 零样本，且历史记录显示之前有流量，则触发警告
-    # 理由：防止「因为没流量而显得成功率很高」的统计假象
-    if total_all == 0 and len(hist) > 0:
-        prev = hist[-1]
-        if prev.get("total", 0) > 0:
-            silent_msg = (f"⚠️ [{TARGET_PROVIDER}] 流量静默告警：本次 tick 零样本，"
-                          f"但前次记录有 {prev['total']} 次调用。链路可能已停摆。")
-            print(f"🚨 {silent_msg}")
-            push_telegram(silent_msg)
-            # 注意：静默告警不增加 consecutive_low，以免干扰成功率逻辑
+    # 静默检测（2026-12-14 修正）：原实现拿「上一条历史」比较，但上一条很可能也是零样本
+    # → 静默第 2 小时起就永远比不到有流量的记录，告警只在第一小时响，之后彻底失声。
+    # 改为：回溯最近一条非零样本记录，按「距最后一次有流量的小时数」判定，
+    # ≥6h 才告警，且每 6h 最多一次（用 last_silent_alert 去重），避免夜间无人时刷屏。
+    SILENT_HOURS_THRESHOLD = float(os.getenv("MODEL_PERF_SILENT_HOURS", "6"))
+    SILENT_ALERT_COOLDOWN_H = 6.0
+    if total_all == 0:
+        last_active = None
+        for h in reversed(hist[:-1]):
+            if h.get("total", 0) > 0:
+                last_active = h
+                break
+        if last_active is not None:
+            try:
+                gap_h = (now - datetime.fromisoformat(last_active["ts"])).total_seconds() / 3600
+            except Exception:
+                gap_h = None
+            last_silent_ts = state.get("last_silent_alert")
+            cooldown_ok = True
+            if last_silent_ts:
+                try:
+                    cooldown_ok = (now - datetime.fromisoformat(last_silent_ts)).total_seconds() / 3600 >= SILENT_ALERT_COOLDOWN_H
+                except Exception:
+                    cooldown_ok = True
+            if gap_h is not None and gap_h >= SILENT_HOURS_THRESHOLD and cooldown_ok:
+                active_day = last_active.get("date", "?")
+                silent_msg = (f"⚠️ [{TARGET_PROVIDER}] 流量静默告警：已连续约 {gap_h:.0f} 小时零样本"
+                              f"（最后有流量：{last_active['ts'][:16]}，当日累计 {last_active['total']} 次调用）。"
+                              f"若预期有定时任务在跑，说明 amd-direct 链路可能已停摆。")
+                print(f"🚨 {silent_msg}")
+                push_telegram(silent_msg)
+                state["last_silent_alert"] = now.isoformat()
+                # 注意：静默告警不增加 consecutive_low，以免干扰成功率逻辑
+            elif gap_h is not None and gap_h >= SILENT_HOURS_THRESHOLD:
+                print(f"ℹ️ 静默 {gap_h:.0f}h（冷却中，不重复告警）")
+    else:
+        state.pop("last_silent_alert", None)
     if last_alert:
         try:
             alert_recently = (now - datetime.fromisoformat(last_alert)).total_seconds() < 3600
@@ -587,14 +616,18 @@ def main():
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
                f"{ALERT_SUCCESS_RATE}%\n"
                f"近1小时: {format(recent_rate, '.1f')}% {window_desc}\n"
-               f"当日累计: {overall_rate:.1f}%（{total_success}/{total_rated}，已剔除主动取消）")
+               f"当日累计: {overall_rate:.1f}%（{total_success}/{total_rated}，已剔除主动取消）"
+               if overall_rate is not None else "当日累计: 无样本")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)
         state["last_alert"] = now.isoformat()
         state["consecutive_low"] = 0  # 重置，避免重复告警
 
     save_state(state)
-    print(f"✅ 完成。综合成功率: {overall_rate:.1f}%")
+    if overall_rate is None:
+        print(f"✅ 完成。当日零样本（{total_all} 次决策），成功率记 N/A，不做成功率判定")
+    else:
+        print(f"✅ 完成。综合成功率: {overall_rate:.1f}% ({total_success}/{total_rated})")
     return 0
 
 

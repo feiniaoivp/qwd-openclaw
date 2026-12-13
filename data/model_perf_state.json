@@ -500,13 +500,69 @@
       "recent_rate": 100.0,
       "anchored": false,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:30:37.638185",
+      "date": "2026-12-14",
+      "total": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": 100.0,
+      "recent_rate": 100.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:31:29.253745",
+      "date": "2026-12-14",
+      "total": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:31:32.619228",
+      "date": "2026-12-14",
+      "total": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:31:42.194937",
+      "date": "2026-12-14",
+      "total": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T02:31:49.423139",
+      "date": "2026-12-14",
+      "total": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-14T01:30:37.498863",
+    "ts": "2026-12-14T02:30:37.638185",
     "date": "2026-12-14",
     "total": 0,
     "rated": 0,
     "success": 0
-  }
+  },
+  "last_silent_alert": "2026-12-14T02:31:42.194937"
 }

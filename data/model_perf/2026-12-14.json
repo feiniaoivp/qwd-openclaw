@@ -1,7 +1,7 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T01:30:37.496873",
+  "generated_at": "2026-12-14T02:31:49.421090",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
@@ -20,7 +20,7 @@
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {
-        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 82
+        "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 133
       },
       "transport_failures": {},
       "fail_reason_model": {}
