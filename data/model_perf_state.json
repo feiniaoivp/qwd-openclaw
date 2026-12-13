@@ -357,13 +357,90 @@
       "recent_rate": 84.5,
       "anchored": false,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T14:30:38.591088",
+      "date": "2026-12-13",
+      "total": 116,
+      "rated": 116,
+      "success": 98,
+      "success_rate": 84.5,
+      "recent_rate": 84.5,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T15:30:38.469808",
+      "date": "2026-12-13",
+      "total": 116,
+      "rated": 116,
+      "success": 98,
+      "success_rate": 84.5,
+      "recent_rate": 84.5,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T16:30:42.475958",
+      "date": "2026-12-13",
+      "total": 116,
+      "rated": 116,
+      "success": 98,
+      "success_rate": 84.5,
+      "recent_rate": 84.5,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T17:31:02.560391",
+      "date": "2026-12-13",
+      "total": 122,
+      "rated": 122,
+      "success": 102,
+      "success_rate": 83.6,
+      "recent_rate": 66.7,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T18:30:39.493729",
+      "date": "2026-12-13",
+      "total": 124,
+      "rated": 124,
+      "success": 102,
+      "success_rate": 82.3,
+      "recent_rate": 0.0,
+      "anchored": true,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T19:30:37.851029",
+      "date": "2026-12-13",
+      "total": 124,
+      "rated": 124,
+      "success": 102,
+      "success_rate": 82.3,
+      "recent_rate": 82.3,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-13T19:31:51.939975",
+      "date": "2026-12-13",
+      "total": 124,
+      "rated": 124,
+      "success": 102,
+      "success_rate": 82.3,
+      "recent_rate": 82.3,
+      "anchored": false,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-13T13:30:39.052893",
+    "ts": "2026-12-13T19:30:37.851029",
     "date": "2026-12-13",
-    "total": 116,
-    "rated": 116,
-    "success": 98
+    "total": 124,
+    "rated": 124,
+    "success": 102
   }
 }

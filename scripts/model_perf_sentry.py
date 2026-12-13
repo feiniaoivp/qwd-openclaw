@@ -504,6 +504,11 @@ def main():
     # 2026-12-13 修复：原代码引用未定义的 last_alert → NameError，
     # 导致每次运行都在落盘后崩溃（告警判定与 consecutive_low 状态写入全部被执行前打断）。
     last_alert = state.get("last_alert")
+    # 2026-12-13 修复：alert_recently 必须在本分支前初始化。原代码只在 `if last_alert:`
+    # 分支内赋值，last_alert=None（常态，本文件历史上从未成功写过告警时间戳）时
+    # 后面 `and not alert_recently` 会抛 UnboundLocalError —— 与 17:30 的 NameError 同族，
+    # 一旦连续低成功达到阈值即崩溃，告警仍发不出来。
+    alert_recently = False
     now = datetime.now()
 
     anchor = state.get("window_anchor")
@@ -513,6 +518,8 @@ def main():
         recent_total = total_rated - anchor.get("rated", anchor["total"])
         recent_succ = total_success - anchor.get("success", 0)
         # 自愈：增量出现负数（历史文件被截断/回退）→ 该锚点不可用，本 tick 不计增量
+        # 2026-12-13 修复（第二 bug）：窗口无新增量（recent_total==0）时不能报 0.0%，
+        # 18:30 tick 实测 2 条一成一败却显示 recent_rate=0.0（假象，会被误读成全面劣化）。
         if recent_total > 0 and recent_succ >= 0:
             recent_rate = min(100.0, 100.0 * recent_succ / recent_total)
             anchored = True
@@ -571,14 +578,15 @@ def main():
             alert_recently = False
 
     if state["consecutive_low"] >= ALERT_CONSECUTIVE and not alert_recently:
-        window_desc = f"{recent_succ}/{recent_total}"
         if not anchored:
-            window_desc += "（窗口无新增量，按当日累计判定）"
+            window_desc = "（窗口无新增量，按当日累计判定）"
         elif recent_total < 20:
-            window_desc += "（窗口样本不足，按当日累计判定）"
+            window_desc = f"{recent_succ}/{recent_total}（窗口样本不足，按当日累计判定）"
+        else:
+            window_desc = f"{recent_succ}/{recent_total}"
         msg = (f"🚨 [{TARGET_PROVIDER}] 成功率连续 {state['consecutive_low']} 次低于 "
                f"{ALERT_SUCCESS_RATE}%\n"
-               f"近1小时: {format(recent_rate, '.1f')}%（{window_desc}）\n"
+               f"近1小时: {format(recent_rate, '.1f')}% {window_desc}\n"
                f"当日累计: {overall_rate:.1f}%（{total_success}/{total_rated}，已剔除主动取消）")
         print(f"🚨 告警触发: {msg}")
         push_telegram(msg)

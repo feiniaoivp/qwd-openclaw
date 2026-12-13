@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct
 
-更新时间: 2026-12-13 16:30:42
+更新时间: 2026-12-13 19:31:51
 追踪日期: 2026-12-13
 
 ## 📊 openclaw-2026-12-13.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 116 |
-| 成功 | 98 |
-| 失败 | 18 |
+| 总决策数 | 124 |
+| 成功 | 102 |
+| 失败 | 22 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **84.5%** |
-| 错误事件 | 65 |
+| **成功率** | **82.3%** |
+| 错误事件 | 76 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,8 +21,8 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 779 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 127 |
+| nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 906 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 168 |
 | amd-direct/DeepSeek-V4-Flash | timeout | 36 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 30 |
 | amd-radeon/GLM-5.3-Flash | timeout | 20 |
@@ -30,7 +30,7 @@
 | deepseek/deepseek-chat | timeout | 9 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 8 |
 | nvidia/nvidia/nemotron-3-ultra-550b-a55b | timeout | 7 |
-| amd-radeon/DeepSeek-V4-Flash | rate_limit | 3 |
+| amd-direct/Gemma-4-31B-IT | ? | 7 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -44,16 +44,16 @@
 
 | 原因 | 模型 | 次数 |
 |---|---|---|
-| timeout | DeepSeek-V4-Flash | 9 |
-| timeout | Gemma-4-31B-IT | 6 |
-| unknown | DeepSeek-V4-Flash | 3 |
+| timeout | DeepSeek-V4-Flash | 11 |
+| timeout | Gemma-4-31B-IT | 7 |
+| unknown | DeepSeek-V4-Flash | 4 |
 
 ### 失败原因分布
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 101 |
-| timeout | 15 |
+| unknown | 106 |
+| timeout | 18 |
 
 ### 模型调用分布
 
@@ -61,16 +61,16 @@
 |---|---|---|---|---|
 | deepseek-ai/deepseek-v4.1-flash | 71 | 71 | 0 | 100.0% |
 | GLM-5.3-Flash | 23 | 23 | 0 | 100.0% |
-| DeepSeek-V4-Flash | 12 | 0 | 12 | 0.0% |
-| Gemma-4-31B-IT | 6 | 0 | 6 | 0.0% |
-| mistralai/mistral-large-4-1t-a52b | 4 | 4 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 15 | 0 | 15 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 8 | 8 | 0 | 100.0% |
+| Gemma-4-31B-IT | 7 | 0 | 7 | 0.0% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
 | cron-nested | 72 |
-| ? | 43 |
+| ? | 51 |
 | main | 1 |
 
 ### 按小时趋势
@@ -89,3 +89,5 @@
 | 09:00 | 9 | 1 | 0 | 0 |
 | 10:00 | 6 | 1 | 0 | 0 |
 | 11:00 | 2 | 0 | 0 | 0 |
+| 16:00 | 2 | 2 | 0 | 0 |
+| 17:00 | 2 | 2 | 0 | 0 |
