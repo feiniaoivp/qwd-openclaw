@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-14 21:30:41
+更新时间: 2026-12-14 22:30:39
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 660 |
-| 成功 | 305 |
-| 失败 | 355 |
+| 总决策数 | 852 |
+| 成功 | 394 |
+| 失败 | 458 |
 | 调用方取消（不计分母） | 0 |
 | **成功率** | **46.2%** |
-| 错误事件 | 554 |
+| 错误事件 | 665 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -23,31 +23,33 @@
 |---|---|---|
 | nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 293 |
 | amd-radeon/GLM-5.3-Flash | server_error | 267 |
-| amd-direct/GLM-5.3-Flash | server_error | 125 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 92 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 92 |
-| amd-direct/GLM-5.3-Flash | timeout | 41 |
+| amd-direct/GLM-5.3-Flash | server_error | 127 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 97 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 97 |
+| amd-direct/GLM-5.3-Flash | timeout | 42 |
 | amd-radeon/GLM-5.3-Flash | timeout | 34 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 26 |
 | amd-radeon/DeepSeek-V4.1-Flash | server_error | 19 |
-| amd-direct/DeepSeek-V4.1-Flash | server_error | 14 |
+| amd-direct/DeepSeek-V4.1-Flash | server_error | 15 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
 | model | causeCode | 次数 |
 |---|---|---|
 | GLM-5.3-Flash | ECONNRESET | 17 |
-| GLM-5.3-Flash | ? | 2 |
+| GLM-5.3-Flash | ? | 3 |
+| DeepSeek-V4.1-Flash | ? | 2 |
 | DeepSeek-V4.1-Flash | ECONNRESET | 1 |
+| DeepSeek-V4-Flash | UND_ERR_SOCKET | 1 |
 
 ### 失败明细（原因 × 模型，fallback 决策侧）
 
 | 原因 | 模型 | 次数 |
 |---|---|---|
-| server_error | DeepSeek-V4-Flash | 9 |
-| timeout | DeepSeek-V4-Flash | 9 |
+| server_error | DeepSeek-V4-Flash | 12 |
+| timeout | DeepSeek-V4-Flash | 11 |
 | timeout | GLM-5.3-Flash | 5 |
-| timeout | Gemma-4-31B-IT | 4 |
+| timeout | Gemma-4-31B-IT | 5 |
 | unknown | DeepSeek-V4-Flash | 3 |
 | server_error | Gemma-4-31B-IT | 2 |
 | server_error | DeepSeek-V4.1-Flash | 1 |
@@ -57,27 +59,27 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 310 |
-| rate_limit | 310 |
-| timeout | 23 |
-| server_error | 17 |
+| rate_limit | 407 |
+| unknown | 399 |
+| timeout | 26 |
+| server_error | 20 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| mistralai/mistral-large-4-1t-a52b | 120 | 120 | 0 | 100.0% |
-| GLM-5.3-Flash | 83 | 77 | 6 | 92.8% |
-| DeepSeek-V4-Flash | 21 | 0 | 21 | 0.0% |
-| Gemma-4-31B-IT | 6 | 0 | 6 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 205 | 205 | 0 | 100.0% |
+| GLM-5.3-Flash | 87 | 81 | 6 | 93.1% |
+| DeepSeek-V4-Flash | 26 | 0 | 26 | 0.0% |
+| Gemma-4-31B-IT | 7 | 0 | 7 | 0.0% |
 | DeepSeek-V4.1-Flash | 2 | 1 | 1 | 50.0% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
-| ? | 337 |
-| cron-nested | 323 |
+| ? | 515 |
+| cron-nested | 337 |
 
 ### 按小时趋势
 
@@ -101,4 +103,5 @@
 | 18:00 | 5 | 12 | 0 | 0 |
 | 19:00 | 9 | 22 | 0 | 0 |
 | 20:00 | 59 | 96 | 0 | 0 |
-| 21:00 | 66 | 76 | 0 | 0 |
+| 21:00 | 128 | 143 | 0 | 0 |
+| 22:00 | 27 | 36 | 0 | 0 |
