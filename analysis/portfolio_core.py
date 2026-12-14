@@ -1862,7 +1862,8 @@ def run_portfolio_scan(
         # ── B-管道化：先消费往日 PENDING 意向（以今日开盘价成交；滑点用昨缓存 ATR/成交额——开盘时点可知的诚实输入）──
         if _EXEC_ENABLED:
             _act, _msg = auto_executor.consume_pending_for_symbol(
-                _EXEC_CTX, sym, name, pos, df, today_str, audit_entry=audit_entry, strat=strat)
+                _EXEC_CTX, sym, name, pos, df, today_str, audit_entry=audit_entry, strat=strat,
+                today_signal_action=(signal or {}).get("action"))
             if _act:
                 trade_count += 1
                 all_msgs.append(_msg)

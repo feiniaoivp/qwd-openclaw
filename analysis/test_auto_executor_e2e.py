@@ -66,6 +66,11 @@ with open(_fy, "w", encoding="utf-8") as f:
         "TESTPLANSELL1": {**_pending("卖出", 10.0, "[计划无条件] e2e 减 200"),
                           "plan_action": True, "plan_shares": 200, "force_stop": True,
                           "type": "PLAN_UNCONDITIONAL", "strategy": "plan"},
+        # Gap#1（2026-12-14）：引擎普通卖出意向（无风控/计划章）→ 今日信号翻转应取消
+        "TESTSELL2": _pending("卖出", 10.0, "e2e 引擎卖(今日翻多)"),
+        # Gap#1 对照：止损卖出意向 → 今日信号翻转也不得取消（风控终局）
+        "TESTSELL3": {**_pending("卖出", 10.0, "e2e 止损卖"),
+                      "force_stop": True, "type": "STOP_LOSS"},
     }, f, ensure_ascii=False)
 _fo = os.path.join(SANDBOX, "data", "trade_intents", old_date + "_intents.json")
 with open(_fo, "w", encoding="utf-8") as f:
@@ -92,7 +97,7 @@ _CTX = {
     "position_plan": {"buy_signal_multiplier": 1.0, "single_stock_max_amount": 100000.0},
     "max_age_days": 5,
 }
-assert set(_CTX["pending_index"].keys()) == {"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1", "TESTPLANSELL1"}, _CTX["pending_index"].keys()
+assert set(_CTX["pending_index"].keys()) == {"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1", "TESTPLANSELL1", "TESTSELL2", "TESTSELL3"}, _CTX["pending_index"].keys()
 
 
 def _mk_df(open_price, close_price, date_str, n=70):
@@ -170,14 +175,35 @@ assert _CTX["pending_index"]["TESTPLANSELL1"][-1]["intent"]["status"] in ("FILLE
 assert pos_plan["position"] is True and pos_plan["shares"] == 300, \
     f"计划减 200/500 应剩 300 股，实际 shares={pos_plan.get('shares')} position={pos_plan.get('position')}"
 
+# ⑤c Gap#1：引擎普通卖出 + 今日信号翻买入 → CANCELLED（不成交）
+pos_s2 = _mk_pos("TESTSELL2", position=True)
+act5c, _ = auto_executor.consume_pending_for_symbol(
+    _CTX, "TESTSELL2", "测卖2", pos_s2, df_today, _today, strat="macd",
+    today_signal_action="买入")
+assert act5c is None, act5c
+assert _CTX["pending_index"]["TESTSELL2"][-1]["intent"]["status"] == "CANCELLED", \
+    _CTX["pending_index"]["TESTSELL2"][-1]["intent"]
+assert pos_s2["position"] is True and pos_s2["shares"] == 100, "信号翻转不该卖出持仓"
+
+# ⑤d Gap#1 对照：止损卖出 + 今日信号翻买入 → 仍成交（风控终局不得被取消）
+pos_s3 = _mk_pos("TESTSELL3", position=True)
+act5d, _ = auto_executor.consume_pending_for_symbol(
+    _CTX, "TESTSELL3", "测卖3", pos_s3, df_today, _today, strat="macd",
+    today_signal_action="买入")
+assert act5d == "SELL", (act5d, "止损意向被错误取消")
+assert _CTX["pending_index"]["TESTSELL3"][-1]["intent"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
+
 # ⑥ 回写 + 当日 .bak + 持久化断言
 auto_executor.flush_intent_updates(_CTX["pending_index"],
-                                   visited_syms={"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1", "TESTDEDUP1", "TESTPLANSELL1"},
+                                   visited_syms={"TESTBUY1", "TESTSELL1", "TESTOLD1", "TESTSTALE1",
+                                                 "TESTDEDUP1", "TESTPLANSELL1", "TESTSELL2", "TESTSELL3"},
                                    today_str=_today)
 assert os.path.exists(_fy + ".bak-" + _today), "回写前 .bak 缺失"
 _re = json.load(open(_fy, encoding="utf-8"))
 assert _re["TESTBUY1"]["status"] in ("FILLED", "FILLED_UNVERIFIED") and _re["TESTSELL1"]["status"] == "CANCELLED"
 assert _re["TESTPLANSELL1"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
+assert _re["TESTSELL2"]["status"] == "CANCELLED"
+assert _re["TESTSELL3"]["status"] in ("FILLED", "FILLED_UNVERIFIED")
 assert _re["TESTSTALE1"]["status"] == "PENDING"
 assert json.load(open(_fo, encoding="utf-8"))["TESTOLD1"]["status"] == "EXPIRED"
 

@@ -227,12 +227,45 @@ def load_pending_intents(today_str: str, include_today: bool = False) -> dict:
     return index
 
 
+def _recheck_stale_engine_sell(intent: dict, today_signal_action) -> str:
+    """Gap #1（2026-12-14 用户拍板）：执行隔日「引擎卖出」意向前的方向复核。
+
+    背景：12-11 引擎生成的卖出意向按 T+1 落到 12-14 开盘成交，但 12-14 当日信号
+    多数已翻转为持有/买入（600660 福耀=买入、600584长电/600346恒力/002156通富=持有）。
+    执行器执行的是昨日意向、审计比的是今日裁决 → 9 笔被标「计划外卖出」。
+
+    规则：仅拦截「引擎生成的普通卖出」；今日信号翻转为持有/买入则返回 cancel_reason
+    （调用方置 CANCELLED 不成交）。**风控/人类判断动作豁免**——止损、止盈、
+    计划无条件卖（force_stop / STOP_LOSS / TAKE_PROFIT / PLAN_UNCONDITIONAL /
+    plan_action）跟随人的判断，不因引擎当日翻多而取消。
+
+    返回：需取消时返回原因字符串；否则 None（正常成交）。
+    """
+    if (intent.get("action") or "") != "卖出":
+        return None
+    # 豁免：任何带风控/计划章或 type 的卖出都不拦截（人类判断优先于引擎当日观点）
+    if (intent.get("force_stop")
+            or intent.get("plan_action")
+            or intent.get("type") in ("STOP_LOSS", "TAKE_PROFIT", "PLAN_UNCONDITIONAL")):
+        return None
+    act = (today_signal_action or "").strip()
+    if not act:
+        return None  # 无当日信号（数据缺失）→ fail-open，维持原成交链（不误杀）
+    if ("买入" in act) or (act == "持有"):
+        return f"今日信号翻转为「{act}」，撤销隔日引擎卖出（避免顺多信号卖出）"
+    return None
+
+
 def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
-                               df, today_str: str, audit_entry=None, strat=None):
+                               df, today_str: str, audit_entry=None, strat=None,
+                               today_signal_action=None):
     """消费该标的往日 PENDING 意向 → 以今日开盘价成交。
 
     返回 (action, msg)：action 为 BUY/SELL 时调用方累计 trade_count 并展示 msg；
     其余情况意向状态已在文件数据内变更（flush 统一回写）。
+
+    today_signal_action：当日该标的原生策略信号动作（买入/卖出/持有/强烈买入…）。
+    Gap #1（2026-12-14）：执行隔日「引擎卖出」前用当日信号复核，翻转为持有/买入则取消。
     """
     entries = ctx.get("pending_index", {}).get(sym) or []
     if not entries:
@@ -315,6 +348,19 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         latest["_mutated"] = True
         if audit_entry is not None:
             audit_entry["guards"]["auto_exec"] = "CANCELLED(无持仓)"
+        return None, None
+
+    # Gap #1（2026-12-14）：隔日「引擎卖出」意向执行前用当日信号复核方向。
+    # 今日信号已翻转为持有/买入 → 撤销该笔（避免执行器卖在今日已看多的标的上）。
+    # 风控/计划类卖出豁免（止损/止盈/计划无条件），见 _recheck_stale_engine_sell。
+    _stale_reason = _recheck_stale_engine_sell(intent, today_signal_action)
+    if _stale_reason:
+        intent["status"] = "CANCELLED"
+        intent["cancel_reason"] = _stale_reason
+        latest["_mutated"] = True
+        if audit_entry is not None:
+            audit_entry["guards"]["auto_exec"] = f"CANCELLED(信号翻转:{today_signal_action})"
+        print(f"📨→⛔ [auto-exec] {name}({sym}) 意向取消: {_stale_reason}")
         return None, None
 
     # P0/P3（2026-12-05）：人工交易计划「禁买/禁卖」覆盖排队信号。

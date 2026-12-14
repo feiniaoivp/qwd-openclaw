@@ -157,6 +157,89 @@ def load_holdings() -> dict:
         return {}
 
 
+def build_cancelled_intents(arbitration: list, date_str: str):
+    """Gap #2（2026-12-14 用户拍板）：030 裁决「买入」被门控拦截时落一条 CANCELLED 意向。
+
+    背景：12-14 福耀(600660) 030 裁决「积极买入」，但 position_mult=0（035/仓位门控
+    拦截）→ build_buy_intents 仅写 notes（人读报告），执行器从未收到，也没有意向痕迹
+    → 审计无法区分「管道缺口」与「纪律未执行」，实为静默丢弃。
+
+    本函数把这些被门控拦截的买入裁决转为带原因的 CANCELLED 意向，写入独立审计文件
+    cancelled_{target}.json（不污染主意向文件的 {sym: intent} 单键结构，避免与真实
+    PENDING 同标冲突）。返回 (cancelled_list, notes)。
+    """
+    rows, notes = [], []
+    for r in arbitration or []:
+        sym = str(r.get("symbol") or "")
+        if not sym:
+            continue
+        name = r.get("name") or sym
+        act = r.get("final_action") or ""
+        try:
+            mult = float(r.get("position_mult") or 0)
+        except (TypeError, ValueError):
+            mult = 0.0
+        if act not in BUY_WORDS:
+            continue
+        reason_txt, gate = None, None
+        if mult <= 0:
+            gate = "多乘数≤0：035/仓位计划已拦截"
+        elif mult < MULT_FLOOR:
+            gate = f"多乘数{mult}<{MULT_FLOOR}：名义买入实质观望"
+        else:
+            continue
+        reason_txt = f"[030仲裁买入被门控] {gate}；原裁决: {(r.get('reason') or '')[:100]}"
+        rows.append({
+            "symbol": sym,
+            "name": name,
+            "action": "买入",
+            "status": "CANCELLED",
+            "cancel_reason": gate,
+            "cancel_stage": "arb_intents.build_buy_intents",
+            "reason": reason_txt,
+            "arb_final_action": act,
+            "position_mult": mult,
+            "type": "ARB030_BUY",
+            "signal_date": date_str,
+            "created_at": datetime.now().isoformat(),
+        })
+        notes.append(f"CANCEL {sym} {name}: {gate}")
+    return rows, notes
+
+
+def write_cancelled(target_date: str, rows: list, date_str: str, dry_run: bool = False):
+    """把被门控拦截的买入裁决 CANCELLED 记录追加落盘（同 symbol 保留最新一条）。"""
+    if not rows:
+        return None
+    if not target_date:
+        return None
+    fp = os.path.join(INTENTS_DIR, f"cancelled_{target_date}.json")
+    existing = []
+    if os.path.exists(fp):
+        try:
+            with open(fp, encoding="utf-8") as f:
+                _d = json.load(f)
+            existing = _d if isinstance(_d, list) else []
+        except Exception as e:  # noqa: BLE001 — 解析失败不静默，重建
+            print(f"⚠️ [arb_intents] 既有 cancelled 文件解析失败 {fp}: {e}（重建）")
+            existing = []
+    by_sym = {str(x.get("symbol") or ""): x for x in existing if isinstance(x, dict)}
+    for row in rows:
+        sym = str(row.get("symbol") or "")
+        if not sym:
+            continue
+        by_sym[sym] = row
+    merged = list(by_sym.values())
+    if dry_run:
+        return fp
+    os.makedirs(INTENTS_DIR, exist_ok=True)
+    if os.path.exists(fp):
+        shutil.copy2(fp, fp + f".bak-{date_str}-arbcxl")
+    with open(fp, "w", encoding="utf-8") as f:
+        json.dump(merged, f, indent=2, ensure_ascii=False)
+    return fp
+
+
 def build_sell_intents(arbitration: list, date_str: str, holdings: dict = None):
     """仲裁「减仓」→ ARB030_REDUCE 卖出意向（2026-12-10 用户拍板）。
 
@@ -290,6 +373,9 @@ def run(date_str: str, dry_run: bool = False) -> int:
         print(f"❌ 仲裁档案缺失: data/arbitration_{date_str}.json（030 未跑或日期错）")
         return 1
     intents, notes = build_buy_intents(arb, date_str)
+    # Gap #2（2026-12-14）：被门控拦截的「买入」裁决 → 落 CANCELLED 意向（不静默丢弃）
+    cancelled_rows, cancelled_notes = build_cancelled_intents(arb, date_str)
+    notes.extend(cancelled_notes)
     # 2026-12-10 用户拍板：减仓卖出桥（只对真实持仓>0 排队，partial 通道消费）
     sell_intents, sell_notes = build_sell_intents(arb, date_str)
     for sym, it in sell_intents.items():
@@ -303,6 +389,9 @@ def run(date_str: str, dry_run: bool = False) -> int:
         print("❌ 无法确定 T+1 交易日")
         return 1
     fp, added, _ = write_intents(target, intents, dry_run=dry_run)
+    cxl_fp = write_cancelled(target, cancelled_rows, date_str, dry_run=dry_run)
+    if cxl_fp:
+        print(f"{'[dry-run] ' if dry_run else ''}取消审计: {cxl_fp}（{len(cancelled_rows)} 条）")
     report = write_report(date_str, target, notes, added)
     print(f"{'[dry-run] ' if dry_run else ''}意向: {fp}")
     for a in added:
@@ -385,6 +474,19 @@ def selftest() -> int:
         [arb_row("600013", "减仓", 0.09, reason="r")],
         "2026-12-08", holdings={"600013": 1200})
     _chk("1200→400股", intents["600013"]["plan_shares"] == 400)
+    # 13. Gap #2（2026-12-14）：门控拦截的买入裁决 → 落 CANCELLED（不静默丢弃）
+    rows, cnotes = build_cancelled_intents([
+        arb_row("600660", "积极买入", 0.0, reason="技术指标强烈共振买入"),
+        arb_row("600014", "买入", 0.01, reason="名义"),
+        arb_row("600015", "买入", 0.3, reason="正常"),
+        arb_row("600016", "持有", 0.0, reason="待"),
+    ], "2026-12-14")
+    _csyms = {r["symbol"] for r in rows}
+    _chk("门控买入(mult=0)落CANCELLED", "600660" in _csyms)
+    _chk("名义买入(mult<floor)落CANCELLED", "600014" in _csyms)
+    _chk("正常买入不落CANCELLED", "600015" not in _csyms)
+    _chk("持有裁决不落CANCELLED", "600016" not in _csyms)
+    _chk("CANCELLED含cancel_reason且带symbol", all(r.get("cancel_reason") and r.get("symbol") for r in rows))
     print("SELFTEST " + ("PASSED" if ok else "FAILED"))
     return 0 if ok else 1
 

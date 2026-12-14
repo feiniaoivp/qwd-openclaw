@@ -100,6 +100,19 @@ def _e2e_neutral_refresh(cls, cache_key=None, atr_map=None):
 
 pc.RiskGuard.refresh = classmethod(_e2e_neutral_refresh)
 
+# 2026-12-14 修复测试时间漂移：本测试用硬编码历史日期 day1/day2，而数据滞后守卫
+# 的基准 _expected_latest_trading_date() 默认取真实 datetime.now()——写测试时（11-04）
+# 对齐，之后每过一天就 "滞后 N 天" 误判 → Day1 排队全被 BLOCK，TESTB 意向缺失 KeyError。
+# 沙箱已完全掌控 today_str，故把基准钉到当前扫描的 today_str，保证确定性且永不锈。
+_CURRENT_SCAN_DAY = {"d": None}
+
+
+def _e2e_expected_td():
+    return _CURRENT_SCAN_DAY["d"] or day1
+
+
+pc._expected_latest_trading_date = _e2e_expected_td
+
 
 def _mk_sig(action):
     def _f(df):
@@ -135,6 +148,7 @@ STOCKS = [("TESTB", "测试买"), ("TESTS", "测试卖"), ("TESTH", "测试持")
 SB = lambda *p: os.path.join(SANDBOX, *p)
 
 # ── Day1：信号日（应只排队，不成交）──
+_CURRENT_SCAN_DAY["d"] = day1
 r1 = pc.run_portfolio_scan(STOCKS, lambda sym: _mkdf(day1, 10.5, 10.6), today_str=day1)
 
 ints1_path = SB("data", "trade_intents", day1 + "_intents.json")
@@ -156,6 +170,7 @@ assert _by1["TESTB"]["status"] == "QUEUED" and _by1["TESTS"]["status"] == "QUEUE
 assert _by1["TESTH"]["status"] in ("HOLD",)
 
 # ── Day2：执行日（消费 PENDING → 开盘价成交；新信号被 dedup/空仓卖 拦截）──
+_CURRENT_SCAN_DAY["d"] = day2
 r2 = pc.run_portfolio_scan(STOCKS, lambda sym: _mkdf(day2, 10.3, 10.4), today_str=day2)
 
 _st2 = json.load(open(SB("data", "portfolio_sim_state.json"), encoding="utf-8"))

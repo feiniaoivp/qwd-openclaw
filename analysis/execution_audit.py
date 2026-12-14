@@ -142,6 +142,23 @@ def _load_intent_status(date: str) -> dict:
             if idate and idate >= date:
                 continue
             out[str(it["symbol"])] = it.get("status")
+
+    # Gap #2（2026-12-14）：合入被门控拦截的 CANCELLED 买入裁决（cancelled_{date}.json）。
+    # 这些意向 signal_date == 审计日 date，不进上面的 T+1 过滤（T+1 过滤针对次日才消费的
+    # PENDING）；它们是「当日 030 裁决买入被门控拦」→ 当日审计应归为「意向被取消」而非「无执行通道」。
+    # 只填尚未有终态的标的（已被真实 PENDING/FILLED 覆盖则不覆盖）。
+    cxl_path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"cancelled_{date}.json")
+    if os.path.exists(cxl_path):
+        try:
+            with open(cxl_path, encoding="utf-8") as f:
+                cxl = json.load(f)
+            for row in (cxl if isinstance(cxl, list) else []):
+                if isinstance(row, dict) and row.get("symbol"):
+                    s = str(row["symbol"])
+                    if s not in out:
+                        out[s] = row.get("status") or "CANCELLED"
+        except Exception as e:
+            log.warning("cancelled 意向文件解析失败 %s: %s", cxl_path, e)
     return out
 
 
