@@ -1,7 +1,7 @@
 {
   "date": "2026-12-15",
   "provider": "amd-direct",
-  "generated_at": "2026-12-15T00:30:39.944271",
+  "generated_at": "2026-12-15T01:30:38.882885",
   "stats": [
     {
       "log_file": "openclaw-2026-12-15.log",
@@ -21,9 +21,9 @@
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {
-        "nvidia/z-ai/glm-5.3-flash|timeout": 1,
-        "amd-radeon/GLM-5.3-Flash|timeout": 1,
-        "amd-radeon/GLM-5.3-Flash|server_error": 1
+        "amd-radeon/GLM-5.3-Flash|server_error": 3,
+        "amd-radeon/GLM-5.3-Flash|timeout": 2,
+        "nvidia/z-ai/glm-5.3-flash|timeout": 1
       },
       "transport_failures": {},
       "fail_reason_model": {}
