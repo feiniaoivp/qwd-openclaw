@@ -982,10 +982,23 @@
       "recent_rate": 0.0,
       "anchored": false,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-15T04:30:38.993231",
+      "date": "2026-12-15",
+      "total": 0,
+      "all_total": 0,
+      "all_success": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-15T03:30:39.159512",
+    "ts": "2026-12-15T04:30:38.993231",
     "date": "2026-12-15",
     "total": 0,
     "rated": 0,
