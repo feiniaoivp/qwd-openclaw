@@ -14,7 +14,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis"), os.path.dirname(os.pa
         sys.path.insert(0, _p)
 
 import argparse, json
-from common import db, watchlist
+from common import db, watchlist, search_docs
 
 
 def _rows_to_json(rows, full=False):
