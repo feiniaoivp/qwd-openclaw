@@ -1,0 +1,32 @@
+{
+  "date": "2026-12-15",
+  "provider": "amd-direct",
+  "generated_at": "2026-12-15T00:30:39.944271",
+  "stats": [
+    {
+      "log_file": "openclaw-2026-12-15.log",
+      "total_decisions": 0,
+      "success": 0,
+      "fail": 0,
+      "cancelled": 0,
+      "rated_decisions": 0,
+      "success_rate_pct": 0.0,
+      "decisions": {},
+      "reasons": {},
+      "models": {},
+      "lanes": {},
+      "hourly": {},
+      "model_stats": {},
+      "candidate_provider_breakdown": {},
+      "recent_errors": [],
+      "error_count": 0,
+      "upstream_failures": {
+        "nvidia/z-ai/glm-5.3-flash|timeout": 1,
+        "amd-radeon/GLM-5.3-Flash|timeout": 1,
+        "amd-radeon/GLM-5.3-Flash|server_error": 1
+      },
+      "transport_failures": {},
+      "fail_reason_model": {}
+    }
+  ]
+}
