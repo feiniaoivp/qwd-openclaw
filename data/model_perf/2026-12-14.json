@@ -1,35 +1,35 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T11:30:38.461064",
+  "generated_at": "2026-12-14T12:30:37.802152",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
-      "total_decisions": 120,
-      "success": 109,
-      "fail": 11,
+      "total_decisions": 122,
+      "success": 110,
+      "fail": 12,
       "cancelled": 0,
-      "rated_decisions": 120,
-      "success_rate_pct": 90.8,
+      "rated_decisions": 122,
+      "success_rate_pct": 90.2,
       "decisions": {
-        "candidate_succeeded": 109,
-        "candidate_failed": 11
+        "candidate_succeeded": 110,
+        "candidate_failed": 12
       },
       "reasons": {
-        "unknown": 112,
+        "unknown": 113,
         "timeout": 6,
-        "server_error": 2
+        "server_error": 3
       },
       "models": {
         "mistralai/mistral-large-4-1t-a52b": 64,
         "deepseek-ai/deepseek-v4.1-flash": 41,
-        "GLM-5.3-Flash": 10,
+        "GLM-5.3-Flash": 12,
         "DeepSeek-V4-Flash": 3,
         "DeepSeek-V4.1-Flash": 2
       },
       "lanes": {
         "?": 67,
-        "cron-nested": 53
+        "cron-nested": 55
       },
       "hourly": {
         "00": {
@@ -85,6 +85,12 @@
           "fail": 2,
           "cancelled": 0,
           "other": 0
+        },
+        "11": {
+          "success": 1,
+          "fail": 1,
+          "cancelled": 0,
+          "other": 0
         }
       },
       "model_stats": {
@@ -101,8 +107,8 @@
           "fail": 3
         },
         "GLM-5.3-Flash": {
-          "success": 4,
-          "fail": 6
+          "success": 5,
+          "fail": 7
         },
         "DeepSeek-V4.1-Flash": {
           "success": 0,
@@ -110,24 +116,16 @@
         }
       },
       "candidate_provider_breakdown": {
-        "amd-radeon|candidate_succeeded": 106,
+        "amd-radeon|candidate_succeeded": 107,
         "nvidia-2|candidate_failed": 65,
         "nvidia|candidate_failed": 41,
-        "amd-radeon|candidate_failed": 9,
+        "amd-radeon|candidate_failed": 10,
         "amd-direct|candidate_succeeded": 3,
         "amd-direct|candidate_failed": 2,
         "nvidia|probe_cooldown_candidate": 1,
         "deepseek|candidate_succeeded": 1
       },
       "recent_errors": [
-        {
-          "time": "2026-12-14T05:42:28.118+08:00",
-          "model": "DeepSeek-V4-Flash",
-          "reason": "unknown",
-          "status": null,
-          "code": "invalid_response",
-          "lane": "?"
-        },
         {
           "time": "2026-12-14T06:24:48.835+08:00",
           "model": "GLM-5.3-Flash",
@@ -268,20 +266,28 @@
           "status": 502,
           "code": "502",
           "lane": "cron-nested"
+        },
+        {
+          "time": "2026-12-14T11:52:16.843+08:00",
+          "model": "GLM-5.3-Flash",
+          "reason": "server_error",
+          "status": 502,
+          "code": "502",
+          "lane": "cron-nested"
         }
       ],
-      "error_count": 22,
+      "error_count": 23,
       "upstream_failures": {
         "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 293,
-        "amd-radeon/GLM-5.3-Flash|server_error": 147,
-        "amd-radeon/GLM-5.3-Flash|timeout": 32,
+        "amd-radeon/GLM-5.3-Flash|server_error": 184,
+        "amd-radeon/GLM-5.3-Flash|timeout": 33,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 26,
         "nvidia-2/deepseek-ai/deepseek-v4.1-flash|timeout": 11,
         "amd-direct/GLM-5.3-Flash|timeout": 10,
+        "amd-radeon/DeepSeek-V4.1-Flash|server_error": 8,
         "amd-radeon/DeepSeek-V4-Flash|rate_limit": 2,
         "nvidia-2/mistralai/mistral-large-4-1t-a52b|timeout": 1,
-        "amd-direct/DeepSeek-V4.1-Flash|?": 1,
-        "amd-radeon/DeepSeek-V4.1-Flash|server_error": 1
+        "amd-direct/DeepSeek-V4.1-Flash|?": 1
       },
       "transport_failures": {
         "GLM-5.3-Flash|ECONNRESET": 10
@@ -289,8 +295,8 @@
       "fail_reason_model": {
         "timeout|GLM-5.3-Flash": 4,
         "unknown|DeepSeek-V4-Flash": 3,
-        "timeout|DeepSeek-V4.1-Flash": 2,
-        "server_error|GLM-5.3-Flash": 2
+        "server_error|GLM-5.3-Flash": 3,
+        "timeout|DeepSeek-V4.1-Flash": 2
       }
     }
   ]
