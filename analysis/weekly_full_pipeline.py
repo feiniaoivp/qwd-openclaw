@@ -485,6 +485,20 @@ def main():
     if not r["success"]:
         print("⚠️ chip 新鲜度契约被破坏（见上方），第 5 维可能拿旧筹码打分（不阻断流水线）...")
 
+    # 步骤 0t2: auto_executor 管道 e2e 门禁（2026-12-14 新增；缘起执行审计暴露
+    # Gap#1 隔日引擎卖×今日信号翻转未复核 / Gap#2 门控买入静默丢弃。
+    # 两测试均沙箱隔离并自检生产文件 sha256 零变化；失败不阻断但可见告警。）
+    print("\n🚦 步骤 0t2/9: auto_executor 管道 e2e 门禁 (test_auto_executor_e2e.py)")
+    r = run_script("test_auto_executor_e2e.py", timeout=120)
+    results["auto_executor_e2e"] = r
+    if not r["success"]:
+        print("⚠️ auto_executor 隔日意向复核/风控豁免契约被破坏（见上方），卖出管道可能再次顺多信号或误撤止损（不阻断流水线）...")
+    print("\n🚦 步骤 0t2/9: 030 意向接线 selftest (arb_intents.py --selftest)")
+    r = run_script("arb_intents.py", args=["--selftest"], timeout=60)
+    results["arb_intents_selftest"] = r
+    if not r["success"]:
+        print("⚠️ arb_intents 买入意向/门控 CANCELLED 落盘契约被破坏（见上方）（不阻断流水线）...")
+
     # 步骤 0u: 对撞 U 型假设样本监测（2026-10-19 新增，10-18 反事实报告遗留 TODO）
     # --replay 先重放刷新评估日明细（样本能自然增长的唯一途径），失败降级用旧明细；
     # 计数 >100 自动跑 U 型重测并落盘报告。监测型步骤，不阻断。
