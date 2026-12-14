@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-15 05:34:22
+更新时间: 2026-12-15 06:30:39
 追踪日期: 2026-12-15
 
 ## 📊 openclaw-2026-12-15.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 49 |
-| 成功 | 43 |
-| 失败 | 6 |
+| 总决策数 | 60 |
+| 成功 | 53 |
+| 失败 | 7 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **87.8%** |
-| 错误事件 | 6 |
+| **成功率** | **88.3%** |
+| 错误事件 | 7 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -26,6 +26,7 @@
 | amd-radeon/GLM-5.3-Flash | server_error | 3 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 1 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 1 |
+| nvidia/z-ai/glm-5.3-flash | ? | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -41,24 +42,25 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 49 |
+| unknown | 59 |
+| timeout | 1 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| mistralai/mistral-large-4-1t-a52b | 3 | 3 | 0 | 100.0% |
+| mistralai/mistral-large-4-1t-a52b | 4 | 4 | 0 | 100.0% |
 | DeepSeek-V4-Flash | 2 | 0 | 2 | 0.0% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
-| ? | 49 |
+| ? | 60 |
 
 ### 按小时趋势
 
 | 小时 | 成功 | 失败 | 取消 | 其他 |
 |---|---|---|---|---|
 | 04:00 | 16 | 0 | 0 | 0 |
-| 05:00 | 27 | 6 | 0 | 0 |
+| 05:00 | 37 | 7 | 0 | 0 |

@@ -1,29 +1,30 @@
 {
   "date": "2026-12-15",
   "provider": "amd-direct",
-  "generated_at": "2026-12-15T05:34:22.505816",
+  "generated_at": "2026-12-15T06:30:39.055949",
   "stats": [
     {
       "log_file": "openclaw-2026-12-15.log",
-      "total_decisions": 49,
-      "success": 43,
-      "fail": 6,
+      "total_decisions": 60,
+      "success": 53,
+      "fail": 7,
       "cancelled": 0,
-      "rated_decisions": 49,
-      "success_rate_pct": 87.8,
+      "rated_decisions": 60,
+      "success_rate_pct": 88.3,
       "decisions": {
-        "candidate_succeeded": 43,
-        "candidate_failed": 6
+        "candidate_succeeded": 53,
+        "candidate_failed": 7
       },
       "reasons": {
-        "unknown": 49
+        "unknown": 59,
+        "timeout": 1
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 43,
-        "DeepSeek-V4-Flash": 6
+        "mistralai/mistral-large-4-1t-a52b": 53,
+        "DeepSeek-V4-Flash": 7
       },
       "lanes": {
-        "?": 49
+        "?": 60
       },
       "hourly": {
         "04": {
@@ -33,27 +34,27 @@
           "other": 0
         },
         "05": {
-          "success": 27,
-          "fail": 6,
+          "success": 37,
+          "fail": 7,
           "cancelled": 0,
           "other": 0
         }
       },
       "model_stats": {
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 43,
+          "success": 53,
           "fail": 0
         },
         "DeepSeek-V4-Flash": {
           "success": 0,
-          "fail": 6
+          "fail": 7
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 45,
-        "amd-radeon|candidate_succeeded": 40,
-        "amd-radeon|candidate_failed": 4,
-        "amd-direct|candidate_succeeded": 3,
+        "nvidia-2|candidate_failed": 55,
+        "amd-radeon|candidate_succeeded": 49,
+        "amd-radeon|candidate_failed": 5,
+        "amd-direct|candidate_succeeded": 4,
         "amd-direct|candidate_failed": 2
       },
       "recent_errors": [
@@ -104,19 +105,29 @@
           "status": null,
           "code": "invalid_response",
           "lane": "?"
+        },
+        {
+          "time": "2026-12-15T05:42:33.925+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "timeout",
+          "status": 408,
+          "code": "runtime-unavailable",
+          "lane": "?"
         }
       ],
-      "error_count": 6,
+      "error_count": 7,
       "upstream_failures": {
         "nvidia-2/mistralai/mistral-large-4-1t-a52b|timeout": 6,
         "amd-radeon/GLM-5.3-Flash|timeout": 5,
         "amd-radeon/GLM-5.3-Flash|server_error": 3,
         "nvidia/z-ai/glm-5.3-flash|timeout": 1,
-        "amd-radeon/DeepSeek-V4-Flash|timeout": 1
+        "amd-radeon/DeepSeek-V4-Flash|timeout": 1,
+        "nvidia/z-ai/glm-5.3-flash|?": 1
       },
       "transport_failures": {},
       "fail_reason_model": {
-        "unknown|DeepSeek-V4-Flash": 6
+        "unknown|DeepSeek-V4-Flash": 6,
+        "timeout|DeepSeek-V4-Flash": 1
       }
     }
   ]
