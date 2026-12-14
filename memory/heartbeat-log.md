@@ -695,3 +695,30 @@
 - 已知历史项不变：nvidia 410 死端点待用户拍板、watch10 09:00 复跑、universe-weekly-refresh ce=4 待 12-19 验收；凌晨无执行动作。
 - 静默窗口，不推送。
 - 更新时间: 2026-12-14 05:18
+
+## 06:18 心跳（2026-12-14）— 周一盘前静默窗口，全清
+- automation scratch 清单为空（automations 仅 heartbeat-main 本 job，lastRunStatus=ok ce=0）；pendingNotes 空，无挂账。
+- 网络 TG 302 / google 302；近一小时无新 error/overdue 信号。
+- 今日锚点不变：9 笔卖单（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）15:00-15:45 收盘窗口消费、data-lake 新 wrapper 17:45 首跑验收、watch10 09:00 自然复跑；nvidia 410 死端点挂账待用户拍板，不重复推送。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 06:18
+
+## 06:48 心跳（2026-12-14）— 周一盘前静默窗口，全清
+- automation scratch 清单为空（automations 仅 heartbeat-main 本 job，lastRunStatus=ok，pendingNotes 无挂账）。
+- cron-health-check 复跑 ✓（exit 0，0 alerts，无 missing products，4/4 数据源 OK，baostock 会话已登录）；盘前扫描链路 ✓（券商晨报/行业研报归档等价口径）、flclash watchdog ok；06:18 后无新 error/overdue。
+- 今日锚点不变：9 笔卖单（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）15:00-15:45 收盘窗口消费、data-lake 新 wrapper 17:45 首跑验收、watch10 09:00 自然复跑；nvidia 410 死端点挂账待用户拍板，不重复推送。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 06:48
+
+## 07:48 心跳（2026-12-14）— 周一盘前静默窗口，全清
+- cron 扫描：仅 3 个已知历史 error（watch10-intraday-push 12-11 SSL EOF 待今日 09:00 自然复跑 / universe-weekly-refresh ce4 待 12-19 / 特高压周复盘已补档），nextRun 均在未来，0 overdue；TG 302 / google 302。
+- 今日锚点不变：9 笔卖单（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）15:00-15:45 收盘窗口消费、data-lake 新 wrapper 17:45 首跑验收、watch10 09:00 复跑；nvidia 410 死端点挂账待用户拍板，不重复推送。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 07:48
+
+## 08:18 心跳（2026-12-14）— 周一开盘前静默窗口，全清
+- automation scratch 清单为空；cron-health-check 复跑 ✓（exit 0，0 alerts，products_missing 空，4/4 数据源 OK，baostock 会话已登录 TTL 充足）；07:29 model-perf sentry tick ✓（登录成功无告警）；flclash watchdog ok（无 panic、last_alerts 空）；TG/google 302 网络通。
+- 今日锚点不变：9 笔卖单 PENDING（12-14 文件 5 笔 ARB030_REDUCE：越秀/汇川/久立/科华/恒生 + 12-11 文件 4 笔 030 防御：长电/恒力/通富/福耀）15:00-15:45 收盘窗口消费；data-lake 新 wrapper 17:45 首跑验收；watch10 09:00 复跑。12-14 06:00 arb 接线复核：排队 0、幂等跳过 9、风控跳过 0，与挂账一致。
+- 挂账不变：nvidia deepseek-v4.1-flash 410 死端点待用户拍板，不重复推送。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 08:18

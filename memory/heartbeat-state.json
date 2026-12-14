@@ -1,6 +1,6 @@
 {
   "lastChecks": {
-    "heartbeat": 1797196980.13012,
+    "heartbeat": 1797207682.399764,
     "security_audit": 1789954238,
     "cron_pipeline_audit": 1790553000,
     "tg_transport_audit": 1789614041,
@@ -24,7 +24,7 @@
     "proactivity-review": 1796159956,
     "self-improving-scan": 1795431719,
     "state-bookkeeping": 1797189795.648118,
-    "heartbeatIso": "2026-12-14T05:18+08:00",
+    "heartbeatIso": "2026-12-14T08:18+08:00",
     "proactivity": "2026-11-21 18:39",
     "self-improving": "2026-11-21 18:39",
     "blogwatcher_feed_repair": 1795868648,
@@ -90,7 +90,11 @@
     "heartbeat_20261214_0048": 1797180814.266308,
     "heartbeat_20261214_0122": 1797182774.7093399,
     "heartbeat_20261214_0320": 1797189795.648118,
-    "heartbeat_20261214_0448": 1797195140.722547
+    "heartbeat_20261214_0448": 1797195140.722547,
+    "heartbeat_20261214_0548": 1797198753.120925,
+    "heartbeat_20261214_0618": 1797200408.6274471,
+    "heartbeat_20261214_0748": 1797205794.786881,
+    "heartbeat_20261214_0818": 1797207682.399764
   },
   "notes": {
     "auction_signal_push_error": {
@@ -690,8 +694,18 @@
       "note": "12-12 03:20 heartbeat: 7 jobs all healthy, 0 alerts, data sources 4/4 OK (sina/baostock/akshare); Saturday non-trading; watch10 12-11 14:50 transient sina SSL EOF self-recovered (job health 1.0)."
     }
   ],
-  "heartbeatIso": "2026-12-13T10:56+08:00",
+  "heartbeatIso": "2026-12-14T07:48+08:00",
   "recentResults": [
+    {
+      "ts": 1797205794786,
+      "result": "no_change",
+      "note": "12-14 07:48 heartbeat: 周一盘前全清。cron 88 job 仅 3 个已知历史 error（watch10 待09:00复跑 / universe-weekly-refresh 待12-19 / 特高压周复盘已补档）；TG 302 / google 302；9 笔卖单待 15:00-15:45 窗口消费、data-lake 17:45 首跑、watch10 09:00 复跑锚点不变；nvidia 410 挂账不变。静默不推送。"
+    },
+    {
+      "ts": 1797198753120,
+      "result": "no_change",
+      "note": "12-14 05:48 heartbeat: 周一盘前静默全清。cron 88 job 仅 3 个已知旧错（watch10 12-11 SSL EOF 待09:00复跑 / universe-weekly-refresh 待12-19 / 特高压周复盘 已补档）；TG 302；universe-build-daily 05:10 槽 running 正常。今日锚点不变：12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔防御卖单 15:00-15:45 消费、data-lake 17:45 首跑、watch10 09:00 复跑。模型链 18 job re-pin 已由并行会话 05:50 落地，不重复动作。静默不推送。"
+    },
     {
       "ts": 1797196680000,
       "result": "no_change",
@@ -731,45 +745,10 @@
       "ts": 1796671153,
       "result": "no_change",
       "note": "12-08 03:18 state-bookkeeping: 87 jobs, 1 error = blogwatcher-health-check 03:05 中国新闻网 RSS 抓取 timeout (feeds 12/13, RC=1 瞬时, 下轮 04:05 观察); 0 overdue; 夜间其余链路无异常"
-    },
-    {
-      "ts": 1796669372,
-      "result": "no_change",
-      "note": "12-08 02:48 heartbeat: 87 jobs, 0 anomalies; 待修 6 项不变；无用户待办，静默"
-    },
-    {
-      "ts": 1796667574,
-      "result": "no_change",
-      "note": "12-08 02:18 heartbeat: 87 jobs, 0 anomalies (0 error/0 overdue); 01:xx-02:1x 夜间无异常；待修 6 项不变，#8 close_scan 待 12-08 18:36 收盘首扫实证；无用户待办，静默"
-    },
-    {
-      "ts": 1796667562,
-      "result": "no_change",
-      "note": "12-08 02:18 state-bookkeeping: 87 jobs, 0 errors, 0 overdue; 01:xx-02:1x 夜间链路无可报告异常（heartbeat 状态已原子更新）"
-    },
-    {
-      "ts": 1796663937,
-      "result": "no_change",
-      "note": "12-08 01:18 state-bookkeeping: 87 jobs, 0 errors, 0 overdue; 00:xx-01:1x 夜间链路无可报告异常（heartbeat 状态已原子更新）"
-    },
-    {
-      "ts": 1796660354,
-      "result": "no_change",
-      "note": "12-08 00:18 state-bookkeeping: 87 jobs, 0 errors, 0 overdue (self-improving-scan nextRun 00:17:59 未触发=idleOnly+runningAtMs 已录, 非故障); 23:xx 链路此前全 ok (proxy-watchdog 23:17 / flclash 23:10 / blogwatcher-health 23:05 / proactivity-review 22:20 / data-source-sentry 22:18 / rsshub 22:15 / cron-health-scan 22:13 / heartbeat-main 22:09)"
-    },
-    {
-      "ts": 1796656747,
-      "result": "no_change",
-      "note": "12-07 23:18 state-bookkeeping: 87 jobs, 0 errors, 0 overdue; 22:xx 链路全 ok (proxy-watchdog 23:17 / flclash 23:10 / blogwatcher-health 23:05 / proactivity-review 22:20 / data-source-sentry 22:18 / rsshub 22:15 / cron-health-scan 22:13 / heartbeat-main 22:09); 21:18 提的 cron-health-scan 20:53 抖动已确认恢复(21:53/22:13 轮 ok)"
-    },
-    {
-      "ts": 1796649612,
-      "result": "no_change",
-      "note": "12-07 21:19 heartbeat: 87 jobs, 0 errors, 0 overdue; cron-health-scan nextRun 20:53 未跑=idleOnly+20:49 heartbeat-main 独占通道, 非故障; 21:05 blogwatcher ok (429 已清); 21:16 proxy-watchdog/21:10 flclash/20:58 sentry/20:55 rsshub 全 ok; tier_policy_tracker 实跑 advise 案 0 verdict=waiting"
     }
   ],
   "last_run": "2026-12-09T18:49+08:00",
-  "lastHeartbeatAtMs": 1797130625263,
+  "lastHeartbeatAtMs": 1797205794786,
   "lastCheckAtMs": 1797031264659,
   "_log": [
     {
