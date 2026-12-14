@@ -149,7 +149,8 @@ def main():
         print("⚠️ 影子台账不存在:", LEDGER_PATH)
         return 1
     ledger = json.load(open(LEDGER_PATH, encoding="utf-8"))
-    res = judge(ledger)
+    from datetime import date as _date
+    res = judge(ledger, today=_date.today().strftime("%Y-%m-%d"))
     if args.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
     else:
