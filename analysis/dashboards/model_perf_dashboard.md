@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-14 12:30:37
+更新时间: 2026-12-14 13:30:37
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 122 |
+| 总决策数 | 123 |
 | 成功 | 110 |
-| 失败 | 12 |
+| 失败 | 13 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **90.2%** |
-| 错误事件 | 23 |
+| **成功率** | **89.4%** |
+| 错误事件 | 24 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -22,12 +22,12 @@
 | provider/model | 原因 | 次数 |
 |---|---|---|
 | nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 293 |
-| amd-radeon/GLM-5.3-Flash | server_error | 184 |
+| amd-radeon/GLM-5.3-Flash | server_error | 238 |
 | amd-radeon/GLM-5.3-Flash | timeout | 33 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 26 |
+| amd-radeon/DeepSeek-V4.1-Flash | server_error | 18 |
 | nvidia-2/deepseek-ai/deepseek-v4.1-flash | timeout | 11 |
 | amd-direct/GLM-5.3-Flash | timeout | 10 |
-| amd-radeon/DeepSeek-V4.1-Flash | server_error | 8 |
 | amd-radeon/DeepSeek-V4-Flash | rate_limit | 2 |
 | nvidia-2/mistralai/mistral-large-4-1t-a52b | timeout | 1 |
 | amd-direct/DeepSeek-V4.1-Flash | ? | 1 |
@@ -51,7 +51,7 @@
 |---|---|
 | unknown | 113 |
 | timeout | 6 |
-| server_error | 3 |
+| server_error | 4 |
 
 ### 模型调用分布
 
@@ -66,7 +66,7 @@
 | Lane | 次数 |
 |---|---|
 | ? | 67 |
-| cron-nested | 55 |
+| cron-nested | 56 |
 
 ### 按小时趋势
 
@@ -82,3 +82,4 @@
 | 07:00 | 1 | 4 | 0 | 0 |
 | 10:00 | 2 | 2 | 0 | 0 |
 | 11:00 | 1 | 1 | 0 | 0 |
+| 13:00 | 0 | 1 | 0 | 0 |
