@@ -28,6 +28,10 @@ from analysis.service import get_trading_days
 
 CONFLICTS_DIR = os.path.join(WORKSPACE, "data", "runtime", "plan_conflicts")
 STOCK_DATA_DIR = os.path.join(WORKSPACE, "data", "stock_data")
+# 2026-12-14 新增：备用取价源。stock_data 由 universe-weekly-refresh 周六全量补拉（日频滞后到周一）,
+# 数据湖 universe/daily 由 data-lake-daily-increment 交易日 17:45 逐日更新（T+0 夜间即到）。
+# stock_data 缺当日 bar 时 fallback 数据湖，避免审计样本无谓延迟 1-3 天。
+LAKE_DATA_DIR = os.path.join(WORKSPACE, "data", "universe", "daily")
 
 HORIZONS = (5, 10, 20)
 
@@ -56,28 +60,32 @@ _CLOSE_CACHE = {}
 
 
 def _get_close(sym, date_str):
-    """取指定票指定日期收盘价；无数据返回 None。"""
+    """取指定票指定日期收盘价；主源 stock_data，缺 bar 时 fallback 数据湖；两源皆无返回 None。"""
     key = (sym, date_str)
     if key in _CLOSE_CACHE:
         return _CLOSE_CACHE[key]
-    csv_path = os.path.join(STOCK_DATA_DIR, f"{sym}.csv")
-    if not os.path.exists(csv_path):
-        _CLOSE_CACHE[key] = None
-        return None
-    try:
-        df = pd.read_csv(csv_path)
-        df["date"] = df["date"].astype(str)
-        row = df[df["date"] == date_str]
-        val = float(row["close"].iloc[0]) if not row.empty else None
-    except Exception:
-        val = None
+    val = None
+    for data_dir in (STOCK_DATA_DIR, LAKE_DATA_DIR):
+        csv_path = os.path.join(data_dir, f"{sym}.csv")
+        if not os.path.exists(csv_path):
+            continue
+        try:
+            df = pd.read_csv(csv_path)
+            df["date"] = df["date"].astype(str)
+            row = df[df["date"] == date_str]
+            val = float(row["close"].iloc[0]) if not row.empty else None
+        except Exception:
+            val = None
+        if val is not None:
+            break  # 主源命中即停；否则试下一源（数据湖）
     _CLOSE_CACHE[key] = val
     return val
 
 
 def load_conflicts():
-    """加载所有拦截冲突日志（跳过审计产物自身与备份文件）"""
+    """加载所有拦截冲突日志（跳过审计产物自身与备份文件；去重）。"""
     all_conflicts = []
+    seen = set()
     fps = sorted(glob.glob(os.path.join(CONFLICTS_DIR, "*.json")))
     for fp in fps:
         base = os.path.basename(fp)
@@ -89,6 +97,14 @@ def load_conflicts():
                 data = json.load(f)
                 for entry in data:
                     entry["intercept_date"] = date_str
+                    # 去重：同一拦截日同票同动作同价 = 同一意图被重复消费记录
+                    # （如 12-05 两条 09:15/09:16 记录来自同一意图的两轮消费校验），
+                    # 不去重会双倍计入样本并把避坑率/均值同权重复。
+                    dedup_key = (entry["intercept_date"], entry.get("symbol"),
+                                 entry.get("action"), entry.get("intercept_price"))
+                    if dedup_key in seen:
+                        continue
+                    seen.add(dedup_key)
                     all_conflicts.append(entry)
         except Exception as e:
             print(f"⚠️ 读取 {fp} 失败: {e}")
