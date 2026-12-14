@@ -1,29 +1,29 @@
 {
   "date": "2026-12-15",
   "provider": "amd-direct",
-  "generated_at": "2026-12-15T05:33:07.946519",
+  "generated_at": "2026-12-15T05:34:00.631690",
   "stats": [
     {
       "log_file": "openclaw-2026-12-15.log",
-      "total_decisions": 47,
-      "success": 41,
+      "total_decisions": 49,
+      "success": 43,
       "fail": 6,
       "cancelled": 0,
-      "rated_decisions": 47,
-      "success_rate_pct": 87.2,
+      "rated_decisions": 49,
+      "success_rate_pct": 87.8,
       "decisions": {
-        "candidate_succeeded": 41,
+        "candidate_succeeded": 43,
         "candidate_failed": 6
       },
       "reasons": {
-        "unknown": 47
+        "unknown": 49
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 41,
+        "mistralai/mistral-large-4-1t-a52b": 43,
         "DeepSeek-V4-Flash": 6
       },
       "lanes": {
-        "?": 47
+        "?": 49
       },
       "hourly": {
         "04": {
@@ -33,7 +33,7 @@
           "other": 0
         },
         "05": {
-          "success": 25,
+          "success": 27,
           "fail": 6,
           "cancelled": 0,
           "other": 0
@@ -41,7 +41,7 @@
       },
       "model_stats": {
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 41,
+          "success": 43,
           "fail": 0
         },
         "DeepSeek-V4-Flash": {
@@ -50,8 +50,8 @@
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 43,
-        "amd-radeon|candidate_succeeded": 38,
+        "nvidia-2|candidate_failed": 45,
+        "amd-radeon|candidate_succeeded": 40,
         "amd-radeon|candidate_failed": 4,
         "amd-direct|candidate_succeeded": 3,
         "amd-direct|candidate_failed": 2
