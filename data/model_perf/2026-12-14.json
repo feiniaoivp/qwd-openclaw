@@ -1,7 +1,7 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T07:30:37.522305",
+  "generated_at": "2026-12-14T09:30:38.009043",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
@@ -267,6 +267,7 @@
       "upstream_failures": {
         "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 293,
         "amd-radeon/GLM-5.3-Flash|timeout": 27,
+        "amd-radeon/GLM-5.3-Flash|server_error": 26,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 25,
         "nvidia-2/deepseek-ai/deepseek-v4.1-flash|timeout": 11,
         "amd-direct/GLM-5.3-Flash|timeout": 10,
