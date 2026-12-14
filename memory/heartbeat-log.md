@@ -749,3 +749,13 @@
 - nvidia 410 死端点挂账不变，不重复推送。盘中无需执行动作，静默不推送。
 - 更新时间: 2026-12-14 10:48
 - 2026-12-14 11:31 model-perf-sentry tick: 90.8% (109/120, 11 fail) — 微降0.7pp vs 10:30, 新增2调用1成1败; commit b98ba70; 私聊投递 msg 7415
+
+## 19:24 心跳（2026-12-14，收盘后复核）
+- automation scratch 清单为空（automations 仅本 job；上一轮 11:24 run lastRunStatus=error 为 10min 模型超时，本轮恢复）。
+- 收盘窗口销案：9 笔卖单已消费——12-14 文件 5 笔 ARB030_REDUCE（越秀/汇川/久立/科华/恒生）+ 12-11 文件 4 笔 030 防御（长电/恒力/通富/福耀）均 FILLED_UNVERIFIED；12-10 两笔旧买单 CANCELLED。
+- data-lake 17:45 首跑 ✓ 销案：240 只全更新 exit 0，其后幂等跑 0 失败。
+- watch10 15:50 收盘快照 ✓：NAV 1,122,494 (+12.25%)；ATR 止损触发 601939 11.58≤11.84；12-15 13:10 后无推送，属无信号静默。
+- 新挂账 1：605566 福莱蒽特 15:46 生成 kdj_cci 买入 PENDING（satellite 桶，止损 19.07），待 12-15 开盘消费，未推送（收盘后）。
+- model-perf：amd-direct 连续 2 tick <60%，18:30 alert 已发（既往链路），consecutive_low 已回 0；补推 6 个 perf 提交至 origin/main（bd71d5c..bd8e537）。
+- 挂账不变：nvidia 410 死端点待用户拍板、universe-weekly-refresh ce4 待 12-19。
+- 更新时间: 2026-12-14 19:24
