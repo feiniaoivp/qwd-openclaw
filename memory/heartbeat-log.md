@@ -722,3 +722,30 @@
 - 挂账不变：nvidia deepseek-v4.1-flash 410 死端点待用户拍板，不重复推送。
 - 静默窗口，不推送。
 - 更新时间: 2026-12-14 08:18
+
+## 08:48 心跳（2026-12-14）— 周一盘前静默窗口，全清
+- automation scratch 清单为空；cron 扫描无新 error/overdue（仍为 3 个已知历史项：watch10 09:00 复跑 / universe-weekly-refresh ce4 待 12-19 / 特高压周复盘已补档）。
+- 今日锚点不变：9 笔卖单 PENDING 15:00-15:45 收盘窗口消费、data-lake 新 wrapper 17:45 首跑验收、watch10 09:00 复跑（约 10 分钟后）；nvidia 410 死端点挂账待用户拍板，不重复推送。
+- 静默窗口，不推送。
+- 更新时间: 2026-12-14 08:48
+
+## 09:18 心跳（2026-12-14）— 开盘后首轮，全清+1销案
+- **watch10-intraday-push 09:00 复跑 ✓ 销案**：cron runs 实证 status ok / exit 0（362ms，"command ok with no output"=无预警信号静默跳过，属正常），12-11 SSL EOF 瞬时签名正式销案；cron 剩 2 个已知历史项（universe-weekly-refresh ce4 待 12-19 / 特高压周复盘已补档），0 overdue。
+- automation scratch 清单为空；模型链 re-pin + 主链 #5 换模型均已由并行会话落地（见 2026-12-14.md），无需动作。
+- 今日锚点不变：9 笔卖单 PENDING（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）15:00-15:45 收盘窗口消费、data-lake 新 wrapper 17:45 首跑验收；nvidia 410 死端点挂账待用户拍板，不重复推送。
+- 静默不推送。
+- 更新时间: 2026-12-14 09:18
+
+## 10:18 心跳（2026-12-14）— 盘中全清，锚点未到期
+- cron 88 job 扫描：0 overdue；2 error 均为已知周六周报族（universe-weekly-refresh / sector-overseas-weekly-review，next 12-19），无新错。
+- 意向复核：9 笔卖单 PENDING（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）待 15:00-15:45 窗口消费，当前 10:18 未到期不动作；data-lake 17:45 首跑锚点不变。
+- nvidia 410 死端点挂账不变，不重复推送。盘中无需执行动作，静默不推送。
+- 更新时间: 2026-12-14 10:18
+
+## 10:48 心跳（2026-12-14）— 盘中全清，锚点未到期
+- cron 88 job 扫描：0 overdue；2 error 均为已知周六周报族（universe-weekly-refresh ce4 SIGTERM / sector-overseas-weekly-review 新浪 SSL EOF，next 均 12-19），无新错。
+- 盘中链路全绿：watch10/intraday-watch-1207/竞价链路/公告秒级推送均 ok；TG 通路正常。
+- 意向复核：9 笔卖单 PENDING（12-14 文件 5 笔 ARB030_REDUCE + 12-11 文件 4 笔 030 防御）待 15:00-15:45 窗口消费，10:48 未到期不动作；data-lake 17:45 首跑锚点不变。
+- nvidia 410 死端点挂账不变，不重复推送。盘中无需执行动作，静默不推送。
+- 更新时间: 2026-12-14 10:48
+- 2026-12-14 11:31 model-perf-sentry tick: 90.8% (109/120, 11 fail) — 微降0.7pp vs 10:30, 新增2调用1成1败; commit b98ba70; 私聊投递 msg 7415
