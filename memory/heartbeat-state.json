@@ -1,6 +1,6 @@
 {
   "lastChecks": {
-    "heartbeat": 1797207682.399764,
+    "heartbeat": 1797222190.678401,
     "security_audit": 1789954238,
     "cron_pipeline_audit": 1790553000,
     "tg_transport_audit": 1789614041,
@@ -24,7 +24,7 @@
     "proactivity-review": 1796159956,
     "self-improving-scan": 1795431719,
     "state-bookkeeping": 1797189795.648118,
-    "heartbeatIso": "2026-12-14T08:18+08:00",
+    "heartbeatIso": "2026-12-14T11:48+08:00",
     "proactivity": "2026-11-21 18:39",
     "self-improving": "2026-11-21 18:39",
     "blogwatcher_feed_repair": 1795868648,
@@ -94,7 +94,13 @@
     "heartbeat_20261214_0548": 1797198753.120925,
     "heartbeat_20261214_0618": 1797200408.6274471,
     "heartbeat_20261214_0748": 1797205794.786881,
-    "heartbeat_20261214_0818": 1797207682.399764
+    "heartbeat_20261214_0818": 1797207682.399764,
+    "heartbeat_20261214_0848": 1797209394.116426,
+    "heartbeat_20261214_0918": 1797211393.649013,
+    "heartbeat_20261214_1018": 1797214946.3507462,
+    "heartbeat_20261214_1118": 1797218280.0,
+    "heartbeat_20261214_1148": 1797220567664.8699,
+    "heartbeat_20261214_1219": 1797222190.678402
   },
   "notes": {
     "auction_signal_push_error": {
@@ -694,8 +700,13 @@
       "note": "12-12 03:20 heartbeat: 7 jobs all healthy, 0 alerts, data sources 4/4 OK (sina/baostock/akshare); Saturday non-trading; watch10 12-11 14:50 transient sina SSL EOF self-recovered (job health 1.0)."
     }
   ],
-  "heartbeatIso": "2026-12-14T07:48+08:00",
+  "heartbeatIso": "2026-12-14T10:18+08:00",
   "recentResults": [
+    {
+      "ts": 1797220567664.8699,
+      "result": "no_change",
+      "note": "12-14 11:48 heartbeat: 全清。cron-health-check exit0 4/4 数据源 OK；88 job 0 overdue，仅 2 个已知下周六周报族 error；盘中 16/16 ok；TG/google 302。锚点不变：9 笔卖单 15:00-15:45、data-lake 17:45 首跑；nvidia 410 挂账不变。"
+    },
     {
       "ts": 1797205794786,
       "result": "no_change",
@@ -748,9 +759,14 @@
     }
   ],
   "last_run": "2026-12-09T18:49+08:00",
-  "lastHeartbeatAtMs": 1797205794786,
+  "lastHeartbeatAtMs": 1797222190678.403,
   "lastCheckAtMs": 1797031264659,
   "_log": [
+    {
+      "ts": 1797220567664.8699,
+      "result": "no_change",
+      "note": "12-14 11:48 heartbeat: cron-health-check exit0 (4/4 数据源 OK、0 alerts、0 missing)；cron 88 job 0 overdue，2 error 均已知下周六周报族（universe-weekly-refresh ce4 SIGTERM / sector-overseas-weekly ce1 新浪 SSL EOF，next 12-19）；盘中 16/16 ok（watch10/intraday/公告推送全绿）；TG/google 302。9 笔卖单 PENDING 待 15:00-15:45 窗口、data-lake 17:45 首跑锚点不变；nvidia 410 挂账不变。静默不推送。"
+    },
     {
       "ts": 1797166495373,
       "result": "no_change",
