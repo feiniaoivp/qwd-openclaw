@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-14 15:30:38
+更新时间: 2026-12-14 16:30:39
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 245 |
-| 成功 | 143 |
-| 失败 | 102 |
+| 总决策数 | 294 |
+| 成功 | 160 |
+| 失败 | 134 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **58.4%** |
-| 错误事件 | 217 |
+| **成功率** | **54.4%** |
+| 错误事件 | 258 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -23,13 +23,13 @@
 |---|---|---|
 | nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 293 |
 | amd-radeon/GLM-5.3-Flash | server_error | 267 |
-| amd-direct/GLM-5.3-Flash | server_error | 92 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 42 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 42 |
+| amd-direct/GLM-5.3-Flash | server_error | 95 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 58 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 58 |
 | amd-radeon/GLM-5.3-Flash | timeout | 34 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 26 |
+| amd-direct/GLM-5.3-Flash | timeout | 22 |
 | amd-radeon/DeepSeek-V4.1-Flash | server_error | 19 |
-| amd-direct/GLM-5.3-Flash | timeout | 16 |
 | nvidia-2/deepseek-ai/deepseek-v4.1-flash | timeout | 11 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
@@ -37,6 +37,7 @@
 | model | causeCode | 次数 |
 |---|---|---|
 | GLM-5.3-Flash | ECONNRESET | 10 |
+| GLM-5.3-Flash | ? | 1 |
 
 ### 失败明细（原因 × 模型，fallback 决策侧）
 
@@ -51,8 +52,8 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 146 |
-| rate_limit | 84 |
+| unknown | 163 |
+| rate_limit | 116 |
 | timeout | 9 |
 | server_error | 6 |
 
@@ -60,7 +61,7 @@
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| GLM-5.3-Flash | 38 | 33 | 5 | 86.8% |
+| GLM-5.3-Flash | 55 | 50 | 5 | 90.9% |
 | mistralai/mistral-large-4-1t-a52b | 2 | 2 | 0 | 100.0% |
 | DeepSeek-V4.1-Flash | 2 | 1 | 1 | 50.0% |
 | DeepSeek-V4-Flash | 1 | 0 | 1 | 0.0% |
@@ -69,7 +70,7 @@
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 178 |
+| cron-nested | 227 |
 | ? | 67 |
 
 ### 按小时趋势
@@ -88,4 +89,5 @@
 | 11:00 | 1 | 1 | 0 | 0 |
 | 13:00 | 3 | 9 | 0 | 0 |
 | 14:00 | 19 | 40 | 0 | 0 |
-| 15:00 | 11 | 41 | 0 | 0 |
+| 15:00 | 23 | 63 | 0 | 0 |
+| 16:00 | 5 | 10 | 0 | 0 |
