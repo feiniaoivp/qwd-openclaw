@@ -1,35 +1,35 @@
 {
   "date": "2026-12-14",
   "provider": "amd-direct",
-  "generated_at": "2026-12-14T16:30:39.794165",
+  "generated_at": "2026-12-14T17:30:38.410859",
   "stats": [
     {
       "log_file": "openclaw-2026-12-14.log",
-      "total_decisions": 294,
-      "success": 160,
-      "fail": 134,
+      "total_decisions": 309,
+      "success": 164,
+      "fail": 145,
       "cancelled": 0,
-      "rated_decisions": 294,
-      "success_rate_pct": 54.4,
+      "rated_decisions": 309,
+      "success_rate_pct": 53.1,
       "decisions": {
-        "candidate_succeeded": 160,
-        "candidate_failed": 134
+        "candidate_succeeded": 164,
+        "candidate_failed": 145
       },
       "reasons": {
-        "unknown": 163,
-        "rate_limit": 116,
-        "timeout": 9,
+        "unknown": 167,
+        "rate_limit": 126,
+        "timeout": 10,
         "server_error": 6
       },
       "models": {
-        "GLM-5.3-Flash": 124,
+        "GLM-5.3-Flash": 134,
+        "DeepSeek-V4.1-Flash": 67,
         "mistralai/mistral-large-4-1t-a52b": 64,
-        "DeepSeek-V4.1-Flash": 62,
         "deepseek-ai/deepseek-v4.1-flash": 41,
         "DeepSeek-V4-Flash": 3
       },
       "lanes": {
-        "cron-nested": 227,
+        "cron-nested": 242,
         "?": 67
       },
       "hourly": {
@@ -113,7 +113,13 @@
         },
         "16": {
           "success": 5,
-          "fail": 10,
+          "fail": 13,
+          "cancelled": 0,
+          "other": 0
+        },
+        "17": {
+          "success": 4,
+          "fail": 8,
           "cancelled": 0,
           "other": 0
         }
@@ -132,27 +138,56 @@
           "fail": 3
         },
         "GLM-5.3-Flash": {
-          "success": 54,
-          "fail": 70
+          "success": 58,
+          "fail": 76
         },
         "DeepSeek-V4.1-Flash": {
           "success": 1,
-          "fail": 61
+          "fail": 66
         }
       },
       "candidate_provider_breakdown": {
-        "amd-radeon|candidate_failed": 127,
+        "amd-radeon|candidate_failed": 137,
         "amd-radeon|candidate_succeeded": 107,
         "nvidia-2|candidate_failed": 65,
-        "amd-direct|candidate_succeeded": 53,
+        "amd-direct|candidate_succeeded": 57,
         "nvidia|candidate_failed": 41,
-        "amd-direct|candidate_failed": 7,
-        "deepseek|candidate_succeeded": 3,
+        "amd-direct|candidate_failed": 8,
+        "deepseek|candidate_succeeded": 4,
         "nvidia|probe_cooldown_candidate": 1
       },
       "recent_errors": [
         {
-          "time": "2026-12-14T15:54:43.409+08:00",
+          "time": "2026-12-14T16:31:46.251+08:00",
+          "type": "provider-error",
+          "model": "GLM-5.3-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-14T16:32:05.653+08:00",
+          "type": "provider-error",
+          "model": "GLM-5.3-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-14T16:32:30.294+08:00",
+          "type": "provider-error",
+          "model": "GLM-5.3-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-14T16:32:30.373+08:00",
+          "model": "GLM-5.3-Flash",
+          "reason": "timeout",
+          "status": 408,
+          "code": "ECONNRESET",
+          "lane": "cron-nested"
+        },
+        {
+          "time": "2026-12-14T16:58:40.817+08:00",
           "model": "GLM-5.3-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -160,7 +195,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T15:54:46.633+08:00",
+          "time": "2026-12-14T16:58:43.559+08:00",
           "model": "DeepSeek-V4.1-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -168,7 +203,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T15:55:03.755+08:00",
+          "time": "2026-12-14T17:04:43.430+08:00",
           "model": "GLM-5.3-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -176,7 +211,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T15:55:07.203+08:00",
+          "time": "2026-12-14T17:04:46.174+08:00",
           "model": "DeepSeek-V4.1-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -184,21 +219,35 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T15:55:51.197+08:00",
+          "time": "2026-12-14T17:07:11.475+08:00",
+          "type": "provider-error",
+          "model": "GLM-5.3-Flash",
+          "error": "Error",
+          "cause": "?"
+        },
+        {
+          "time": "2026-12-14T17:09:06.519+08:00",
           "type": "provider-error",
           "model": "GLM-5.3-Flash",
           "error": "TypeError",
           "cause": "SocketError"
         },
         {
-          "time": "2026-12-14T15:58:20.985+08:00",
+          "time": "2026-12-14T17:10:09.977+08:00",
           "type": "provider-error",
           "model": "GLM-5.3-Flash",
           "error": "TypeError",
           "cause": "SocketError"
         },
         {
-          "time": "2026-12-14T15:58:39.945+08:00",
+          "time": "2026-12-14T17:10:16.389+08:00",
+          "type": "provider-error",
+          "model": "GLM-5.3-Flash",
+          "error": "Error",
+          "cause": "TypeError"
+        },
+        {
+          "time": "2026-12-14T17:15:00.632+08:00",
           "model": "GLM-5.3-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -206,7 +255,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T15:58:42.729+08:00",
+          "time": "2026-12-14T17:15:03.356+08:00",
           "model": "DeepSeek-V4.1-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -214,7 +263,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T16:03:18.914+08:00",
+          "time": "2026-12-14T17:18:45.765+08:00",
           "model": "GLM-5.3-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -222,7 +271,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T16:03:21.797+08:00",
+          "time": "2026-12-14T17:18:48.587+08:00",
           "model": "DeepSeek-V4.1-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -230,53 +279,21 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T16:11:30.254+08:00",
-          "model": "GLM-5.3-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:11:33.400+08:00",
-          "model": "DeepSeek-V4.1-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:14:21.617+08:00",
+          "time": "2026-12-14T17:20:51.150+08:00",
           "type": "provider-error",
           "model": "GLM-5.3-Flash",
           "error": "TypeError",
           "cause": "SocketError"
         },
         {
-          "time": "2026-12-14T16:15:03.640+08:00",
-          "model": "GLM-5.3-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:15:06.307+08:00",
-          "model": "DeepSeek-V4.1-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:15:44.732+08:00",
+          "time": "2026-12-14T17:21:59.728+08:00",
           "type": "provider-error",
           "model": "GLM-5.3-Flash",
-          "error": "TypeError",
-          "cause": "SocketError"
+          "error": "Error",
+          "cause": "?"
         },
         {
-          "time": "2026-12-14T16:18:45.623+08:00",
+          "time": "2026-12-14T17:28:40.322+08:00",
           "model": "GLM-5.3-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -284,23 +301,7 @@
           "lane": "cron-nested"
         },
         {
-          "time": "2026-12-14T16:18:48.499+08:00",
-          "model": "DeepSeek-V4.1-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:28:41.200+08:00",
-          "model": "GLM-5.3-Flash",
-          "reason": "rate_limit",
-          "status": 429,
-          "code": "",
-          "lane": "cron-nested"
-        },
-        {
-          "time": "2026-12-14T16:28:44.068+08:00",
+          "time": "2026-12-14T17:28:43.029+08:00",
           "model": "DeepSeek-V4.1-Flash",
           "reason": "rate_limit",
           "status": 429,
@@ -308,27 +309,27 @@
           "lane": "cron-nested"
         }
       ],
-      "error_count": 258,
+      "error_count": 282,
       "upstream_failures": {
         "nvidia/deepseek-ai/deepseek-v4.1-flash|timeout": 293,
         "amd-radeon/GLM-5.3-Flash|server_error": 267,
-        "amd-direct/GLM-5.3-Flash|server_error": 95,
-        "amd-radeon/GLM-5.3-Flash|rate_limit": 58,
-        "amd-radeon/DeepSeek-V4.1-Flash|rate_limit": 58,
+        "amd-direct/GLM-5.3-Flash|server_error": 97,
+        "amd-radeon/GLM-5.3-Flash|rate_limit": 63,
+        "amd-radeon/DeepSeek-V4.1-Flash|rate_limit": 63,
         "amd-radeon/GLM-5.3-Flash|timeout": 34,
+        "amd-direct/GLM-5.3-Flash|timeout": 33,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 26,
-        "amd-direct/GLM-5.3-Flash|timeout": 22,
         "amd-radeon/DeepSeek-V4.1-Flash|server_error": 19,
         "nvidia-2/deepseek-ai/deepseek-v4.1-flash|timeout": 11
       },
       "transport_failures": {
-        "GLM-5.3-Flash|ECONNRESET": 10,
+        "GLM-5.3-Flash|ECONNRESET": 17,
         "GLM-5.3-Flash|?": 1
       },
       "fail_reason_model": {
-        "rate_limit|GLM-5.3-Flash": 58,
-        "rate_limit|DeepSeek-V4.1-Flash": 58,
-        "timeout|GLM-5.3-Flash": 7,
+        "rate_limit|GLM-5.3-Flash": 63,
+        "rate_limit|DeepSeek-V4.1-Flash": 63,
+        "timeout|GLM-5.3-Flash": 8,
         "server_error|GLM-5.3-Flash": 5,
         "unknown|DeepSeek-V4-Flash": 3,
         "timeout|DeepSeek-V4.1-Flash": 2,

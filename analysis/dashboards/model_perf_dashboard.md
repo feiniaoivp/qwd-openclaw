@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-14 16:30:39
+更新时间: 2026-12-14 17:30:38
 追踪日期: 2026-12-14
 
 ## 📊 openclaw-2026-12-14.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 294 |
-| 成功 | 160 |
-| 失败 | 134 |
+| 总决策数 | 309 |
+| 成功 | 164 |
+| 失败 | 145 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **54.4%** |
-| 错误事件 | 258 |
+| **成功率** | **53.1%** |
+| 错误事件 | 282 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -23,12 +23,12 @@
 |---|---|---|
 | nvidia/deepseek-ai/deepseek-v4.1-flash | timeout | 293 |
 | amd-radeon/GLM-5.3-Flash | server_error | 267 |
-| amd-direct/GLM-5.3-Flash | server_error | 95 |
-| amd-radeon/GLM-5.3-Flash | rate_limit | 58 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 58 |
+| amd-direct/GLM-5.3-Flash | server_error | 97 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 63 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 63 |
 | amd-radeon/GLM-5.3-Flash | timeout | 34 |
+| amd-direct/GLM-5.3-Flash | timeout | 33 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 26 |
-| amd-direct/GLM-5.3-Flash | timeout | 22 |
 | amd-radeon/DeepSeek-V4.1-Flash | server_error | 19 |
 | nvidia-2/deepseek-ai/deepseek-v4.1-flash | timeout | 11 |
 
@@ -36,14 +36,14 @@
 
 | model | causeCode | 次数 |
 |---|---|---|
-| GLM-5.3-Flash | ECONNRESET | 10 |
+| GLM-5.3-Flash | ECONNRESET | 17 |
 | GLM-5.3-Flash | ? | 1 |
 
 ### 失败明细（原因 × 模型，fallback 决策侧）
 
 | 原因 | 模型 | 次数 |
 |---|---|---|
-| timeout | GLM-5.3-Flash | 4 |
+| timeout | GLM-5.3-Flash | 5 |
 | unknown | DeepSeek-V4-Flash | 1 |
 | server_error | DeepSeek-V4.1-Flash | 1 |
 | server_error | GLM-5.3-Flash | 1 |
@@ -52,16 +52,16 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 163 |
-| rate_limit | 116 |
-| timeout | 9 |
+| unknown | 167 |
+| rate_limit | 126 |
+| timeout | 10 |
 | server_error | 6 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| GLM-5.3-Flash | 55 | 50 | 5 | 90.9% |
+| GLM-5.3-Flash | 60 | 54 | 6 | 90.0% |
 | mistralai/mistral-large-4-1t-a52b | 2 | 2 | 0 | 100.0% |
 | DeepSeek-V4.1-Flash | 2 | 1 | 1 | 50.0% |
 | DeepSeek-V4-Flash | 1 | 0 | 1 | 0.0% |
@@ -70,7 +70,7 @@
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 227 |
+| cron-nested | 242 |
 | ? | 67 |
 
 ### 按小时趋势
@@ -90,4 +90,5 @@
 | 13:00 | 3 | 9 | 0 | 0 |
 | 14:00 | 19 | 40 | 0 | 0 |
 | 15:00 | 23 | 63 | 0 | 0 |
-| 16:00 | 5 | 10 | 0 | 0 |
+| 16:00 | 5 | 13 | 0 | 0 |
+| 17:00 | 4 | 8 | 0 | 0 |

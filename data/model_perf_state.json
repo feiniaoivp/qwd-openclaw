@@ -1,5 +1,5 @@
 {
-  "consecutive_low": 0,
+  "consecutive_low": 1,
   "last_alert": "2026-12-14T15:32:22.193555",
   "history": [
     {
@@ -813,13 +813,26 @@
       "recent_rate": 34.7,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T17:30:38.433214",
+      "date": "2026-12-14",
+      "total": 309,
+      "all_total": 309,
+      "all_success": 164,
+      "rated": 309,
+      "success": 164,
+      "success_rate": 53.1,
+      "recent_rate": 26.7,
+      "anchored": true,
+      "consecutive_low": 1
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-14T16:30:39.819896",
+    "ts": "2026-12-14T17:30:38.433214",
     "date": "2026-12-14",
-    "total": 294,
-    "rated": 294,
-    "success": 160
+    "total": 309,
+    "rated": 309,
+    "success": 164
   }
 }
