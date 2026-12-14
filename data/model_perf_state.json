@@ -774,13 +774,26 @@
       "recent_rate": 0.0,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-14T14:30:39.357479",
+      "date": "2026-12-14",
+      "total": 169,
+      "all_total": 169,
+      "all_success": 124,
+      "rated": 169,
+      "success": 124,
+      "success_rate": 73.4,
+      "recent_rate": 30.4,
+      "anchored": true,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-14T13:30:37.785265",
+    "ts": "2026-12-14T14:30:39.357479",
     "date": "2026-12-14",
-    "total": 123,
-    "rated": 123,
-    "success": 110
+    "total": 169,
+    "rated": 169,
+    "success": 124
   }
 }
