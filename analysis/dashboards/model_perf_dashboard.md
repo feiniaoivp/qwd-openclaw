@@ -1,17 +1,17 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-16 05:30:39
+更新时间: 2026-12-16 06:30:39
 追踪日期: 2026-12-16
 
 ## 📊 openclaw-2026-12-16.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 102 |
-| 成功 | 90 |
+| 总决策数 | 133 |
+| 成功 | 121 |
 | 失败 | 12 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **88.2%** |
+| **成功率** | **91.0%** |
 | 错误事件 | 12 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
@@ -24,6 +24,7 @@
 | amd-radeon/GLM-5.3-Flash | timeout | 6 |
 | amd-radeon/GLM-5.3-Flash | server_error | 2 |
 | amd-radeon/DeepSeek-V4-Flash | server_error | 1 |
+| amd-radeon/DeepSeek-V4-Flash | timeout | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -39,7 +40,7 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 96 |
+| unknown | 127 |
 | timeout | 3 |
 | rate_limit | 3 |
 
@@ -54,11 +55,11 @@
 
 | Lane | 次数 |
 |---|---|
-| ? | 102 |
+| ? | 133 |
 
 ### 按小时趋势
 
 | 小时 | 成功 | 失败 | 取消 | 其他 |
 |---|---|---|---|---|
 | 04:00 | 51 | 4 | 0 | 0 |
-| 05:00 | 39 | 8 | 0 | 0 |
+| 05:00 | 70 | 8 | 0 | 0 |
