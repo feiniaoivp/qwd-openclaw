@@ -510,6 +510,17 @@ def main():
     if not r["success"]:
         print("⚠️ failure_cases ledger→sqlite 同步契约被破坏（见上方），收盘推送可能再读旧库存（不阻断流水线）...")
 
+    # 步骤 0t4: structural_fix_tickets json→sqlite 双 schema 兼容 + 孤儿对账契约门禁（2026-12-15 新增）
+    # 缘起：build_tickets 的 SFT-*（unified_v2：created/rc_90d）与 logic_audit_guard 的
+    # AUDIT-*（created_at/rc_count）两套 schema 并存，迁移函数只读 AUDIT 字段 → 12 张
+    # SFT 全撞 NOT NULL 写不进；改 ticket_id 后 sqlite 留 7 条孤儿 → 看板 OPEN 工单数虚高
+    # （25 vs 18）。测试只写临时目录，失败不阻断但可见告警。
+    print("\n🚦 步骤 0t4/9: structural_fix_tickets 同步契约门禁 (test_structural_fix_tickets_sync.py)")
+    r = run_script("test_structural_fix_tickets_sync.py", timeout=60)
+    results["structural_fix_tickets_sync"] = r
+    if not r["success"]:
+        print("⚠️ structural_fix_tickets json→sqlite 同步契约被破坏（见上方），看板 OPEN 工单数可能失真（不阻断流水线）...")
+
     # 步骤 0u: 对撞 U 型假设样本监测（2026-10-19 新增，10-18 反事实报告遗留 TODO）
     # --replay 先重放刷新评估日明细（样本能自然增长的唯一途径），失败降级用旧明细；
     # 计数 >100 自动跑 U 型重测并落盘报告。监测型步骤，不阻断。
