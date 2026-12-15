@@ -1,31 +1,31 @@
 {
   "date": "2026-12-16",
   "provider": "amd-direct",
-  "generated_at": "2026-12-16T05:30:39.583812",
+  "generated_at": "2026-12-16T06:30:39.802195",
   "stats": [
     {
       "log_file": "openclaw-2026-12-16.log",
-      "total_decisions": 102,
-      "success": 90,
+      "total_decisions": 133,
+      "success": 121,
       "fail": 12,
       "cancelled": 0,
-      "rated_decisions": 102,
-      "success_rate_pct": 88.2,
+      "rated_decisions": 133,
+      "success_rate_pct": 91.0,
       "decisions": {
         "candidate_failed": 12,
-        "candidate_succeeded": 90
+        "candidate_succeeded": 121
       },
       "reasons": {
-        "unknown": 96,
+        "unknown": 127,
         "timeout": 3,
         "rate_limit": 3
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 90,
+        "mistralai/mistral-large-4-1t-a52b": 121,
         "DeepSeek-V4-Flash": 12
       },
       "lanes": {
-        "?": 102
+        "?": 133
       },
       "hourly": {
         "04": {
@@ -35,7 +35,7 @@
           "other": 0
         },
         "05": {
-          "success": 39,
+          "success": 70,
           "fail": 8,
           "cancelled": 0,
           "other": 0
@@ -47,13 +47,13 @@
           "fail": 12
         },
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 90,
+          "success": 121,
           "fail": 0
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 93,
-        "amd-radeon|candidate_succeeded": 80,
+        "nvidia-2|candidate_failed": 124,
+        "amd-radeon|candidate_succeeded": 111,
         "amd-radeon|candidate_failed": 11,
         "amd-direct|candidate_succeeded": 10,
         "amd-direct|candidate_failed": 1
@@ -160,7 +160,8 @@
       "upstream_failures": {
         "amd-radeon/GLM-5.3-Flash|timeout": 6,
         "amd-radeon/GLM-5.3-Flash|server_error": 2,
-        "amd-radeon/DeepSeek-V4-Flash|server_error": 1
+        "amd-radeon/DeepSeek-V4-Flash|server_error": 1,
+        "amd-radeon/DeepSeek-V4-Flash|timeout": 1
       },
       "transport_failures": {},
       "fail_reason_model": {
