@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-16 04:30:39
+更新时间: 2026-12-16 05:30:39
 追踪日期: 2026-12-16
 
 ## 📊 openclaw-2026-12-16.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 0 |
-| 成功 | 0 |
-| 失败 | 0 |
+| 总决策数 | 102 |
+| 成功 | 90 |
+| 失败 | 12 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **0.0%** |
-| 错误事件 | 0 |
+| **成功率** | **88.2%** |
+| 错误事件 | 12 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,8 +21,9 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | timeout | 5 |
+| amd-radeon/GLM-5.3-Flash | timeout | 6 |
 | amd-radeon/GLM-5.3-Flash | server_error | 2 |
+| amd-radeon/DeepSeek-V4-Flash | server_error | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
@@ -30,18 +31,34 @@
 
 ### 失败明细（原因 × 模型，fallback 决策侧）
 
-（无失败明细）
+| 原因 | 模型 | 次数 |
+|---|---|---|
+| unknown | DeepSeek-V4-Flash | 1 |
 
 ### 失败原因分布
 
-（无失败记录）
+| 原因 | 次数 |
+|---|---|
+| unknown | 96 |
+| timeout | 3 |
+| rate_limit | 3 |
 
 ### 模型调用分布
 
-（无调用记录）
+| 模型 | 调用次数 | 成功 | 失败 | 成功率 |
+|---|---|---|---|---|
+| mistralai/mistral-large-4-1t-a52b | 10 | 10 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 1 | 0 | 1 | 0.0% |
 
 ### Lane 分布
 
+| Lane | 次数 |
+|---|---|
+| ? | 102 |
 
 ### 按小时趋势
 
+| 小时 | 成功 | 失败 | 取消 | 其他 |
+|---|---|---|---|---|
+| 04:00 | 51 | 4 | 0 | 0 |
+| 05:00 | 39 | 8 | 0 | 0 |
