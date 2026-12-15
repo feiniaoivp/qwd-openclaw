@@ -1,7 +1,7 @@
 {
   "date": "2026-12-16",
   "provider": "amd-direct",
-  "generated_at": "2026-12-16T00:30:39.754062",
+  "generated_at": "2026-12-16T02:30:43.068426",
   "stats": [
     {
       "log_file": "openclaw-2026-12-16.log",
@@ -20,7 +20,10 @@
       "candidate_provider_breakdown": {},
       "recent_errors": [],
       "error_count": 0,
-      "upstream_failures": {},
+      "upstream_failures": {
+        "amd-radeon/GLM-5.3-Flash|server_error": 1,
+        "amd-radeon/GLM-5.3-Flash|timeout": 1
+      },
       "transport_failures": {},
       "fail_reason_model": {}
     }

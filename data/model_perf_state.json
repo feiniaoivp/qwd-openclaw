@@ -3,39 +3,6 @@
   "last_alert": "2026-12-14T18:30:37.691755",
   "history": [
     {
-      "ts": "2026-12-12T23:30:41.652434",
-      "date": "2026-12-12",
-      "total": 367,
-      "rated": 296,
-      "success": 161,
-      "success_rate": 54.4,
-      "recent_rate": 100.0,
-      "anchored": true,
-      "consecutive_low": 0
-    },
-    {
-      "ts": "2026-12-13T00:30:41.645572",
-      "date": "2026-12-13",
-      "total": 5,
-      "rated": 5,
-      "success": 5,
-      "success_rate": 100.0,
-      "recent_rate": 100.0,
-      "anchored": false,
-      "consecutive_low": 0
-    },
-    {
-      "ts": "2026-12-13T01:30:38.606648",
-      "date": "2026-12-13",
-      "total": 11,
-      "rated": 11,
-      "success": 11,
-      "success_rate": 100.0,
-      "recent_rate": 100.0,
-      "anchored": true,
-      "consecutive_low": 0
-    },
-    {
       "ts": "2026-12-13T02:30:38.633341",
       "date": "2026-12-13",
       "total": 18,
@@ -1215,10 +1182,49 @@
       "recent_rate": 0.0,
       "anchored": false,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-16T01:30:40.719226",
+      "date": "2026-12-16",
+      "total": 0,
+      "all_total": 0,
+      "all_success": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-16T02:30:39.584945",
+      "date": "2026-12-16",
+      "total": 0,
+      "all_total": 0,
+      "all_success": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-16T02:30:43.069693",
+      "date": "2026-12-16",
+      "total": 0,
+      "all_total": 0,
+      "all_success": 0,
+      "rated": 0,
+      "success": 0,
+      "success_rate": null,
+      "recent_rate": 0.0,
+      "anchored": false,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-16T00:30:39.755572",
+    "ts": "2026-12-16T02:30:39.584945",
     "date": "2026-12-16",
     "total": 0,
     "rated": 0,
