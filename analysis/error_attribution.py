@@ -435,9 +435,10 @@ def main():
             _n_exec = _mig.migrate_execution_audit(_conn)
             _n_int = _mig.migrate_trade_intents(_conn)
             _n_tik = _mig.migrate_structural_fix_tickets(_conn)
+            _n_sen = _mig.migrate_sentry_state(_conn)
         finally:
             _conn.close()
-        print(f"   sqlite: 派生表同步 summary={_n_sum} audit={_n_exec} intents={_n_int} tickets={_n_tik}")
+        print(f"   sqlite: 派生表同步 summary={_n_sum} audit={_n_exec} intents={_n_int} tickets={_n_tik} sentry={_n_sen}")
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ sqlite 派生表同步失败（不阻断归因）: {e}")
 
