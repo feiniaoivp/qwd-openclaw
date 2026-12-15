@@ -410,6 +410,16 @@ def main():
         for c in new_cases:
             f.write(json.dumps({"date": date_str, **c}, ensure_ascii=False) + "\n")
 
+    # [2026-12-15] ledger 增量同步进 sqlite（analytics.db 的 failure_cases 表自 11-08 一次性迁移后
+    # 再无人写 → 15:30 收盘「最近失败案例」推送读到六周前库存）。写入端补一步，查询层不变。
+    # 失败不阻断归因主流程，但必须可见（禁静默）。
+    try:
+        from analysis.sqlite_analytics import sync_failure_cases_from_ledger
+        _n_sync = sync_failure_cases_from_ledger(ledger)
+        print(f"   sqlite: failure_cases 同步 +{_n_sync} 条")
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠️ sqlite failure_cases 同步失败（不阻断归因）: {e}")
+
     # 人读摘要
     md = [f"# 🔬 失败归因报告 ({date_str})", "",
           f"- 扫描审计条目: {len(audit_entries)} | 成交流水: {len(trades)}",

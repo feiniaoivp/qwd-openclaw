@@ -499,6 +499,17 @@ def main():
     if not r["success"]:
         print("⚠️ arb_intents 买入意向/门控 CANCELLED 落盘契约被破坏（见上方）（不阻断流水线）...")
 
+    # 步骤 0t3: failure_cases ledger→sqlite 增量同步契约门禁（2026-12-15 新增）
+    # 缘起：analytics.db 的 failure_cases 表自 11-08 一次性迁移后无人写，15:30
+    # 收盘「最近失败案例」推送读到六周前（11-04~11-06）库存。lock：首跑全量补全、
+    # 复跑幂等（含 raw_action 缺失的 loss_exit 行 —— SQLite NULL≠NULL 坑）、
+    # 增量只补新行、缺失路径返回 0。测试只写临时目录，失败不阻断但可见告警。
+    print("\n🚦 步骤 0t3/9: failure_cases sqlite 同步契约门禁 (test_failure_cases_sync.py)")
+    r = run_script("test_failure_cases_sync.py", timeout=60)
+    results["failure_cases_sync"] = r
+    if not r["success"]:
+        print("⚠️ failure_cases ledger→sqlite 同步契约被破坏（见上方），收盘推送可能再读旧库存（不阻断流水线）...")
+
     # 步骤 0u: 对撞 U 型假设样本监测（2026-10-19 新增，10-18 反事实报告遗留 TODO）
     # --replay 先重放刷新评估日明细（样本能自然增长的唯一途径），失败降级用旧明细；
     # 计数 >100 自动跑 U 型重测并落盘报告。监测型步骤，不阻断。

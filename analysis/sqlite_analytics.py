@@ -142,6 +142,70 @@ def get_failure_cases(
         return [dict(row) for row in cur.fetchall()]
 
 
+def sync_failure_cases_from_ledger(ledger_path: Optional[str] = None, conn=None) -> int:
+    """把 failure_cases/ledger.jsonl 增量同步进 failure_cases 表（幂等）。
+
+    [2026-12-15] 背景：analytics.db 的 failure_cases 表停在 11-08 一次性迁移的 11 条
+    （11-04~11-06），而 ledger.jsonl 每日追加至 12-14（201 条 blocked_signal）→
+    15:30 收盘「最近失败案例」推送读到的是六周前库存。写入端补同步，单一查询层不变。
+
+    依赖表上 UNIQUE(date, symbol, raw_action, timestamp) → INSERT OR IGNORE 幂等。
+    conn 传入则复用调用方连接（便于测试隔离）；否则自建连接。
+    """
+    if ledger_path is None:
+        ledger_path = os.path.join(WORKSPACE, "data", "failure_cases", "ledger.jsonl")
+    if not os.path.exists(ledger_path):
+        return 0
+
+    inserted = 0
+    own = conn is None
+    if own:
+        conn = get_connection()
+    try:
+        cur = conn.cursor()
+        with open(ledger_path, encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    c = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                try:
+                    # raw_action 在 loss_exit 记录里是缺失/None → SQLite UNIQUE 里 NULL≠NULL
+                    # 会让 INSERT OR IGNORE 永远不去重（2026-12-15 实测复跑+12）。归一成空串。
+                    _raw_action = c.get("raw_action")
+                    if _raw_action is None:
+                        _raw_action = ""
+                    cur.execute("""
+                        INSERT OR IGNORE INTO failure_cases
+                        (date, type, symbol, name, strategy, raw_action, blocked_by,
+                         final_action, signal, regime, timestamp, pnl, pnl_pct,
+                         price, shares, reason, bucket)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        c.get("date"), c.get("type"), c.get("symbol"), c.get("name"),
+                        c.get("strategy"), _raw_action,
+                        json.dumps(c.get("blocked_by", {}), ensure_ascii=False),
+                        c.get("final_action"),
+                        json.dumps(c.get("signal", {}), ensure_ascii=False),
+                        json.dumps(c.get("regime", {}), ensure_ascii=False),
+                        c.get("timestamp"), c.get("pnl"), c.get("pnl_pct"),
+                        c.get("price"), c.get("shares"), c.get("reason"), c.get("bucket"),
+                    ))
+                    if cur.rowcount > 0:
+                        inserted += 1
+                except Exception as e:  # noqa: BLE001 — 单条失败不拖垮整批，必须可见
+                    print(f"⚠️ [sqlite_analytics] failure_cases 同步失败 {c.get('symbol')}: {e}")
+        if own:
+            conn.commit()
+    finally:
+        if own:
+            conn.close()
+    return inserted
+
+
 def get_blocked_signals(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
