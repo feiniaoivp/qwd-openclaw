@@ -759,3 +759,91 @@
 - model-perf：amd-direct 连续 2 tick <60%，18:30 alert 已发（既往链路），consecutive_low 已回 0；补推 6 个 perf 提交至 origin/main（bd71d5c..bd8e537）。
 - 挂账不变：nvidia 410 死端点待用户拍板、universe-weekly-refresh ce4 待 12-19。
 - 更新时间: 2026-12-14 19:24
+
+## 00:21 心跳（2026-12-15）— 周二凌晨静默窗口，全清
+- cron-health-check 复跑 ✓（exit 0，4/4 数据源 OK，0 alerts，无 missing products，baostock TTL 30min）；TG 302。
+- cron 88 job 0 overdue；5 error 均无新根因：本 job（上轮 10min 模型超时，本轮恢复）/ blogwatcher-health-check ce1 瞬时 / data-lake-daily-incremental 17:45 实际 240 只全 exit0 仅状态标红 / universe-weekly-refresh ce4 + sector-overseas-weekly ce1（均待 12-19）。
+- 意向复核：605566 福莱蒽特 kdj_cci 买入 PENDING（12-14 文件）+ 12-15 文件 300124 汇川、600660 福耀两笔 ARB030_BUY PENDING，待 12-15 开盘消费；watch10 601939 pending exit（ATR 止损挂出）待 12-15 处理。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 00:21
+
+## 01:29 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；error 均为已知项（data-lake 状态标红实际成功 / universe-weekly-refresh ce4 + sector-overseas 周六族待 12-19 / injector ok 状态位为历史污染），无新错。
+- 意向复核：12-15 文件 300124 汇川、600660 福耀 ARB030_BUY PENDING + 12-14 文件 605566 福莱蒽特 kdj_cci 买入 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待 12-15 处理。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 01:29
+
+## 01:48 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；3 error 均已知（data-lake 状态标红实际成功 / universe-weekly ce4 + sector-overseas 待 12-19），无新错。
+- 意向复核：12-15 文件 300124 汇川、600660 福耀 ARB030_BUY PENDING + 12-14 文件 605566 福莱蒽特 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 01:48
+
+## 02:18 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron-health-check 复跑 ✓（exit 0，0 alerts，products_missing 空）；TG 302。
+- 意向复核不变：12-15 文件 300124 汇川、600660 福耀 ARB030_BUY PENDING + 12-14 文件 605566 福莱蒽特 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 02:18
+
+## 02:48 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；3 error 均已知（data-lake 状态标红实际成功 / universe-weekly ce4 + sector-overseas 待 12-19），无新错。
+- 意向复核不变：12-15 文件 300124 汇川、600660 福耀 ARB030_BUY PENDING + 12-14 文件 605566 福莱蒽特 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- 模型链安静：perf sentry 02:30 tick 无新调用，consecutive_low=0；proxy/flclash/rsshub/watchdog 全绿。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 02:48
+
+## 03:18 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- 快检：TG 302；rsshub-health 全绿；flclash watchdog ok；sentry 03:00 / proxy watchdog 03:10 tick 正常；40min 内无新 error 日志。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特买入均 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 03:18
+## 2026-12-15 03:5x 心跳 — data-lake cron 假红灯根治 + universe-weekly 超时补设
+- data-lake-daily-incremental 12-14 17:45 run 报 error(ce1)，复核=数据零缺口：840 只 12-14 日K 全部落湖（接力 3 进程 300+300+240，末轮 240 全✅）。真身=**接力进程 exit 2（"未跑完，外层继续"语义）被 cron wrapper `|| rc=1` 误判为失败**；进程 2/3 零待更新快速退出 exit 0，聚合 rc=1 冒红。修：cron command 改 `c=$?; if [ $c -eq 1 ]; then rc=1; fi`（仅 exit 1 真失败才计红，exit 2=接力信号），`cron get` 复核 payload.argv 落库 ✓。明日 17:45 自然 run 验证点=ok。
+- universe-weekly-refresh 12-12 连败 4 次后有 4b8b6df 修复（子段超时预算 2400s 期待 cron 2700s），但 job timeoutSeconds=None=调度器 600s 默认 → 周六 06:00 仍会被 600s 杀死（11-30「payload 内嵌不升格，job 级才生效」教训的活案例）。补 `cron edit --timeout-seconds 2700`，`cron get --json` 复核 payload.timeoutSeconds=2700 落库 ✓。验证点=12-19 06:00 run。
+- 意向链复核：12-14 5 笔 PLAN_UNCONDITIONAL FILLED_UNVERIFIED + 福莱蒽特 PENDING 照旧；12-15 新挂 2 笔 ARB030_BUY（汇川/福耀玻璃，12-14 18:46 仲裁产出）待今日 15:00 窗口消费；12-14 审计的 600660「无执行通道」pipeline gap 已被 12-14 晚仲裁重信号自愈闭环。
+- 隔夜哨兵全绿：flclash/代理/data-source/model-perf ok；heartbeat 01:28 一例超时瞬态已自愈。baostock 黑名单 12-11 后未见复发。
+- 更新时间: 2026-12-15 03:5x
+
+## 04:18 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；3 error 均已知（data-lake 假红灯已根治待 17:45 自然 run 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19），无新错。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY（12-14 仲裁产出）+ 605566 福莱蒽特买入均 PENDING，待今日窗口消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- TG 302 正常。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 04:18
+
+## 05:18 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；3 error 均已知（data-lake 假红灯已根治待 17:45 自然 run 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19），无新错。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY（12-14 仲裁产出）+ 605566 福莱蒽特买入均 PENDING，待今日窗口消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- TG 302 正常。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 05:18
+
+## 05:48 心跳（2026-12-15）— 凌晨静默，全清（no_change）
+- cron 88 job 扫描：0 overdue（cron-health-scan 与 heartbeat-main 两条表观逾期为 agent busy admission 延迟 + 本 tick 自指，retry 已排 05:51）；3 error 均已知（data-lake 假红灯已根治待 17:45 自然 run 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19），无新错。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特买入均 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
+- TG 302 / flclash watchdog ok / proxy ok x17000；运行时日志仅良性 WARN（usage-cost-cache worker、skill 冲突已裁决）。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 05:48
+
+## 06:18 心跳（2026-12-15）— 晨链全绿，injector ce=1 挂观察
+- 晨链产物齐：premarket_report 06:09（16KB）/ signal_audit / dual / next_day_sim / trade_plan 均落盘；**universe-build 05:32 落盘 build_report_20261215.json：800/800 ok、failed=0、aborted=false、耗时 1354.9s**——昨日 675/800 aborted 降级正式自愈，universe_core 随之更新。
+- cron 88 job：0 overdue；4 error——3 个已知（data-lake 假红灯已根治待 17:45 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19）+ **error-pattern-injector ce=1（新签名）**：06:00 run 被 loop-guard 终止（「exec same arguments 20 times」模型行为卡死，14 分钟轮次被停），非脚本/数据故障；ce=1 低于 ce≥3 升级线，next 明日 06:00 自然 run 复看，不 force run、不推送。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY（12-14 仲裁产出）+ 605566 福莱蒽特买入均 PENDING；watch10 601939 pending exit 待今日处理。均未到期（09:30 开盘 / 15:00 窗口），不动作。
+- TG 302 正常；flclash watchdog ok。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 06:18
+
+## 07:18 心跳（2026-12-15）— 晨间静默，全清（no_change）
+- 哨兵复核：cron_health_check 07:21 实测数据源整体 ok（sina 日线/实时 + akshare_finance + baostock 已登录，elapsed 3.0s），0 alerts、0 缺口产品；gateway last_status ok。
+- 挂账不变：data-lake 假红灯修复待 17:45 首个自然 run 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19（timeout 2700s）/ error-pattern-injector ce=1 待明日 06:00 复看 / nvidia 410 死端点待用户拍板。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特买入均 PENDING，待 09:30 开盘 / 15:00 窗口消费（由 portfolio-sim-daily 通道消化，心跳不代跑）。均未到期，不动作。
+- 静默不推送。
+- 更新时间: 2026-12-15 07:18
+
+## 08:18 心跳（2026-12-15）— 盘前静默，全清（no_change）
+- cron 88 job 扫描：0 overdue；4 error 均已知（data-lake 假红灯已根治待 17:45 自然 run 验证 / error-pattern-injector ce=1 待明日 06:00 复看 / universe-weekly-refresh + sector-overseas 待 12-19），无新错。哨兵：TG 302 / google 302。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特买入均 PENDING，待 09:30 开盘 / 15:00 窗口消费（portfolio-sim-daily 通道消化，心跳不代跑）；watch10 601939 pending exit 待今日。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 08:18
+
+## 08:48 心跳（2026-12-15）— 静默，全清（no_change）
+- cron 88 job 复扫：error 4 均已知（data-lake 假红灯待 17:45 自然 run / error-pattern-injector ce=1 待明日 06:00 / universe-weekly-refresh + 特高压出海待 12-19），0 新错 0 overdue。哨兵 TG 302。
+- 意向面不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特 PENDING，09:30 开盘 / 15:00 窗口由 portfolio-sim-daily 消化；watch10 601939 pending exit 待今日。均未到期，不动作。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 08:48
