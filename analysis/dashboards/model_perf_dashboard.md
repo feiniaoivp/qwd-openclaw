@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-15 20:30:39
+更新时间: 2026-12-15 21:30:49
 追踪日期: 2026-12-15
 
 ## 📊 openclaw-2026-12-15.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 993 |
-| 成功 | 388 |
-| 失败 | 605 |
+| 总决策数 | 1049 |
+| 成功 | 406 |
+| 失败 | 643 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **39.1%** |
-| 错误事件 | 856 |
+| **成功率** | **38.7%** |
+| 错误事件 | 895 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,10 +21,10 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | rate_limit | 180 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 180 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 199 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 199 |
 | amd-radeon/GLM-5.3-Flash | server_error | 76 |
-| amd-direct/GLM-5.3-Flash | server_error | 64 |
+| amd-direct/GLM-5.3-Flash | server_error | 65 |
 | amd-direct/GLM-5.3-Flash | rate_limit | 52 |
 | amd-direct/GLM-5.3-Flash | timeout | 43 |
 | amd-radeon/GLM-5.3-Flash | timeout | 20 |
@@ -59,8 +59,8 @@
 
 | 原因 | 次数 |
 |---|---|
-| rate_limit | 552 |
-| unknown | 401 |
+| rate_limit | 590 |
+| unknown | 419 |
 | server_error | 21 |
 | timeout | 19 |
 
@@ -68,7 +68,7 @@
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| GLM-5.3-Flash | 172 | 168 | 4 | 97.7% |
+| GLM-5.3-Flash | 190 | 186 | 4 | 97.9% |
 | mistralai/mistral-large-4-1t-a52b | 171 | 171 | 0 | 100.0% |
 | DeepSeek-V4-Flash | 39 | 0 | 39 | 0.0% |
 | Gemma-4-31B-IT | 15 | 0 | 15 | 0.0% |
@@ -77,7 +77,7 @@
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 532 |
+| cron-nested | 588 |
 | ? | 461 |
 
 ### 按小时趋势
@@ -92,4 +92,5 @@
 | 17:00 | 55 | 93 | 0 | 0 |
 | 18:00 | 63 | 113 | 0 | 0 |
 | 19:00 | 43 | 80 | 0 | 0 |
-| 20:00 | 21 | 42 | 0 | 0 |
+| 20:00 | 36 | 72 | 0 | 0 |
+| 21:00 | 3 | 8 | 0 | 0 |
