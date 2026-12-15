@@ -521,6 +521,16 @@ def main():
     if not r["success"]:
         print("⚠️ structural_fix_tickets json→sqlite 同步契约被破坏（见上方），看板 OPEN 工单数可能失真（不阻断流水线）...")
 
+    # 步骤 0t5: execution_audit json→sqlite kind 字段契约门禁（2026-12-15 新增）
+    # 缘起：actionable 列表自 12-08 口径混有 kind='buy' 的行，迁移函数全硬编码
+    # kind="sell" → 48 条买入审计被标成 sell（12-14 kind=sell 但 action=买入）。
+    # lock：kind 按源落库 / 缺省 fallback sell / 旧错标行清理 / 幂等。失败不阻断但告警。
+    print("\n🚦 步骤 0t5/9: execution_audit kind 同步契约门禁 (test_execution_audit_kind_sync.py)")
+    r = run_script("test_execution_audit_kind_sync.py", timeout=60)
+    results["execution_audit_kind_sync"] = r
+    if not r["success"]:
+        print("⚠️ execution_audit json→sqlite kind 契约被破坏（见上方），审计看板 kind 分布可能失真（不阻断流水线）...")
+
     # 步骤 0u: 对撞 U 型假设样本监测（2026-10-19 新增，10-18 反事实报告遗留 TODO）
     # --replay 先重放刷新评估日明细（样本能自然增长的唯一途径），失败降级用旧明细；
     # 计数 >100 自动跑 U 型重测并落盘报告。监测型步骤，不阻断。

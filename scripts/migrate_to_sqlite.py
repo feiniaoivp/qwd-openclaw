@@ -388,7 +388,12 @@ def migrate_execution_audit(conn):
             if not date_str:
                 continue
 
-            # actionable (sell)
+            # [2026-12-15 修复] actionable 混有 kind='buy' 的行（12-08 口径加入 buy 分支），
+            # 原硬编码 kind="sell" 把 48 条买入行全标成 sell → 审计看板 kind 分布失真。
+            # 同时先删该 date 旧行再重灌，避免旧错标行（同 date/sym/action 但 kind=sell）
+            # 与修正后的 kind=buy 并存成双份。
+            cur.execute("DELETE FROM execution_audit WHERE date = ?", (date_str,))
+
             for a in data.get("actionable", []):
                 cur.execute("""
                     INSERT OR REPLACE INTO execution_audit
@@ -398,7 +403,7 @@ def migrate_execution_audit(conn):
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (
                     date_str,
-                    "sell",
+                    a.get("kind") or "sell",
                     a.get("symbol"),
                     a.get("name"),
                     a.get("action"),
@@ -461,6 +466,7 @@ def migrate_trade_intents(conn):
     files = glob.glob(os.path.join(dir_path, "*_intents.json"))
     
     count = 0
+    disk_keys = set()
     for file_path in files:
         if ".bak" in file_path:
             continue
@@ -472,6 +478,7 @@ def migrate_trade_intents(conn):
             date_str = os.path.basename(file_path).split("_")[0]
             
             for symbol, intent in data.items():
+                disk_keys.add((date_str, symbol, intent.get("action")))
                 cur.execute("""
                     INSERT OR REPLACE INTO trade_intents
                     (date, symbol, name, action, reason, price, bucket, strategy,
@@ -495,6 +502,21 @@ def migrate_trade_intents(conn):
                 count += 1
         except Exception as e:
             print(f"  ❌ 交易意向迁移失败 {file_path}: {e}")
+
+    # 对账清理（2026-12-15）：磁盘 *_intents.json 是权威集合（全量重写语义；
+    # 过期文件被清理后 sqlite 会留下孤儿行，如 11-06 三只 PENDING 卖出）。
+    # 删 sqlite 中不在磁盘的 (date,symbol,action)。
+    try:
+        rows = cur.execute("SELECT date,symbol,action FROM trade_intents").fetchall()
+        orphan = [(r[0], r[1], r[2]) for r in rows if (r[0], r[1], r[2]) not in disk_keys]
+        if orphan:
+            cur.executemany(
+                "DELETE FROM trade_intents WHERE date=? AND symbol=? AND action=?",
+                orphan,
+            )
+            print(f"🧹 trade_intents: 清理孤儿 {len(orphan)} 条: {orphan[:3]}{'...' if len(orphan) > 3 else ''}")
+    except Exception as e:
+        print(f"⚠️ trade_intents 孤儿清理失败: {e}")
 
     conn.commit()
     print(f"✅ trade_intents: {count} 条迁移完成")
