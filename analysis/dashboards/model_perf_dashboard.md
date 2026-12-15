@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-16 03:30:40
+更新时间: 2026-12-16 04:30:39
 追踪日期: 2026-12-16
 
 ## 📊 openclaw-2026-12-16.log
@@ -21,8 +21,8 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | timeout | 2 |
-| amd-radeon/GLM-5.3-Flash | server_error | 1 |
+| amd-radeon/GLM-5.3-Flash | timeout | 5 |
+| amd-radeon/GLM-5.3-Flash | server_error | 2 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
