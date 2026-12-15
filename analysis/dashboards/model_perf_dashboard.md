@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-15 22:30:41
+更新时间: 2026-12-15 23:30:41
 追踪日期: 2026-12-15
 
 ## 📊 openclaw-2026-12-15.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 1066 |
-| 成功 | 411 |
-| 失败 | 655 |
+| 总决策数 | 1078 |
+| 成功 | 415 |
+| 失败 | 663 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **38.6%** |
-| 错误事件 | 911 |
+| **成功率** | **38.5%** |
+| 错误事件 | 919 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,8 +21,8 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | rate_limit | 205 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 205 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 209 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 209 |
 | amd-radeon/GLM-5.3-Flash | server_error | 76 |
 | amd-direct/GLM-5.3-Flash | server_error | 66 |
 | amd-direct/GLM-5.3-Flash | rate_limit | 52 |
@@ -59,8 +59,8 @@
 
 | 原因 | 次数 |
 |---|---|
-| rate_limit | 602 |
-| unknown | 424 |
+| rate_limit | 610 |
+| unknown | 428 |
 | server_error | 21 |
 | timeout | 19 |
 
@@ -68,7 +68,7 @@
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| GLM-5.3-Flash | 195 | 191 | 4 | 97.9% |
+| GLM-5.3-Flash | 199 | 195 | 4 | 98.0% |
 | mistralai/mistral-large-4-1t-a52b | 171 | 171 | 0 | 100.0% |
 | DeepSeek-V4-Flash | 39 | 0 | 39 | 0.0% |
 | Gemma-4-31B-IT | 15 | 0 | 15 | 0.0% |
@@ -77,7 +77,7 @@
 
 | Lane | 次数 |
 |---|---|
-| cron-nested | 605 |
+| cron-nested | 617 |
 | ? | 461 |
 
 ### 按小时趋势
@@ -94,4 +94,5 @@
 | 19:00 | 43 | 80 | 0 | 0 |
 | 20:00 | 36 | 72 | 0 | 0 |
 | 21:00 | 6 | 12 | 0 | 0 |
-| 22:00 | 2 | 8 | 0 | 0 |
+| 22:00 | 3 | 10 | 0 | 0 |
+| 23:00 | 3 | 6 | 0 | 0 |
