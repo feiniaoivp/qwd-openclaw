@@ -208,6 +208,20 @@ def migrate_structural_fix_tickets(conn):
     count = 0
     for t in tickets:
         try:
+            # 两套 schema 并存（2026-12-15 实证）：
+            #   AUDIT-*（logic_audit_guard 产出）：created_at / trigger_date / rc_signature / rc_count / affected_tasks
+            #   SFT-*（error_attribution.build_tickets 产出，unified_v2）：created / pattern_class / strategy /
+            #       primary_guard / rc_90d（无 trigger_date/rc_signature/rc_count/affected_tasks）
+            # 只读 AUDIT 字段 → SFT 的 NOT NULL 列全为 None 写不进（12 张全灭）
+            _created = t.get("created_at") or t.get("created") or ""
+            _trigger = t.get("trigger_date") or (_created[:10] if _created else "")
+            _sig = t.get("rc_signature") or (
+                f"{t.get('pattern_class', '')}/{t.get('strategy', '')}/{t.get('primary_guard', '')}"
+                if t.get("pattern_class") else ""
+            )
+            _rc = t.get("rc_count")
+            if _rc is None:
+                _rc = t.get("rc_90d") or 0
             cur.execute("""
                 INSERT OR REPLACE INTO structural_fix_tickets
                 (ticket_id, created_at, trigger_date, rc_signature, rc_count, affected_tasks,
@@ -216,10 +230,10 @@ def migrate_structural_fix_tickets(conn):
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 t.get("ticket_id"),
-                t.get("created_at"),
-                t.get("trigger_date"),
-                t.get("rc_signature"),
-                t.get("rc_count"),
+                _created,
+                _trigger,
+                _sig,
+                _rc,
                 json.dumps(t.get("affected_tasks", []), ensure_ascii=False),
                 t.get("failure_pattern", ""),
                 t.get("root_cause", ""),
@@ -237,6 +251,20 @@ def migrate_structural_fix_tickets(conn):
             count += 1
         except Exception as e:
             print(f"  ❌ 工单迁移失败 {t.get('ticket_id')}: {e}")
+
+    # 对账清理（2026-12-15）：json 是权威全量集合（两个生产者都 load→append→save 全量重写）。
+    # 旧 ticket_id 被重新生成后（AUDIT-* → SFT-*）会在 sqlite 留孤儿行 → OPEN 工单数虚高，
+    # 删除 sqlite 中不在当前 json 的 ticket_id。
+    try:
+        disk_ids = {str(t.get("ticket_id")) for t in tickets if t.get("ticket_id")}
+        cur.execute("SELECT ticket_id FROM structural_fix_tickets")
+        orphan = [r[0] for r in cur.fetchall() if r[0] not in disk_ids]
+        if orphan:
+            cur.executemany("DELETE FROM structural_fix_tickets WHERE ticket_id = ?",
+                            [(tid,) for tid in orphan])
+            print(f"🧹 structural_fix_tickets: 清理孤儿 {len(orphan)} 条: {orphan[:5]}{'...' if len(orphan) > 5 else ''}")
+    except Exception as e:
+        print(f"⚠️ structural_fix_tickets 孤儿清理失败: {e}")
 
     conn.commit()
     print(f"✅ structural_fix_tickets: {count} 条迁移完成")

@@ -420,6 +420,27 @@ def main():
     except Exception as e:  # noqa: BLE001
         print(f"⚠️ sqlite failure_cases 同步失败（不阻断归因）: {e}")
 
+    # [2026-12-15] 同族补完：analytics.db 另 3 张派生表（daily_failure_summary /
+    # execution_audit / trade_intents）同样停在 11-08 一次性迁移后无人写 →
+    # 早盘 dashboard 推送「近期执行率」段缺失。复用 migrate_to_sqlite 的幂等迁移函数
+    # （INSERT OR REPLACE），全量扫目录，秒级。失败不阻断，必须可见。
+    try:
+        from analysis import sqlite_analytics as _sa
+        sys.path.insert(0, os.path.join(WORKSPACE, "scripts"))
+        import migrate_to_sqlite as _mig
+        _mig.DB_PATH = _sa.DB_PATH  # 测试时路径隔离对齐
+        _conn = _mig.get_connection()
+        try:
+            _n_sum = _mig.migrate_daily_failure_cases(_conn)
+            _n_exec = _mig.migrate_execution_audit(_conn)
+            _n_int = _mig.migrate_trade_intents(_conn)
+            _n_tik = _mig.migrate_structural_fix_tickets(_conn)
+        finally:
+            _conn.close()
+        print(f"   sqlite: 派生表同步 summary={_n_sum} audit={_n_exec} intents={_n_int} tickets={_n_tik}")
+    except Exception as e:  # noqa: BLE001
+        print(f"⚠️ sqlite 派生表同步失败（不阻断归因）: {e}")
+
     # 人读摘要
     md = [f"# 🔬 失败归因报告 ({date_str})", "",
           f"- 扫描审计条目: {len(audit_entries)} | 成交流水: {len(trades)}",

@@ -391,7 +391,13 @@ def _fmt_dashboard_push(days: int = 30) -> str:
     if trend:
         lines.append("")
         lines.append("近期执行率 (date: executed/actionable):")
-        for row in trend[-3:]:
+        # execution_audit 是「一行一票」粒度 → 同日期多票会有多行；推送按日期去重保留最后一行
+        # （同一日 n_actionable/n_executed 相同，verdict 一致；2026-12-15 修）
+        _by_date = {}
+        for row in trend:
+            if isinstance(row, dict):
+                _by_date[row.get("date", "?")] = row
+        for row in list(_by_date.values())[-3:]:
             if isinstance(row, dict):
                 lines.append(
                     f"  {row.get('date', '?')}: {row.get('n_executed', '?')}/{row.get('n_actionable', '?')}"
