@@ -1438,6 +1438,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **Pattern-Key**: data.sentry-alert-predicate-fragility
 - **Promotion (2026-12-05 每日维护)**: RC=3 达阈（30 天窗口内、同组件跨 3 独立判据洞）→ AGENTS.md 配套铁律新增最小规则一条；grep 验证在位。**Status: promoted**。
 - **Maintenance (2026-12-14 每日维护)**: RC 3→4（第 4 实证 12-13 16:30，换组件同模式：model-perf-sentry 首个交易日 tick 一次踩中 4 个既有判据洞——c 零样本 100%→9.4% 误显示、b `first_alerted` 未初始化 NameError、d 空 history 屏蔽当天真失败、a 空窗口 0/0=100% 误健康；同会话修复 e56c793 + 12-14 凌晨加固批 70db36d/eb71f54）。「判据类改动必须配套形态对抗回归」规则已在位，不重复晋升；同日阈值改动（env 化 + 去抖）已带试跑验证点（97% 不误报），待 12-15 自然 tick 验收。
+- **Maintenance (2026-12-16 每日维护)**: 验收点通过 ✅ —— 12-15 全天 17 个 tick（09:30~23:30）零误报（连续低成功去抖按设计触发/复位，告警 0 次假阳），12-16 05:30 首个有流量 tick 88.2% (90/102) 判定正常。RC 维持 4，终态维持。
 
 ## ERR-20261204-PrematureCommitHashClaim（memory 条目预写未发生的 commit hash——「先写后做」违规）
 - **日期**: 2026-12-04 17:58 | **RC**: 1（llm.final-response-failure 家族**相邻变体**：无丢稿，不计入家族 RC）| **状态**: resolved（同会话自查发现并补做）
@@ -1793,11 +1794,35 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **教训**: ① 定性模型健康必须看**逐日（必要时逐时段）候选级成功率**，model_stats 跨天混合会骗人（与 ERR-20261204-SentrySoftcheckFalseRealert 判据洞同族：统计口径先行、逐分支验证）；② 「下线救场主力」类决策前先核对同期 config/部署变更时间线——变更窗内的失败优先归因变更（与 12-04 Clash 热重载副作用条「先查重载副作用再定性」同法）。
 - **Pattern-Key**: model.config-surgery-output-storm（与 model.free-quick-garbled-longtask 输出质量坑机制不同，不合并计数）
 
+## ERR-20261215-AnalyticsShadowTablesNoWriter — analytics.db 4 张派生表一次性迁移后无人写（「影子库」同域第 2 例）
+- **日期**: 12-15 发现（15:30 收盘推送读到 11-04~11-06 六周前旧库存）| **RC**: 1（首证）| **状态**: resolved（同日 16:40-18:45 四连修：da436c2 / e86abea / bc607d1 / 8d22e09 / ee1c7d5，各表带契约门禁进周流水线 0t3/0t4/0t5）
+- **签名**: analytics.db（11-08 上线）的 failure_cases 停 11 条 vs ledger 226 条；daily_failure_summary / execution_audit / trade_intents 同样停在 11-08 一次性迁移后无人写；sentry_state 漏同步（同日补上）。
+- **根因**: 11-08 统一存储层落地时只做了一次性全量迁移，**没接任何持续写入方**；唯一消费方（15:30 收盘 analytics-api 推送）一直读 11 月旧库存，推送内容静默失真 5 周。
+- **教训**: 与 ERR-20261206-ShadowTablePKMergesTrades 同域（影子存储），与「派生缓存铁律」同机制——**新落一张派生表必须同时回答「谁持续刷新？怎么判过期？」**，缺一 = 定时炸弹；且影子读路径（推送/API）上线前必须先验证数据新鲜度。
+- **修复要点**: sqlite_analytics.sync_* 增量同步（INSERT OR IGNORE 幂等；NULL≠NULL 去 key 归一空串）+ error_attribution/启动路径挂同步 + 3 个契约测试门禁；execution_audit kind 硬编码 sell→按源落库 + 按 date 先删旧再重灌（幂等成立）；trade_intents 加孤儿对账（磁盘 json 为权威）。生产库 11→226 行，复跑 +0。
+- **Pattern-Key**: data.analytics-shadow-tables-no-writer（与 data.sqlite-shadow-pk-merge 同域不同面：PK 吞笔 vs 无人写，不共享计数）
+
+## ERR-20261216-HeartbeatTimeoutQuietPeriod（heartbeat-main 连败 16 次全 timeout——夜间静默期与降级链缺数据双因）
+- **日期**: 12-15 15:28 起（30/60 条 runs 中 error 30 次全 "job execution timed out (model-call-started/tool-execution-started)"；14:54 前 ok）| **RC**: 1（首证，active-observation）| **状态**: 观察中（不判 resolved）
+- **签名**: 30 分钟粒度 job 每 run 吃满 600s 预算超时（12-16 00:40→05:20 夜间全灭）；白天 14:54 有成功穿插。cron 管线标 error(16x) 为计数上限假象，实际连败更多。
+- **双因假说（证据各半，未定谳）**: ① 23:00 后无人值守 + heartbeat 任务面被扩宽（自 12-14 维护以来多轮加塞检查），单 run 工作量逼近 600s 预算；② 夜间降级链端点（amd-radeon/GLM-5.3-Flash 等）零流量窗响应慢/排队，model-call-started 阶段即超时。
+- **教训**: ① cron 超时预算必须按「任务面最坏腿」估，加塞检查项前先看总预算余量（配套铁律已有，本条为其 agentTurn 面 agent-run 级实证）；② error(16x) 是环形上限计数，判「连败多深」必须拉 runs 列表看真实跨度，别拿 16 当事实。
+- **观察判据（防误 bump）**: 12-17 06:00 维护窗核对——若 12-16 白天（09:00-18:00）仍全 timeout 且夜间持续 → bump RC→2 并提议预算/任务面缩容（需 /approve）；若白天恢复 ok → 降级为「夜间静默期正常现象」注记，不 bump。
+- **Pattern-Key**: ops.cron-agentturn-timeout-quiet-period（与 llm.final-response-failure / model.free-quick-garbled-longtask 机制不同，不合并）
+
 ## [2026-12-14 每日维护 · 自查（RC bump 1 + 新入账 2 条 + 1 处冲突回写）]
 ① **RC bump**：`data.sentry-alert-predicate-fragility` RC 3→4（第 4 实证：12-13 16:30 model-perf-sentry 首个交易日 tick 一次踩中 4 个既有判据洞——c 零样本 100%→9.4% 误显示、b `first_alerted` 未初始化 NameError、d 空 history `.get('history',[]) or []` 屏蔽当天真失败、a 空窗口 0/0=100% 误健康；修复 e56c793 同会话 + 12-14 凌晨加固批 70db36d/eb71f54/eb71f54 别名修复；「判据类改动必须配套形态对抗回归」规则已在位不重复晋升）→ 详见 ERR-20261204-SentrySoftcheckFalseRealert 维护行。
 ② **新入账 2 条**（12-13 深究轮，来源 memory/2026-12-13.md + 2026-12-14.md）：ERR-20261213-NvidiaV41Flash410Gone（RC=1，resolved）+ ERR-20261213-GlmConfigSurgeryOutputStorm（RC=1，resolved）——均单事件闭环，未达阈。
 ③ **回写（ERR-20261206-StalePendingMetadata 规则执行）**：12-13 note「与上一 tick 结论的冲突（需人工复核）」已就地补终态——05:58 法证坐实失败 status/code 全 410（管线 reason=timeout 标注误导），nvidia v4.1-flash 死亡定性成立，复核人=本维护轮。
 ④ RC≥3 存量 12 家族 grep 复核防治规则全部在位；Pattern-Key 查重：本轮 2 个新 key 全库无重复（model.free-quick-garbled-longtask 为输出质量坑，与本轮 GLM 风暴机制不同不合并）；观察条零新复发：`api.wrapper-param-drift`（RC=2）daily_push_cron.log 的 TypeError 块系 12-09 旧复发（文件 mtime 12-11 18:48 无新行，12-10/11 成功块在后）、`ops.intent-execution-chain-gap`（RC=5）12-12（周五）消费腿正常、`cron.exec-env-inherits-proxy-domestic-poison`（RC=2）无新超时。
 ⑤ 全库 pending 残留 0（Triage Outcome 3/3 已闭环）。红线核对：cron list 实跑——error 行 3 job（watch10-intraday-push 1d88d51b / universe-weekly-refresh 10244d4d error(4x) / 特高压出海-周复盘报告 6cd3fcb4）全部在列=真 job 非历史误报，均为已定性瞬态或挂 12-19 验收观察、无新签名；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+
+## [2026-12-16 每日维护 · 自查（新入账 2 条 + 1 处验收回写 + E2 验证轮）]
+① **新入账 2 条**（均 RC=1）：ERR-20261215-AnalyticsShadowTablesNoWriter（12-15 用户在场深究轮已修四连 commit，本维护轮补归档；「影子库」同域第 2 例，与 PK 吞笔不同面不合并）+ ERR-20261216-HeartbeatTimeoutQuietPeriod（首证 active-observation，双因假说挂 12-17 白天恢复性判据，防误 bump 已写明）。
+② **验收回写 1 处**：`data.sentry-alert-predicate-fragility` RC=4 的 12-14 阈值改动验收点通过——12-15 全天 17 tick 零误报（详见该条 Maintenance 行）。
+③ **E1b 验证轮（E2 摘要挂观察非候选实证）**：12-14 auto-executor e2e 实测隔离完备（WORKSPACE 沙箱重定向 + 生产 4 文件 sha256 前后零变化值级防线，test_isolation_guard 现扫 185 脚本 exit 0）→ 不构成 test.sandbox-incomplete-isolation 的 RC bump 实证；门禁清单缺口（「调生产 main() 的 eod/smoke 类」不在扫描范围）维持既有注记。12-15 analytics 派生表四连修已另立新条（data.analytics-shadow-tables-no-writer RC=1），判定为「影子存储」域新首证而非既有 key 复发（重灌幂等性经源码核对成立：按 date 先删后灌 + UNIQUE 约束）。
+④ **RC=2 观察条零新复发**：`api.wrapper-param-drift`（daily_push_cron.log mtime 12-11 18:48 无新 TypeError 行）、`cron.exec-env-inherits-proxy-domestic-poison`（12-15 无 >1500s 取数超时）、`test.sandbox-incomplete-isolation`（③ 已证）。RC≥3 存量 13 家族防治规则 grep 复核全部在位，零 bump。
+⑤ **红线核对**：cron list 实跑 87 jobs——error 行 3 job（heartbeat-main 7db65e07 连败→本日新条观察中 / universe-weekly-refresh 10244d4d 挂 12-19 验收（12-12 后无新 run，周六 job） / 特高压出海-周复盘报告 6cd3fcb4 最后 run 12-05 SSL EOF 瞬态）全部在列=真 job 非历史误报；`openclaw_session_sweep` 仍不存在 → 历史误报维持仅 warn，未新增条目。
+⑥ **全库 pending 残留 0**（grep Status/待审字段无未闭环项；本轮新入账 2 条均带显式状态）。
 ⑥ 观察轨（不立条）：universe-build-daily 05:10 running 属预期（06:00 窗重叠）；主链 #2/#5 重复 amd-radeon/DeepSeek-V4.1-Flash（12-13 成功率仅 5%、35×429，建议 #5 换 DeepSeek-V4-Flash 待 /approve）；告警阈值 env 化（ALERT_MIN_SAMPLE=10 / ALERT_CONSEC=2）已改待验收；liq stale 判据 TODO 未动；baostock 黑名单 last_seen 12-11 17:30 未新增、短路在位；12-14 05:58 建议四项（eof 空转外层兜底 / GLM output-rejected 计数器 / 多任务引擎超时 / 中联重科 token 转数字）挂待 /approve。
 ⑦ **本周总结（12-08~12-14）**：新晋升 1 条（ops.intent-execution-chain-gap 12-08 → AGENTS.md「意向/计划动作按四点链路验收」）；RC bump 5 处（intent-gap 3→5、eof-busy-loop 2→3、dist-io-no-timeout 4→5、wrapper-param-drift 1→2、sentry-predicate 3→4——后四者规则均在位不重复晋升）；新入账 11 条（RC=1 为主）、瞬态不入账 6 起、pending 恒 0。本周唯一新增防治规则 = 12-08「四点链路验收」，其余均为既有规则在位验证。
