@@ -476,7 +476,7 @@ def main():
                     # 2026-12-13 同步口径：只认 model_fallback_decision，且失败记 candidateModel
                     if evt.get("event") != "model_fallback_decision":
                         continue
-                    if evt.get("candidateProvider") != TARGET_PROVIDER:
+                    if evt.get("candidateProvider") not in (TARGET_PROVIDER, "amd-radeon"):
                         continue
                     dec_tmp = evt.get("decision")
                     if dec_tmp == "candidate_failed":

@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-16 06:30:39
+更新时间: 2026-12-16 06:35:33
 追踪日期: 2026-12-16
 
 ## 📊 openclaw-2026-12-16.log
@@ -34,7 +34,9 @@
 
 | 原因 | 模型 | 次数 |
 |---|---|---|
-| unknown | DeepSeek-V4-Flash | 1 |
+| unknown | DeepSeek-V4-Flash | 6 |
+| timeout | DeepSeek-V4-Flash | 3 |
+| rate_limit | DeepSeek-V4-Flash | 3 |
 
 ### 失败原因分布
 
@@ -48,8 +50,8 @@
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| mistralai/mistral-large-4-1t-a52b | 10 | 10 | 0 | 100.0% |
-| DeepSeek-V4-Flash | 1 | 0 | 1 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 121 | 121 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 12 | 0 | 12 | 0.0% |
 
 ### Lane 分布
 
