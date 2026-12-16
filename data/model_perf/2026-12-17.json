@@ -1,23 +1,46 @@
 {
   "date": "2026-12-17",
   "provider": "amd-direct",
-  "generated_at": "2026-12-17T05:30:41.624038",
+  "generated_at": "2026-12-17T05:32:38.607667",
   "stats": [
     {
       "log_file": "openclaw-2026-12-17.log",
-      "total_decisions": 0,
-      "success": 0,
+      "total_decisions": 3,
+      "success": 3,
       "fail": 0,
       "cancelled": 0,
-      "rated_decisions": 0,
-      "success_rate_pct": 0.0,
-      "decisions": {},
-      "reasons": {},
-      "models": {},
-      "lanes": {},
-      "hourly": {},
-      "model_stats": {},
-      "candidate_provider_breakdown": {},
+      "rated_decisions": 3,
+      "success_rate_pct": 100.0,
+      "decisions": {
+        "candidate_succeeded": 3
+      },
+      "reasons": {
+        "unknown": 3
+      },
+      "models": {
+        "mistralai/mistral-large-4-1t-a52b": 3
+      },
+      "lanes": {
+        "?": 3
+      },
+      "hourly": {
+        "05": {
+          "success": 3,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        }
+      },
+      "model_stats": {
+        "mistralai/mistral-large-4-1t-a52b": {
+          "success": 3,
+          "fail": 0
+        }
+      },
+      "candidate_provider_breakdown": {
+        "nvidia-2|candidate_failed": 3,
+        "amd-radeon|candidate_succeeded": 3
+      },
       "recent_errors": [],
       "error_count": 0,
       "upstream_failures": {},
