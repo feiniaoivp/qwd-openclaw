@@ -1,34 +1,34 @@
 {
   "date": "2026-12-16",
   "provider": "amd-direct",
-  "generated_at": "2026-12-16T17:30:39.635925",
+  "generated_at": "2026-12-16T18:30:50.706753",
   "stats": [
     {
       "log_file": "openclaw-2026-12-16.log",
-      "total_decisions": 227,
-      "success": 190,
+      "total_decisions": 271,
+      "success": 234,
       "fail": 37,
       "cancelled": 0,
-      "rated_decisions": 227,
-      "success_rate_pct": 83.7,
+      "rated_decisions": 271,
+      "success_rate_pct": 86.3,
       "decisions": {
         "candidate_failed": 37,
-        "candidate_succeeded": 190
+        "candidate_succeeded": 234
       },
       "reasons": {
-        "unknown": 196,
+        "unknown": 240,
         "server_error": 20,
         "timeout": 8,
         "rate_limit": 3
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 189,
+        "mistralai/mistral-large-4-1t-a52b": 233,
         "GLM-5.3-Flash": 16,
         "DeepSeek-V4-Flash": 14,
         "DeepSeek-V4.1-Flash": 8
       },
       "lanes": {
-        "?": 202,
+        "?": 246,
         "cron-nested": 25
       },
       "hourly": {
@@ -67,6 +67,18 @@
           "fail": 1,
           "cancelled": 0,
           "other": 0
+        },
+        "17": {
+          "success": 39,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        },
+        "18": {
+          "success": 5,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
         }
       },
       "model_stats": {
@@ -75,7 +87,7 @@
           "fail": 14
         },
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 189,
+          "success": 233,
           "fail": 0
         },
         "GLM-5.3-Flash": {
@@ -88,8 +100,8 @@
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 199,
-        "amd-radeon|candidate_succeeded": 178,
+        "nvidia-2|candidate_failed": 244,
+        "amd-radeon|candidate_succeeded": 222,
         "amd-radeon|candidate_failed": 29,
         "amd-direct|candidate_succeeded": 12,
         "amd-direct|candidate_failed": 8,
@@ -249,7 +261,7 @@
         "amd-direct/GLM-5.3-Flash|server_error": 48,
         "amd-radeon/DeepSeek-V4.1-Flash|server_error": 46,
         "amd-radeon/GLM-5.3-Flash|server_error": 44,
-        "amd-radeon/GLM-5.3-Flash|timeout": 24,
+        "amd-radeon/GLM-5.3-Flash|timeout": 25,
         "nvidia-2/mistralai/mistral-large-4-1t-a52b|timeout": 14,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 12,
         "amd-radeon/DeepSeek-V4-Flash|server_error": 8,
