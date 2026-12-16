@@ -1,8 +1,15 @@
 {
-  "generated_at": "2026-12-12 09:59:59",
+  "generated_at": "2026-12-17 06:50:08",
   "goldfish": [],
   "examiner": [],
   "goldfish_total": 0,
   "examiner_total": 0,
-  "note": "追踪方法论 skill 的判定结果分布；缺标记=空转暴露点"
+  "missed_usage": {
+    "examiner_misses": [],
+    "goldfish_misses": [],
+    "recent_skill_changes": [],
+    "memory_scan_days": 7,
+    "note": "漏用检测已收敛：不做自动判定(深究证明文件/git启发式不可靠)；靠 agent 自觉+场景语义"
+  },
+  "note": "追踪方法论 skill 的判定结果分布+漏用检测；缺标记=空转暴露点"
 }

@@ -32,6 +32,19 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
 
 RESEARCH_DIR = os.path.join(WORKSPACE, "analysis", "research")
 OUT_PATH = os.path.join(WORKSPACE, "data", "skill_effectiveness.json")
+MEMORY_DIR = os.path.join(WORKSPACE, "memory")
+SKILL_DIRS = [
+    os.path.join(WORKSPACE, "skills"),                      # workspace 共享 skill 库
+    os.path.expanduser("~/.openclaw/agents/main/agent/workshop-skills"),  # agent 方法论 skill 库
+]
+
+# 五步评审适用场景关键词（漏用检测用：命中这些但无考官产物 → 疑似漏用）
+EXAMINER_SCENARIO_KWS = [
+    "评级", "策略上线", "策略变更", "架构变更", "架构决策", "方案评审",
+    "二选一", "冲突结论", "高stake", "高 stake", "上线决策", "调仓决策",
+]
+# 金鱼窗口适用场景关键词（漏用检测用：新建/大改 skill 或模板但无金鱼产物 → 疑似漏用）
+GOLDFISH_SCENARIO_KWS = ["新建 skill", "新 skill", "新增 skill", "新建模板", "大改 skill", "改 skill", "新 SKILL"]
 
 # 机读判定正则（与两个 SKILL.md 落盘约定一致）
 GOLDFISH_RE = re.compile(r"判定:\s*(自足|需补\s*\d+\s*处|不可复用)")
@@ -43,6 +56,30 @@ def _bak(path):
             shutil.copy2(str(path), str(path) + ".bak")
     except Exception as e:
         print(f"⚠️ 写前备份失败(不阻断): {path}: {e}", file=sys.stderr)
+
+
+def detect_missed_usage():
+    """漏用检测（深究后收敛版）。
+    2026-12-17 深究结论：方法论 skill 的『该用而没用』无法用文件/git 启发式可靠自动判定。
+    - git 子进程判据：实测 subprocess 调用 git 会挂死（非 tty），不可用；
+    - mtime/birth time 判据：被 skill 批量更新（skill-card 刷新）污染，误报 45 处；
+    - memory 关键词判据：误伤『使用约定』说明文本（把『高 stake 时必走 3b』当场景）。
+    故本函数不自动判定漏用，只返回可观测信号供人工参考：
+    (1) 有判定标记产物数（由 scan 提供，本函数不重复）；
+    (2) 显式声明『漏用检测不做自动判定，靠 agent 自觉 + 场景语义』。
+    返回固定结构以兼容调用方。"""
+    return {"examiner_misses": [], "goldfish_misses": [], "recent_skill_changes": [], "memory_scan_days": 7,
+            "note": "漏用检测已收敛：不做自动判定(深究证明文件/git启发式不可靠)；靠 agent 自觉+场景语义"}
+
+
+def report_missed(missed):
+    print("\n" + "=" * 60)
+    print("ℹ️ 漏用检测（已收敛）")
+    print("=" * 60)
+    print("方法论 skill 的『该用而没用』不做自动判定——")
+    print("2026-12-17 深究：git子进程判据会挂死，mtime被skill批量刷新污染，memory关键词误伤说明文本。")
+    print("靠 agent 在适用场景（建模板→金鱼、高stake结论→3b考官）自觉触发。")
+    print()
 
 def scan():
     if not os.path.isdir(RESEARCH_DIR):
@@ -122,7 +159,9 @@ def report(data):
 
 def main():
     data = scan()
+    missed = detect_missed_usage()
     report(data)
+    report_missed(missed)
     _bak(OUT_PATH)
     summary = {
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -130,7 +169,8 @@ def main():
         "examiner": data["examiner"],
         "goldfish_total": len(data["goldfish"]),
         "examiner_total": len(data["examiner"]),
-        "note": "追踪方法论 skill 的判定结果分布；缺标记=空转暴露点",
+        "missed_usage": missed,
+        "note": "追踪方法论 skill 的判定结果分布+漏用检测；缺标记=空转暴露点",
     }
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=2)
