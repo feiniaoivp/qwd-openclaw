@@ -1,7 +1,7 @@
 {
   "date": "2026-12-16",
   "provider": "amd-direct",
-  "generated_at": "2026-12-16T12:30:39.536086",
+  "generated_at": "2026-12-16T14:30:40.637180",
   "stats": [
     {
       "log_file": "openclaw-2026-12-16.log",
@@ -242,7 +242,7 @@
         "amd-direct/GLM-5.3-Flash|server_error": 48,
         "amd-radeon/DeepSeek-V4.1-Flash|server_error": 46,
         "amd-radeon/GLM-5.3-Flash|server_error": 44,
-        "amd-radeon/GLM-5.3-Flash|timeout": 23,
+        "amd-radeon/GLM-5.3-Flash|timeout": 24,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 12,
         "amd-radeon/DeepSeek-V4-Flash|server_error": 8,
         "amd-direct/GLM-5.3-Flash|timeout": 6,
