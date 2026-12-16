@@ -1,30 +1,39 @@
 {
   "date": "2026-12-17",
   "provider": "amd-direct",
-  "generated_at": "2026-12-17T05:32:38.607667",
+  "generated_at": "2026-12-17T06:30:41.612226",
   "stats": [
     {
       "log_file": "openclaw-2026-12-17.log",
-      "total_decisions": 3,
-      "success": 3,
-      "fail": 0,
+      "total_decisions": 96,
+      "success": 87,
+      "fail": 9,
       "cancelled": 0,
-      "rated_decisions": 3,
-      "success_rate_pct": 100.0,
+      "rated_decisions": 96,
+      "success_rate_pct": 90.6,
       "decisions": {
-        "candidate_succeeded": 3
+        "candidate_succeeded": 87,
+        "candidate_failed": 9
       },
       "reasons": {
-        "unknown": 3
+        "unknown": 87,
+        "rate_limit": 9
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 3
+        "mistralai/mistral-large-4-1t-a52b": 87,
+        "DeepSeek-V4-Flash": 9
       },
       "lanes": {
-        "?": 3
+        "?": 96
       },
       "hourly": {
         "05": {
+          "success": 84,
+          "fail": 9,
+          "cancelled": 0,
+          "other": 0
+        },
+        "06": {
           "success": 3,
           "fail": 0,
           "cancelled": 0,
@@ -33,19 +42,100 @@
       },
       "model_stats": {
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 3,
+          "success": 87,
           "fail": 0
+        },
+        "DeepSeek-V4-Flash": {
+          "success": 0,
+          "fail": 9
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 3,
-        "amd-radeon|candidate_succeeded": 3
+        "nvidia-2|candidate_failed": 87,
+        "amd-radeon|candidate_succeeded": 78,
+        "amd-radeon|candidate_failed": 9,
+        "amd-direct|candidate_succeeded": 9
       },
-      "recent_errors": [],
-      "error_count": 0,
+      "recent_errors": [
+        {
+          "time": "2026-12-17T05:35:15.883+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:22.805+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:28.926+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:34.266+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:40.597+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:46.852+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:35:54.550+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:36:05.483+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        },
+        {
+          "time": "2026-12-17T05:36:06.986+08:00",
+          "model": "DeepSeek-V4-Flash",
+          "reason": "rate_limit",
+          "status": 429,
+          "code": "output-rejected",
+          "lane": "?"
+        }
+      ],
+      "error_count": 9,
       "upstream_failures": {},
       "transport_failures": {},
-      "fail_reason_model": {}
+      "fail_reason_model": {
+        "rate_limit|DeepSeek-V4-Flash": 9
+      }
     }
   ]
 }
