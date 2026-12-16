@@ -1803,11 +1803,12 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **Pattern-Key**: data.analytics-shadow-tables-no-writer（与 data.sqlite-shadow-pk-merge 同域不同面：PK 吞笔 vs 无人写，不共享计数）
 
 ## ERR-20261216-HeartbeatTimeoutQuietPeriod（heartbeat-main 连败 16 次全 timeout——夜间静默期与降级链缺数据双因）
-- **日期**: 12-15 15:28 起（30/60 条 runs 中 error 30 次全 "job execution timed out (model-call-started/tool-execution-started)"；14:54 前 ok）| **RC**: 1（首证，active-observation）| **状态**: 观察中（不判 resolved）
+- **日期**: 12-15 15:28 起（30/60 条 runs 中 error 30 次全 "job execution timed out (model-call-started/tool-execution-started)"；14:54 前 ok）| **RC**: 1（首证，active-observation）| **状态**: resolved（2026-12-17 06:00 维护窗判据回写：白天恢复 → 按自设判据降级注记，不 bump）
 - **签名**: 30 分钟粒度 job 每 run 吃满 600s 预算超时（12-16 00:40→05:20 夜间全灭）；白天 14:54 有成功穿插。cron 管线标 error(16x) 为计数上限假象，实际连败更多。
 - **双因假说（证据各半，未定谳）**: ① 23:00 后无人值守 + heartbeat 任务面被扩宽（自 12-14 维护以来多轮加塞检查），单 run 工作量逼近 600s 预算；② 夜间降级链端点（amd-radeon/GLM-5.3-Flash 等）零流量窗响应慢/排队，model-call-started 阶段即超时。
 - **教训**: ① cron 超时预算必须按「任务面最坏腿」估，加塞检查项前先看总预算余量（配套铁律已有，本条为其 agentTurn 面 agent-run 级实证）；② error(16x) 是环形上限计数，判「连败多深」必须拉 runs 列表看真实跨度，别拿 16 当事实。
 - **观察判据（防误 bump）**: 12-17 06:00 维护窗核对——若 12-16 白天（09:00-18:00）仍全 timeout 且夜间持续 → bump RC→2 并提议预算/任务面缩容（需 /approve）；若白天恢复 ok → 降级为「夜间静默期正常现象」注记，不 bump。
+- **判据结果（2026-12-17 06:0x 回写）**: cron runs 实拉 60 条——12-16 白天 07:30 起全部 tick ok（46 ok / 14 err；error 全部集中于 12-15 16:20 → 12-16 06:20 夜间窗 12 连 + 12-16 22:18 单次，22:29 即恢复），符合「白天恢复」分支。双因假说采信 ②（夜间零流量窗端点慢/排队）为主因、①（任务面逼近 600s）为辅（日间 tick 60~113s 正常耗时佐证任务面未超载）。定性 = 夜间静默期正常现象，零预算/任务面变更。
 - **Pattern-Key**: ops.cron-agentturn-timeout-quiet-period（与 llm.final-response-failure / model.free-quick-garbled-longtask 机制不同，不合并）
 
 ## [2026-12-14 每日维护 · 自查（RC bump 1 + 新入账 2 条 + 1 处冲突回写）]
@@ -1826,3 +1827,12 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ⑥ **全库 pending 残留 0**（grep Status/待审字段无未闭环项；本轮新入账 2 条均带显式状态）。
 ⑥ 观察轨（不立条）：universe-build-daily 05:10 running 属预期（06:00 窗重叠）；主链 #2/#5 重复 amd-radeon/DeepSeek-V4.1-Flash（12-13 成功率仅 5%、35×429，建议 #5 换 DeepSeek-V4-Flash 待 /approve）；告警阈值 env 化（ALERT_MIN_SAMPLE=10 / ALERT_CONSEC=2）已改待验收；liq stale 判据 TODO 未动；baostock 黑名单 last_seen 12-11 17:30 未新增、短路在位；12-14 05:58 建议四项（eof 空转外层兜底 / GLM output-rejected 计数器 / 多任务引擎超时 / 中联重科 token 转数字）挂待 /approve。
 ⑦ **本周总结（12-08~12-14）**：新晋升 1 条（ops.intent-execution-chain-gap 12-08 → AGENTS.md「意向/计划动作按四点链路验收」）；RC bump 5 处（intent-gap 3→5、eof-busy-loop 2→3、dist-io-no-timeout 4→5、wrapper-param-drift 1→2、sentry-predicate 3→4——后四者规则均在位不重复晋升）；新入账 11 条（RC=1 为主）、瞬态不入账 6 起、pending 恒 0。本周唯一新增防治规则 = 12-08「四点链路验收」，其余均为既有规则在位验证。
+
+## [2026-12-17 每日维护 · 自查（验证点回写 1 + 零晋升 / 零 bump / 零新入账）]
+① **验证点回写 1 处**：ERR-20261216-HeartbeatTimeoutQuietPeriod 12-17 06:00 判据核销——cron runs 实拉 60 条：12-16 白天 07:30 起全 ok（46 ok / 14 err，error 全部集中 12-15 16:20→12-16 06:20 夜间窗 + 12-16 22:18 单次即时恢复），按条目自设判据走「白天恢复」分支 → 降级「夜间静默期正常现象」注记，状态改 resolved，RC 维持 1 不 bump（判据行已回写实拉数据）。
+② **零新晋升**：RC≥3 且 30 天内跨 ≥2 任务的候选逐一复核——intent-execution-chain-gap(RC=5) / dist-io-no-timeout(RC=5) / llm.final-response-failure(RC=5) / sentry-predicate(RC=4) / timeout-orphan-child(RC=5) / silent-orchestrator(RC=3) / silent-noop-fake-ok / none-valued-key / final-response / 立项盘点 / stale-pending / inference-gate / completion-metadata 全部 promoted 终态，近 7 天（12-10~12-16）零新复发，防治规则 AGENTS.md 锚点 grep 11/11 在位。
+③ **Pattern-Key 查重**：全库 Key 清单 uniq 复核，除 5 组已注记共享计数（runtime.failure / ops.silent-orchestrator / exec.timeout-orphan-child / data.datasource-failover / ops.intent-execution-chain-gap）外无未登记重复，无需合并、无需 bump。
+④ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
+⑤ **红线核对**：cron list 实跑 87 jobs——error 行 2 job（universe-weekly-refresh 10244d4d error(4x) 挂 12-19 验收（周六 job，12-12 后无新 run 属正常） / 特高压出海-周复盘报告 6cd3fcb4 12-05 SSL EOF 瞬态）全部在列 = 真 job 非历史误报；heartbeat-main 7db65e07 已恢复 ok（①销案）。`openclaw_session_sweep` 仍不存在于 87 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
+⑥ **零新入账**：12-16 22:18 heartbeat 单次 timeout（22:29 即恢复）并入 ① 已销案条目观察数据，不独立立条；model-perf-sentry 12-17 00:30~05:30 零样本 tick 全 ok；无其他未核失败事件。
+⑦ **周总结滚动（12-11~12-17）**：本周零新晋升（唯一晋升为上周 12-08 四点链路验收）；RC bump 0；新入账 2 条（12-15 影子表 + 12-16 heartbeat 观察条）+ 1 处判据回写销案；pending 恒 0。全库 RC≥3 家族 13 个防治规则维持 promoted 在位。
