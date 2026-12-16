@@ -355,14 +355,40 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **静默天数**：投资类语料自 10-06 后连续 **66 日静默**（含 10-31~11-29 门禁停摆期）。
 *   **归档**：`wiki/sources/investment-philosophy-2026-12-11.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
 
+### 2026-12-15 投资理念每日同步（no-op）
+*   **窗口**：12-14 19:30 → 12-15 19:30（严格 24h）。
+*   **扫描**：主源 0 篇投资类（75 篇总计，最新 mtime 10-16 非投资类，投资类最新 10-01），副源 0 篇 → 投资层 **0 篇增量**。
+*   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
+*   **静默天数**：投资类语料自 10-06 后连续 **70 日静默**（含 10-31~11-29 门禁停摆期）。
+*   **归档**：`wiki/sources/investment-philosophy-2026-12-15.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
+
 ### 2026-12-12~14 模型链深究 + cron re-pin（永久记忆，法证定案）
 *   **🔴 nvidia v4.1-flash 超时归因纠偏（12-14 05:50 法证）**：nvidia/deepseek-v4.1-flash 累计 1389 次 timeout **不是来自 fallback 链**（链 12-13 20:16 早已清空 nvidia），而是 **18 个 cron job 的 payload.model 被 pin 成 nvidia/deepseek-ai/deepseek-v4.1-flash**——日志 `isPrimary:true, requestedModel:nvidia/...` 是铁证。这些 job 每次先吃一次 nvidia 超时再被链首 GLM-5.3-Flash 兜住 → lastStatus ok 但纯浪费 timeout。**教训：上游失败归因前必须先区分「请求入口」——fallback 链 vs 被 pin 的 cron 直接请求；per-request requestedModel 归因会掩盖 cron 层直接 pin 的噪声。**
 *   **🔴 nvidia v4.1-flash = 410 Gone（已退役），非繁忙（12-14 05:58 补录）**：两天失败 status/code 全 410（例外 4×408），管线标 reason=timeout 是误导。**教训：管线标 reason 不等于真相，要读原始 status/code；退役模型永久移除，不按「繁忙」重试。**
 *   **🔴 逐日候选级成功率必须逐日看（12-14）**：model_stats 的跨天混合会骗人——nvidia v4.1-flash「12-13 0%、12-14 0%」确证死亡、GLM-5.3-Flash「12-13 17%（限流风暴）、12-14 100%」是救场主力、DeepSeek-V4-Flash 85-90% 可靠。用户 12-12 原判断「GLM/DeepSeek-V4-Flash 下线」被跨天混合数据误导，12-14 逐日拆开后纠正为「不下线」。**规约：跨天模型健康度判定禁止用累计混合，必须逐日拆分看趋势/风暴。**
 *   **🔴 GLM-5.3-Flash 17% 风暴 = 12-13 早间 config 手术自伤，已闭合**：output-rejected 183 条集中 05:27–10:11，同期 config 备份密集（移 idnormalizer/nvidia2-mirror/chain-reorder），10:55 定型后 12-14 转 100%（41/0）。**教训：config 手术窗内的模型失败不可当模型本身健康度，先排除「自伤」再归因上游。**
-*   **🔴 主链重复位 = 可靠模型缺失（12-14 遗留待 /approve）**：主链 #2+#5 都是 amd-radeon/DeepSeek-V4.1-Flash（仅 5% 可靠，35×429 rate_limit），而 85-94% 可靠的 DeepSeek-V4-Flash 不在主链。链变更需显式批准，已列入待办。
+*   **✅ 主链重复位已修（12-14 06:05 用户「都批」）**：原主链 #2+#5 都是 amd-radeon/DeepSeek-V4.1-Flash（仅 5% 可靠，35×429 rate_limit）而可靠的 DeepSeek-V4-Flash 不在主链。已把 #5 从 amd-radeon/DeepSeek-V4.1-Flash → **amd-radeon/DeepSeek-V4-Flash（94% 可靠）**；defaults 与 main 两处同步改，config validate 通过，defaults==main 仍 True，链内 0 nvidia/mistral，#2≠#5。备份 backups/openclaw.json.bak-20261214-060202-chain5-sentry。**教训：主链重复同一位=可靠模型缺失，先核对链内各占位模型的真实可靠性再决定去重/换位。**
 *   **mistral-large-4-1t-a52b = 死模型（12-14）**：0%（format 错误），未 pin 在任何 cron 仅链历史，无需动。
 *   **re-pin 持久性（12-14 验证）**：全仓无脚本改 cron payload.model；mirror-provider-models 只加 provider 定义不碰链/不 cron 化。
 *   **Gemma fallback 后置（12-12 用户拍板）**：Gemma-4-31B-IT 在 amd-direct 100% timeout → openclaw.json 三处把 Gemma 从最前 fallback 移到末尾（defaults.primary/utilityModel/main.fallbacks），备份 backups/config/openclaw.json.bak.20261212-pre-gemma-demote；热重载即生效（gateway watch 配置文件，无需重启）。
 *   **universe-weekly-refresh 间歇性挂死根治（12-12）**：akshare index_stock_cons_csindex 拉 000852 时 >120s 挂死（中证官网网络不稳 + 无单步超时保护）。修复 analysis/universe_weekly_refresh.py 加单步超时。
+*   **sentry 告警参数下调（12-14 用户「都批」）**：scripts/model_perf_sentry.py ALERT_MIN_SAMPLE 硬编码 20→env 常量默认 10（低流量窗也能告警）；ALERT_CONSECUTIVE 默认 3→2（连续2窗去抖，单窗抖动仍挡）。均 env 可覆盖（MODEL_PERF_ALERT_MIN_SAMPLE / MODEL_PERF_ALERT_CONSEC），py_compile OK。**教训：告警样本阈值在低流量时段可能永远够不到，需支持 env 下调 + 连续窗去抖防单窗误报。**
+*   **拦截审计首批 T+5 样本出数（12-14 20:48-21:3x，兑现 12-06 承诺）**：12-05 拦截 002335 科华数据买入 @25.0 → T+5(12-14) 收盘 24.30 = **-2.80%，避坑成功**。过程中修 3 个链路问题（commit 4d6f4e9）：①审计取价双源（data/stock_data 周一 bar 100% 缺 → fallback data/universe/daily T+0 增量湖）；②同意图重复记录去重（同日同票同动作同价只计 1 样本）；③审计产物链全通（json 落盘 → 周报渲染）。**新定性（留观）**：stock_data 1771 只 T+0 夜间无回补方（周六周更跑，周一至五增量无调度），其它消费方周一消费会有 1-3 天滞后，待评估给 data-lake-daily-increment 加 --mirror-stock-data。
 *   **备份**：backups/openclaw.json.bak-20261214-054642-prerepin + backups/cron/cron-store-20261214-054642.sqlite（18 cron re-pin 前）。
+
+### 2026-12-11~17 数据链加固 + 哨兵自限 + 审计仪表修正（永久记忆）
+*   **🔴 baostock 跨进程互踢 livelock（12-12，ERR-20261212-BaostockCrossProcKickLivelock，RC=1）**：baostock 单账号/出口只保一个活跃会话，后 login 者踢先 login 者；`bs_session._bs_lock` 只是 threading.RLock（进程内），两进程无约束 → A 踢 B → B force_relogin 又踢 A（12-12 18:47/18:52 两进程并行实 Klo：csv 写入 80/min 崩到 2/min，failed 涨到 203）。修复 87f994e：`bs_session.baostock_batch_lock()`（fcntl.flock 非阻塞，data/runtime/baostock_batch.lock），抢不到=快速失败退出。**教训：手动并行跑两个 baostock 脚本 = 自造事故；进程内锁防不了跨进程互踢，长跑串行是安全的。**
+*   **🔴 静默限流空返回覆盖有效均值（12-12，ERR-20261212-LiqSilentRateLimitOverwrite，RC=1）**：refresh-liq 遇 baostock 静默限流（~200 次后空返回）→ `amounts[sym] = {..., None}` 把 1186 只**原本有效**的均值覆盖成 None，且 as_of 已标当日 → stale 判据永不再重拉，L1 下次会错杀 1186 只为 no_liq_data。修复：空返回/异常时**不覆盖既有有效值**（n_kept 计数）+ 空返回重试前先 force_relogin + 一次性重拉（rebuild_liq_20261212.py）。**「空值覆盖好值」是「不要缓存空值」铁律的写侧变体：空值不仅能落盘固化，还能把已存在的好值顶掉。** 遗留 TODO：stale 判据加「值为 None 但 as_of==end」的重拉条件。
+*   **🔴 cron_noop_guard 静默失明（12-13）**：guard 本身查 `no such column: session_target` 却 exit 0（静默盲）——cron 存储已迁 json（job_json/state_json），guard 还在查旧 sqlite 列。修复：fetch_jobs 改读 job_json(state_json 的 sessionTarget/lastRunStatus/lastDurationMs/lastRunAtMs)，payload_text 改读 job_json.payload；--json 87 jobs 0 嫌疑 + --selftest 通过。**教训：门禁自身对 schema 变更零感知 = 守门人先瞎；上游存储迁移后必须核对每个门禁的字段源（迁移 checklist 要含守卫）。**
+*   **🔴 data-lake cron 假 ok（12-13）**：12-11 17:45 data-lake cron 遇 baostock 登录失败，但 shell for-loop wrapper 的 `sleep 30` 是最后命令 → wrapper 恒 exit 0 → cron 假 ok 三天（12-09/10/11 真实 bug；12-12 周六无漏跑系日期-星期误判已纠正）。根修：wrapper 改 `rc=0; ... || rc=1; ... exit $rc` + `--skip` 接力游标。**与 12-15「cron 接力 exit 2」同族：wrapper 退出码传播必须逐命令收口。**
+*   **🔴 model_perf_sentry 自身三连 bug（12-13，50fe10d/4594bca）**：①`main()` 里 `if last_alert:` 引用未赋值局部变量 → 每次运行在落盘后抛 NameError，告警冷却状态永不回写；②`recent_rate` 增量为 0 时 `100*0/n` 记成 0.0% 假象（已修为回退整体值）；③`alert_recently` 只在 `if last_alert:` 分支内赋值 → 一旦触发告警分支必抛 UnboundLocalError，**告警历史上从未成功发出过**。三处都是「冷分支从未真跑过」型：修复告警/降级路径必须人为触发一次该分支验证（与 11-25 教训同族）。
+*   **🔴 哨兵读数冻结 ≠ 健康（12-13 15:30→16:30 定性反转）**：15:30 tick 把 11 点后静默归因「cron 停摆/无调用」，16:30 深挖推翻——真因是**主链候选全灭**（nvidia 410 Gone + GLM 429 风暴），无调用是果不是因。**教训：监控「零新增样本」时先区分「没流量」与「流量全灭」；哨兵成功率数字是存量冻结值，不代表当下可用性。**
+*   **链式 fallback 成功率口径（12-14 16:30 tick 定性）**：amd-radeon 429 洪峰时综合成功率 54.4% 严重低估实际交付率——一次「原请求失败→兜底成功」被计为多次失败+1成功；真实任务交付 = 兜底成功数/（兜底成功+真正终结失败）。读哨兵仪表先问口径再看数字。
+*   **analytics.db 派生表 kind 错标 + 孤儿清理（12-15，ee1c7d5 等）**：①`migrate_execution_audit` 把 actionable 全部硬编码 kind="sell" → 48 条买入被标 sell（全表 81 行全 sell）；修 `a.get("kind") or "sell"` + 按 date 先删旧行再重灌，生产库 buy 48/sell 33。②trade_intents 磁盘 json 是权威，sqlite 留 6 条孤儿残留（含 3 条 PENDING 卖出）→ migrate 加对账清理 41→35 行 PENDING 归零（孤儿只被无调用方的 getter 读，不影响实盘）。**教训：一次性迁移表要有持续写入方（影子库第 2 例）+ 与磁盘权威源对账清理；迁移时硬编码枚举值会静默错标存量。**
+*   **12-16 sentry 观察面**：429 潮延续（19 时段 33.3%/20 时段 32.3%，cron-nested lane 兜底链 GLM 429 → V4.1 429 → amd-direct GLM 兜住）；00:00 起全链路零决策 5 个 tick，12-17 05:30 恢复 3/3=100%（零 429 潮后恢复，commit 1c1591d）。ERR-20261216-HeartbeatTimeoutQuietPeriod（heartbeat-main 夜间 timeout 30 次）挂 12-17 白天恢复性判据，白天恢复=降级注记，仍 timeout=bump RC2 提议缩容需 /approve。
+*   **周末验收点（12-19 06:00 cron 自然 run）**：universe-weekly-refresh 两处修复（bs_session 接入 10fc0e8 + akshare SIGALRM fetch_index 60s）+ 4b8b6df 分段预算+串行；07:31 手动重跑 40s/5510 只已验，挂死形态未复现。
+
+### 2026-12-15 心跳：cron 接力 exit 2 假红灯 + universe-weekly 超时补设（永久记忆）
+*   **🔴 cron wrapper 把子进程接力信号当失败（12-15 定性根治）**：data-lake-daily-incremental 每晚 error 假红——接力模式（`--skip` 分段）子进程 1 正常跑完返回 **exit 2=「未跑完，外层循环继续」**，wrapper `|| rc=1` 把 2 也计红；数据本身 840/840 零缺口。修法：cron command 不用 `|| rc=1`，改 `c=$?; if [ $c -eq 1 ]; then rc=1; fi`（只把真失败 exit 1 计红）。**教训：脚本用非 0/1 退出码承载「部分完成/继续」语义时，wrapper 的失败捕获必须按码过滤，`||` 一刀切会把继续信号当事故。**
+*   **cron edit --timeout-seconds 落库位置 = payload.timeoutSeconds**（12-15 实证）：`cron get` 顶层无 timeout 字段不代表没设，要 `cron get --json` 后在 payload 内找（与 11-30 教训互补：设置端同样只认 payload）。universe-weekly-refresh 补设 2700s（4b8b6df 内部预算 2400s 期待 2700s，job 级默认 600s 会让周六 run 照旧被杀）。
+*   12-15 意向面：新挂 2 笔 ARB030_BUY（300124 汇川 ×0.1 止损 52.52 / 600660 福耀玻璃 ×0.17）待 15:00 消费；600660 此前「无执行通道」gap 已被重信号自愈——pipeline gap 类审计项次日复核再定性，不急着当纪律问题立案。
