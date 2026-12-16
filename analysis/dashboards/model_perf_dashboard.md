@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-16 09:30:39
+更新时间: 2026-12-16 10:30:39
 追踪日期: 2026-12-16
 
 ## 📊 openclaw-2026-12-16.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 155 |
+| 总决策数 | 158 |
 | 成功 | 122 |
-| 失败 | 33 |
+| 失败 | 36 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **78.7%** |
-| 错误事件 | 82 |
+| **成功率** | **77.2%** |
+| 错误事件 | 91 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -24,14 +24,17 @@
 | amd-direct/GLM-5.3-Flash | server_error | 48 |
 | amd-radeon/DeepSeek-V4.1-Flash | server_error | 46 |
 | amd-radeon/GLM-5.3-Flash | server_error | 44 |
-| amd-radeon/GLM-5.3-Flash | timeout | 12 |
+| amd-radeon/GLM-5.3-Flash | timeout | 23 |
+| amd-radeon/DeepSeek-V4.1-Flash | timeout | 12 |
 | amd-radeon/DeepSeek-V4-Flash | server_error | 8 |
-| amd-radeon/DeepSeek-V4.1-Flash | timeout | 5 |
+| amd-direct/GLM-5.3-Flash | timeout | 6 |
 | amd-radeon/DeepSeek-V4-Flash | timeout | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
-（无 transport 失败）
+| model | causeCode | 次数 |
+|---|---|---|
+| GLM-5.3-Flash | ECONNRESET | 6 |
 
 ### 失败明细（原因 × 模型，fallback 决策侧）
 
@@ -42,6 +45,8 @@
 | server_error | GLM-5.3-Flash | 6 |
 | timeout | DeepSeek-V4-Flash | 3 |
 | rate_limit | DeepSeek-V4-Flash | 3 |
+| timeout | DeepSeek-V4.1-Flash | 1 |
+| timeout | GLM-5.3-Flash | 1 |
 
 ### 失败原因分布
 
@@ -49,7 +54,7 @@
 |---|---|
 | unknown | 128 |
 | server_error | 20 |
-| timeout | 4 |
+| timeout | 7 |
 | rate_limit | 3 |
 
 ### 模型调用分布
@@ -58,15 +63,15 @@
 |---|---|---|---|---|
 | mistralai/mistral-large-4-1t-a52b | 121 | 121 | 0 | 100.0% |
 | DeepSeek-V4-Flash | 12 | 0 | 12 | 0.0% |
-| DeepSeek-V4.1-Flash | 7 | 0 | 7 | 0.0% |
-| GLM-5.3-Flash | 7 | 1 | 6 | 14.3% |
+| DeepSeek-V4.1-Flash | 8 | 0 | 8 | 0.0% |
+| GLM-5.3-Flash | 8 | 1 | 7 | 12.5% |
 
 ### Lane 分布
 
 | Lane | 次数 |
 |---|---|
 | ? | 133 |
-| cron-nested | 22 |
+| cron-nested | 25 |
 
 ### 按小时趋势
 
@@ -76,3 +81,4 @@
 | 05:00 | 70 | 8 | 0 | 0 |
 | 06:00 | 0 | 1 | 0 | 0 |
 | 07:00 | 1 | 20 | 0 | 0 |
+| 09:00 | 0 | 3 | 0 | 0 |
