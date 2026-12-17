@@ -1224,7 +1224,7 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **修复**: 无需回滚（均为可再生/历史产物，git 历史可恢复，功能无损）；如实披露。
 - **规约**: 多会话工作区做定向提交前，先 `git status --porcelain` 看已暂存区（第一列非空行）；
   有残留时用 `git commit -- <paths>`（路径限定）或 `git restore --staged` 清场后再提交。
-- **计数**: RC=1。
+- **计数**: RC=2（第 2 实证 2026-12-18 00:30，12-18 维护 bump：model-perf sentry 提交 fe7f811 误卷 28 个无关文件，自查发现后 reset --soft 回退、重提 6150c28 仅含 3 文件 dashboard/state/当日 model_perf json。机制变体注记：本次混入路径涉 symlink 别名（data/runtime→. 双路径同物）+ `git add -f` 绕过 .gitignore 的混入面，与 11-05 预暂存连坐机制不完全同型，但同主题「提交集超出意图」且共享同一防治（定向提交 `git commit -- <paths>` 路径限定 + 提交前 porcelain 核对），故合并计数不另立新条；RC=2 观察轨，再犯即达 promote 阈值，候选规则=上述规约升 AGENTS.md）。
 
 ## ERR-20261105-RuntimeMigrationSplitBrain
 - **日期**: 2026-11-05
@@ -1836,3 +1836,27 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ⑤ **红线核对**：cron list 实跑 87 jobs——error 行 2 job（universe-weekly-refresh 10244d4d error(4x) 挂 12-19 验收（周六 job，12-12 后无新 run 属正常） / 特高压出海-周复盘报告 6cd3fcb4 12-05 SSL EOF 瞬态）全部在列 = 真 job 非历史误报；heartbeat-main 7db65e07 已恢复 ok（①销案）。`openclaw_session_sweep` 仍不存在于 87 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
 ⑥ **零新入账**：12-16 22:18 heartbeat 单次 timeout（22:29 即恢复）并入 ① 已销案条目观察数据，不独立立条；model-perf-sentry 12-17 00:30~05:30 零样本 tick 全 ok；无其他未核失败事件。
 ⑦ **周总结滚动（12-11~12-17）**：本周零新晋升（唯一晋升为上周 12-08 四点链路验收）；RC bump 0；新入账 2 条（12-15 影子表 + 12-16 heartbeat 观察条）+ 1 处判据回写销案；pending 恒 0。全库 RC≥3 家族 13 个防治规则维持 promoted 在位。
+
+## ERR-20261217-ExecutionAuditIntentCaliberMismatch（execution_audit 按文件名读意向 → signal_date 口径错位误判）
+- **日期**: 2026-12-17 23:05（用户在场指出，commit 8aa51fe 修复）
+- **模式**: ops.audit-caliber-mismatch（审计验收读数与产出方写入口径不同键 → 假阴性误判「未执行」）
+- **经过**: 用户指出 execution_audit 读意向按文件名（{date}_intents.json）口径错位。根因：arb_intents 把 D 日裁决写入 {D+1}_intents.json（signal_date=D），旧 _load_intent_status 只读 {date}_intents.json → 12-16 审计把 300124/000708 误标「未执行-无执行通道」（实为意向在 12-17 文件、signal_date=12-16，且已成交）。
+- **修复**: 8aa51fe 新增 _iter_intents_files() 跨全部 *_intents.json 扫描 + _intent_signal_date()（signal_date 优先、created_at 回退），_load_intent_status / seen_today 全改按 signal_date 匹配；selftest 18/18 过；重算 12-16 两笔改判（300124 纪律未执行、000708 已执行）。
+- **防治**: 审计读数键必须与产出方写入键同源（意向以 signal_date 为准，文件名只是载体）；验收 KPI 延伸 AGENTS.md「意向/计划动作按四点链路验收」的成交账本终点，本条为其审计腿的口径补丁，不重复晋升。
+- **Pattern-Key**: ops.audit-caliber-mismatch | **RC**: 1（首证）| **状态**: resolved（同日修复+selftest）
+
+## ERR-20261217-GitSubprocessNoTimeoutHang（非 tty 环境 git 子进程无超时挂死 29min）
+- **日期**: 2026-12-17（skill_effectiveness_tracker 漏用检测深究轮，来源 memory/2026-12-17.md）
+- **模式**: exec.subprocess-no-timeout-hang（subprocess.run 未传 timeout=无限等待；非 tty 下 git log --follow 挂 29min）
+- **经过**: 漏用检测启发式① git 子进程（subprocess.run git log --follow）实测挂死 29min（非 tty 环境，git 等待凭据/锁类交互无出口）；启发式② mtime 又被 skill-card 批量刷新污染（45 处误报）。三个启发式全失败后该路线弃用，改为只追踪「有判定标记的产物」。
+- **防治**: subprocess.run 一律显式 timeout=（尤其 git/网络旁路类外部命令，非 tty 环境必挂风险）；本条为 TOOLS.md「网络调用超时铁律」与 exec.timeout-orphan-child.cron-longrunning（均 promoted）适用面延展注记——超时铁律不只网络 IO，任何外部子进程同判，规则已在位不重复晋升。
+- **Pattern-Key**: exec.subprocess-no-timeout-hang（exec.timeout-orphan-child 家族变体面，机制不同不共享计数）| **RC**: 1（首证）| **状态**: resolved（路线弃用+探测法沉淀进 skill）
+
+## [2026-12-18 每日维护 · 自查（RC bump 1 + 新入账 2 条 + 红线核对 3 error 全在列）]
+① **RC bump 1 处**：git.targeted-commit-swept-prestaged RC 1→2（第 2 实证 12-18 00:30：model-perf sentry 提交 fe7f811 误卷 28 个无关文件，自查 reset --soft 后重提 6150c28 仅 3 文件；机制变体=symlink 别名双路径+`git add -f` 混入面，同主题「提交集超出意图」合并计数，源条 ERR-20261105-CommitSweptStagedIndex 已回写。RC=2 观察轨，再犯达 promote 阈值，候选规则=定向提交 `git commit -- <paths>` 路径限定）。
+② **新入账 2 条**（均 RC=1、同日闭环）：ERR-20261217-ExecutionAuditIntentCaliberMismatch（审计按文件名读意向口径错位，8aa51fe 修复）+ ERR-20261217-GitSubprocessNoTimeoutHang（非 tty git 子进程挂 29min，超时铁律适用面注记）。
+③ **零新晋升**：RC≥3 且 30 天内跨 ≥2 任务候选逐一复核——13 个家族全部 promoted 终态，近 24h（12-17 全天 + 12-18 note）零同签名新复发；sentry-predicate 12-17 验收通过（17 tick 零误报）维持终态。
+④ **Pattern-Key 查重**：本轮 2 个新 key（ops.audit-caliber-mismatch / exec.subprocess-no-timeout-hang）全库无重复；既有 5 组共享计数注记不变。
+⑤ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
+⑥ **红线核对**：cron list 实跑——error 行 2 job（universe-weekly-refresh 10244d4d error(4x) / 特高压出海-周复盘报告 6cd3fcb4）全部在列 = 真 job 非历史误报，均挂 12-19（周六）自然 run 验收，无新签名不入账；watch10-intraday-push 已恢复 ok；`openclaw_session_sweep` 仍不存在于 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
+⑦ **本周总结滚动（12-12~12-18）**：零新晋升（最近一次晋升 12-08 四点链路验收）；RC bump 2 处（12-17 dist-io-no-timeout 4→5 / 12-18 targeted-commit-swept-prestaged 1→2）；新入账 2 条（本条目②）；pending 恒 0。
