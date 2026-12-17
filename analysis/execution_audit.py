@@ -102,51 +102,77 @@ def parse_dual_sells(dual_path: str) -> dict:
     return sells
 
 
-def _load_intent_status(date: str) -> dict:
-    """[2026-12-08 口径修正] 读 {date}_intents.json → {symbol: status}；缺文件/空 = {}（所有未执行买 = 无执行通道）。
+def _iter_intents_files():
+    """遍历 data/runtime/trade_intents/ 下全部 *_intents.json，逐条 yield (sym, intent, file_date)。
+
+    [2026-12-17 口径修正] 审计按 signal_date 匹配意向，而不是按文件名匹配。
+    文件名（{target}_intents.json）是**消费日**（意向被执行/审计的日期），
+    signal_date 才是**裁决日**。arb_intents 写 {D+1}_intents.json（signal_date=D），
+    plan_intents 写 {D}_intents.json（created_at≈signal_date），两者文件名口径不一致。
+    因此审计必须扫描所有文件、按 signal_date==审计日 过滤——文件名只作消费日兜底。
     兼容两种文件形态：list[intent] / dict[symbol→intent]。
+    """
+    import glob as _glob
+    d_dir = os.path.join(WORKSPACE, "data", "runtime", "trade_intents")
+    for fp in sorted(_glob.glob(os.path.join(d_dir, "*_intents.json"))):
+        file_date = os.path.basename(fp).split("_")[0]
+        try:
+            with open(fp, encoding="utf-8") as f:
+                d = json.load(f)
+        except Exception as e:
+            log.warning("意向档案解析失败 %s: %s", fp, e)
+            continue
+        if isinstance(d, dict):
+            items = d.get("intents") or d.get("items") or []
+            if isinstance(items, list) and items:
+                for it in items:
+                    if isinstance(it, dict):
+                        sym = str(it.get("symbol") or "")
+                        if sym:
+                            yield sym, it, file_date
+            else:
+                for sym, it in d.items():
+                    if isinstance(it, dict):
+                        yield str(sym), it, file_date
+        elif isinstance(d, list):
+            for it in d:
+                if isinstance(it, dict):
+                    sym = str(it.get("symbol") or "")
+                    if sym:
+                        yield sym, it, file_date
 
-    [2026-12-10 T+1 口径] 只计入 signal_date/created_at 日期 < date 的意向：
-    当天 15:4x 新写入的排队意向（next session 消费）不算当日应执行
-    （12-09 实证：002318 created 15:45:37 被 audit(12-09) 记「纪律未执行」）。"""
-    path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
-    if not os.path.exists(path):
-        return {}
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-    except Exception as e:
-        log.warning("意向档案解析失败 %s: %s", path, e)
-        return {}
 
-    def _intent_date(it: dict):
-        sd = str(it.get("signal_date") or "")[:10]
-        if len(sd) == 10:
-            return sd
-        ca = str(it.get("created_at") or "")[:10]
-        return ca if len(ca) == 10 else None
+def _intent_signal_date(it: dict):
+    """意向的裁决日（signal_date 优先，回退 created_at 日期）。兼容旧数据。"""
+    sd = str((it or {}).get("signal_date") or "")[:10]
+    if len(sd) == 10:
+        return sd
+    ca = str((it or {}).get("created_at") or "")[:10]
+    return ca if len(ca) == 10 else None
 
-    items = d if isinstance(d, list) else (d.get("intents") or d.get("items") or [])
+
+def _load_intent_status(date: str) -> dict:
+    """[2026-12-17 口径修正] 审计日 date 的意向状态 {symbol: status}。
+
+    口径：读「意图的 signal_date == date」的所有意向（跨全部 *_intents.json 文件），
+    而不是「文件名 == date」。原因：arb_intents 把 D 日裁决写入 {D+1}_intents.json
+    （signal_date=D）→ 只读 {date}_intents.json 会漏掉，导致 12-16 审计把 300124/000708
+    （signal_date=12-16、在 12-17_intents.json 里）标成「无执行通道」（12-17 实证）。
+
+    兼容清单（按 signal_date 匹配的例外）：
+    - 无 signal_date 且无 created_at 的旧数据：不进入（无法确认裁决日）
+    - cancelled_{date}.json：signal_date == date，保留 Gap #2 的 CANCELLED 买入裁决合入
+    """
     out = {}
-    if isinstance(d, dict) and not items:
-        # dict[symbol→intent] 形态（plan_intents 写出）
-        for sym, it in d.items():
-            if isinstance(it, dict) and it.get("status"):
-                idate = _intent_date(it)
-                if idate and idate >= date:
-                    continue  # 当天新信号 → 次日审计
-                out[str(sym)] = it.get("status")
-    for it in items if isinstance(items, list) else []:
-        if isinstance(it, dict) and it.get("symbol"):
-            idate = _intent_date(it)
-            if idate and idate >= date:
-                continue
-            out[str(it["symbol"])] = it.get("status")
+    for sym, it, _file_date in _iter_intents_files():
+        idate = _intent_signal_date(it)
+        if idate != date:
+            continue
+        if it.get("status"):
+            out[sym] = it.get("status")
 
     # Gap #2（2026-12-14）：合入被门控拦截的 CANCELLED 买入裁决（cancelled_{date}.json）。
-    # 这些意向 signal_date == 审计日 date，不进上面的 T+1 过滤（T+1 过滤针对次日才消费的
-    # PENDING）；它们是「当日 030 裁决买入被门控拦」→ 当日审计应归为「意向被取消」而非「无执行通道」。
-    # 只填尚未有终态的标的（已被真实 PENDING/FILLED 覆盖则不覆盖）。
+    # 这些意向 signal_date == 审计日 date；→ 当日审计归为「意向被取消」而非「无执行通道」。
     cxl_path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"cancelled_{date}.json")
     if os.path.exists(cxl_path):
         try:
@@ -163,33 +189,16 @@ def _load_intent_status(date: str) -> dict:
 
 
 def _intent_seen_today(date: str, symbol: str) -> bool:
-    """该票意向是否为 date 当天新生成（signal_date/created_at >= date）→ T+1 未到，不进今日审计。"""
-    path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
-    if not os.path.exists(path):
-        return False
-    try:
-        with open(path, encoding="utf-8") as f:
-            d = json.load(f)
-    except Exception:
-        return False
+    """该票意向是否为 date 当天新生成（signal_date/created_at >= date）→ T+1 未到，不进今日审计。
 
-    def _idate(it):
-        sd = str((it or {}).get("signal_date") or "")[:10]
-        if len(sd) == 10:
-            return sd
-        return str((it or {}).get("created_at") or "")[:10]
-
-    items = d if isinstance(d, list) else (d.get("intents") or d.get("items") or [])
-    if isinstance(d, dict) and not items:
-        it = d.get(symbol)
-        if isinstance(it, dict):
-            idt = _idate(it)
-            return bool(idt) and idt >= date
-    for it in items if isinstance(items, list) else []:
-        if isinstance(it, dict) and str(it.get("symbol")) == str(symbol):
-            idt = _idate(it)
-            if idt and idt >= date:
-                return True
+    [2026-12-17 口径修正] 跨全部 *_intents.json 文件扫（不只 {date}_intents.json）。
+    """
+    for sym, it, _file_date in _iter_intents_files():
+        if sym != str(symbol):
+            continue
+        idt = _intent_signal_date(it)
+        if idt and idt >= date:
+            return True
     return False
 
 
@@ -221,11 +230,14 @@ def audit(date: str) -> dict:
     # （12-09 实证：600584 减仓 18:49 裁决被 audit(12-09) 记未执行）。
     # held 标记仍用 date 当天仲裁（判定持仓在册）。
     prev_sell_actions = {}
+    prev_arb_by_sym = {}
     prev_arb_path = os.path.join(DATA_DIR, f"arbitration_{prev_day}.json")
     if os.path.exists(prev_arb_path):
         try:
             with open(prev_arb_path, encoding="utf-8") as f:
                 for r in json.load(f):
+                    if r.get("symbol"):
+                        prev_arb_by_sym[r["symbol"]] = r
                     if r.get("final_action") in SELL_ACTIONS:
                         prev_sell_actions[r.get("symbol")] = r
         except Exception as e:
@@ -246,31 +258,21 @@ def audit(date: str) -> dict:
             entry["sources"].append(os.path.basename(p))
 
     # 当天新意向集合（T+1 未到，剔除今日分母）
+    # [2026-12-17 口径修正] 跨全部 *_intents.json 文件扫，按 signal_date/created_at >= date 判定
+    # （不再只读 {date}_intents.json——arb_intents 写入的是 {D+1}_intents.json，文件名是消费日）
     seen_today = set()
-    intents_path = os.path.join(WORKSPACE, "data", "runtime", "trade_intents", f"{date}_intents.json")
-    if os.path.exists(intents_path):
-        try:
-            with open(intents_path, encoding="utf-8") as f:
-                _d = json.load(f)
-            _items = _d if isinstance(_d, list) else (_d.get("intents") or _d.get("items") or [])
-            if isinstance(_d, dict) and not _items:
-                for _sym, _it in _d.items():
-                    if isinstance(_it, dict) and _it.get("status"):
-                        idt = str(_it.get("signal_date") or _it.get("created_at") or "")[:10]
-                        if len(idt) == 10 and idt >= date:
-                            seen_today.add(str(_sym))
-            for _it in _items if isinstance(_items, list) else []:
-                if isinstance(_it, dict) and _it.get("symbol"):
-                    idt = str(_it.get("signal_date") or _it.get("created_at") or "")[:10]
-                    if len(idt) == 10 and idt >= date:
-                        seen_today.add(str(_it["symbol"]))
-        except Exception as e:
-            log.warning("当天意向文件解析失败 %s: %s", intents_path, e)
+    for _sym, _it, _fd in _iter_intents_files():
+        if not _it.get("status"):
+            continue
+        idt = _intent_signal_date(_it) or ""
+        if len(idt) == 10 and idt >= date:
+            seen_today.add(_sym)
 
     result = classify_audit(arbitration, held, day_trades, dual_sells,
                             intent_status_by_sym=_load_intent_status(date),
                             prev_sell_actions=prev_sell_actions,
-                            intents_seen_today=seen_today)
+                            intents_seen_today=seen_today,
+                            prev_arbitration=prev_arb_by_sym)
     result.update({
         "date": date,
         "generated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -287,16 +289,21 @@ def audit(date: str) -> dict:
 
 def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: dict,
                    intent_status_by_sym: dict = None, prev_sell_actions: dict = None,
-                   intents_seen_today: set = None) -> dict:
+                   intents_seen_today: set = None, prev_arbitration: dict = None) -> dict:
     """纯逻辑分类（可对抗自测）。held: {symbol: stop_loss}；dual_sells: {symbol: {name, strategies, sources}}
 
     intent_status_by_sym [2026-12-08 口径修正]: {symbol: PENDING/FILLED/FILLED_UNVERIFIED/CANCELLED/EXPIRED/None}
     缺键 = 无意向文件或无该票意向 → 买侧未执行时标「无执行通道」而非「纪律未执行」。
 
     prev_sell_actions [2026-12-10 口径修正]: {symbol: arb_row} 前一交易日仲裁的 SELL 裁决。
-    sell 应执行以此为准（T+1：D 裁决 → D+1 成交）；arbitration(date) 当天裁决归次日讯计。"""
+    sell 应执行以此为准（T+1：D 裁决 → D+1 成交）；arbitration(date) 当天裁决归次日讯计。
+    prev_arbitration [2026-12-16 口径修正]: {symbol: arb_row} 前一交易日仲裁全量行。
+    计划外成交矛盾检测也按 T+1 对照前日裁决（D 裁决 → D+1 成交），避免
+    昨日买入裁决今天成交后被当天「持有」裁决误标为计划外（12-15 福耀实证）。
+    """
     intent_status_by_sym = intent_status_by_sym or {}
     prev_sell_actions = prev_sell_actions or {}
+    prev_arbitration = prev_arbitration or {}
     intents_seen_today = intents_seen_today or set()
     executed_by_sym = {}
     for t in day_trades:
@@ -319,7 +326,9 @@ def classify_audit(arbitration: list, held: dict, day_trades: list, dual_sells: 
             continue
         sym = t.get("symbol")
         act = (t.get("action") or "").upper()
-        arb = arb_by_sym.get(sym)
+        # T+1 口径：优先对照前一交易日仲裁（决定今日成交是否合规），
+        # 前日无该票记录时回退当日仲裁（兼容旧调用/缺档）。
+        arb = prev_arbitration.get(sym) or arb_by_sym.get(sym)
         arb_act = (arb or {}).get("final_action", "")
         if not arb:
             # 仲裁里根本没有该票（执行器买了计划外标的）
@@ -625,12 +634,54 @@ def _selftest() -> int:
     r = classify_audit([arb("000011", "子", "买入", 0.5)], held,
                        [{"symbol": "000011", "action": "BUY", "shares": 800}], dual)
     t12 = len(r["contradictions"]) == 0
+    # 场景13 [2026-12-16 T+1 口径]: 前日仲裁=积极买入、当日仲裁=持有，今日买入成交 → 不矛盾
+    prev_buy_13 = {"000012": arb("000012", "丑", "积极买入", 0.17)}
+    r = classify_audit([arb("000012", "丑", "持有", 0.0, 54.15)], held,
+                       [{"symbol": "000012", "action": "BUY", "shares": 500}], dual,
+                       prev_arbitration=prev_buy_13)
+    t13 = len(r["contradictions"]) == 0
+    # 场景13b: 前日=持有、今日买入成交 → 仍标矛盾（真计划外）
+    prev_hold_13 = {"000012": arb("000012", "丑", "持有", 0.0)}
+    r = classify_audit([arb("000012", "丑", "买入", 0.5)], held,
+                       [{"symbol": "000012", "action": "BUY", "shares": 500}], dual,
+                       prev_arbitration=prev_hold_13)
+    t13b = len(r["contradictions"]) == 1
+    # 场景14 [2026-12-17 意向口径修正]: 审计按 signal_date 匹配意向（非文件名）
+    # 12-16 实证：300124/000708 的意向在 12-17_intents.json（signal_date=12-16），
+    # 只读 12-16_intents.json（空）会误标「无执行通道」；新口径应读到 BLOCKED/FILLED。
+    import tempfile as _tf
+    _tmp = _tf.mkdtemp(prefix="ea_selftest_")
+    os.makedirs(os.path.join(_tmp, "data", "runtime", "trade_intents"), exist_ok=True)
+    os.makedirs(os.path.join(_tmp, "data"), exist_ok=True)
+    with open(os.path.join(_tmp, "data", "runtime", "trade_intents", "2099-01-06_intents.json"), "w") as _f:
+        json.dump({"000099": {"name": "试", "action": "买入", "status": "PENDING",
+                              "signal_date": "2099-01-05", "created_at": "2099-01-05T18:46:00"}}, _f)
+    _orig_ws = WORKSPACE
+    try:
+        globals()["WORKSPACE"] = _tmp
+        _st = _load_intent_status("2099-01-05")
+        _st6 = _load_intent_status("2099-01-06")
+    finally:
+        globals()["WORKSPACE"] = _orig_ws
+    t14 = (_st.get("000099") == "PENDING" and _st6 == {})
+    # 场景14b: _intent_seen_today 跨文件按 signal_date >= date 判定
+    try:
+        globals()["WORKSPACE"] = _tmp
+        _seen_same = _intent_seen_today("2099-01-05", "000099")   # signal_date == date → True
+        _seen_after = _intent_seen_today("2099-01-04", "000099")  # signal_date >= date → True
+        _seen_before = _intent_seen_today("2099-01-06", "000099") # signal_date < date → False
+    finally:
+        globals()["WORKSPACE"] = _orig_ws
+    t14b = (_seen_same is True and _seen_after is True and _seen_before is False)
 
     cases = [("卖出已执行(零股平仓单)", t1), ("卖出未执行", t2), ("当天新裁决不计今日(T+1)", t2b), ("无仓标记不算应执行", t3),
              ("买入未执行(无意向=无执行通道)", t4), ("买入PENDING未成交=纪律未执行", t4b),
              ("系统拦截透明", t5), ("日报卖出未转仲裁", t6), ("冲销单排除", t7),
              ("透明行附原因+轨迹", t8), ("旧格式仲裁向后兼容", t9),
-             ("执行器计划外买入矛盾", t10), ("计划外买入检测", t11), ("正常买入不矛盾", t12)]
+             ("执行器计划外买入矛盾", t10), ("计划外买入检测", t11), ("正常买入不矛盾", t12),
+             ("前日买入裁决今日成交不误标", t13), ("前日持有今日成交仍标矛盾", t13b),
+             ("意向按 signal_date 匹配(非文件名)", t14),
+             ("seen_today 跨文件按 signal_date 判定", t14b)]
     failed = [n for n, ok in cases if not ok]
     for n, ok in cases:
         print(f"  {'✅' if ok else '❌'} {n}")
