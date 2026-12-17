@@ -74,33 +74,32 @@ def fetch_daily_qfq(symbol_ak="sz000157", symbol_em="000157", symbol_bs="sz.0001
         errors.append(f"eastmoney: {e}")
     # 源3: baostock（登录失败不应致命，直接进下一源；负缓存由 bs_session 负责）
     try:
-        import baostock as bs
-        lg = bs.login()
-        try:
-            if lg.error_code != "0":
-                raise RuntimeError(f"登录失败 {lg.error_code} {lg.error_msg}")
-            rs = bs.query_history_k_data_plus(
-                symbol_bs, "date,open,high,low,close,volume",
-                start_date="2024-01-01", end_date=datetime.now().strftime("%Y-%m-%d"),
-                frequency="d", adjustflag="2")
-            rows = []
-            while rs.error_code == "0" and rs.next():
-                rows.append(rs.get_row_data())
-            if rows:
-                df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume"])
-                df["date"] = pd.to_datetime(df["date"])
-                for c in ("open", "high", "low", "close", "volume"):
-                    df[c] = pd.to_numeric(df[c], errors="coerce")
-                df = df.dropna(subset=["close"])
-                if not df.empty:
-                    return df.sort_values("date").reset_index(drop=True)
-            errors.append("baostock: 空数据")
-        finally:
-            try:
-                bs.logout()
-            except Exception as e:
-                # 2026-10-11 去静默（silent_except_guard 棘轮）：logout 失败也要可见，不改控制流
-                print(f"⚠️ baostock logout 异常(忽略): {e}", file=sys.stderr)
+        # 🔴 2026-12-18 收敛：原为裸调 bs.login / bs.query_history_k_data_plus / bs.logout
+        # —— 绕过 bs_session 的 EOF 空转守卫 + net_guard 超时 + 跨进程排他锁，
+        # 且裸 logout 会与 bs_session 的 atexit 登出重复触发 → "[Errno 9] Bad file descriptor"。
+        # 本脚本在 3 个 cron（早盘/午盘/收盘）里跑，会与周六 06:00 的 universe 周更
+        # 同刻并发 → 互相踢会话。改走 bs_session 加固查询（与 fetch_all_market_basic 同款）。
+        from analysis import bs_session
+        if not bs_session.ensure_login():
+            raise RuntimeError("baostock 登录失败（ensure_login 返回 False）")
+        rs = bs_session.query_history_k_data_plus(
+            symbol_bs, "date,open,high,low,close,volume",
+            start_date="2024-01-01", end_date=datetime.now().strftime("%Y-%m-%d"),
+            frequency="d", adjustflag="2")
+        if rs is None:
+            raise RuntimeError("baostock 查询返回 None（重试耗尽）")
+        rows = []
+        while rs.error_code == "0" and rs.next():
+            rows.append(rs.get_row_data())
+        if rows:
+            df = pd.DataFrame(rows, columns=["date", "open", "high", "low", "close", "volume"])
+            df["date"] = pd.to_datetime(df["date"])
+            for c in ("open", "high", "low", "close", "volume"):
+                df[c] = pd.to_numeric(df[c], errors="coerce")
+            df = df.dropna(subset=["close"])
+            if not df.empty:
+                return df.sort_values("date").reset_index(drop=True)
+        errors.append("baostock: 空数据")
     except Exception as e:
         errors.append(f"baostock: {e}")
     raise RuntimeError("全部数据源失败: " + " | ".join(errors))

@@ -100,52 +100,67 @@ def _sym6(bs_code: str) -> str:
 
 def fetch_all_market_basic() -> dict:
     """baostock 全市场名单 + ST/退市标记 + 上市日期 → stock_basic_cache.json"""
-    import baostock as bs
     out = {"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "stocks": {}}
-    _bs_login_with_retry()
+    # 🔴 2026-12-18 修复（顺序修正，与 refresh_stock_data.py 同根因）：
+    # **必须先抢锁再登录**。原顺序（_bs_login_with_retry → 抢锁）会让"抢不到锁"的
+    # 进程先把正在干活的另一个进程的会话踢掉（baostock 单账号，后登录者踢先登录者）
+    # —— 失败者自己制造冲突，正是 12-12 挂死 2700s 的同族机制。
     try:
-        # 1) 当日全市场快照（含 code_name，ST 股名字自带 ST 前缀）
-        rs = bs.query_all_stock(day=_last_trade_day_str())
-        rows = []
-        while rs.error_code == "0" and rs.next():
-            rows.append(rs.get_row_data())
-        for code, status, name in rows:
-            if not code.startswith(("sh.6", "sz.0", "sz.3")):
-                continue  # 只要 A 股主板/创业板/科创板
-            sym = _sym6(code)
-            out["stocks"][sym] = {
-                "name": name,
-                "is_st": ("ST" in name.upper()) or ("退" in name),
-                "trade_status": status,
-            }
-        n_all = len(out["stocks"])
-        # 2) 上市日期（query_stock_basic 全表）
-        rs2 = bs.query_stock_basic()
-        rows2 = []
-        while rs2.error_code == "0" and rs2.next():
-            rows2.append(rs2.get_row_data())
-        fields2 = rs2.fields
-        i_code = fields2.index("code")
-        i_ipo = fields2.index("ipoDate")
-        i_out = fields2.index("outDate") if "outDate" in fields2 else None
-        i_type = fields2.index("type") if "type" in fields2 else None
-        i_status = fields2.index("status") if "status" in fields2 else None
-        have_ipo = 0
-        for r in rows2:
-            sym = _sym6(r[i_code])
-            if sym not in out["stocks"]:
-                continue
-            if i_type is not None and r[i_type] != "1":
-                continue  # type=1 股票（2指数/3其它）
-            out["stocks"][sym]["ipo_date"] = r[i_ipo]
-            if i_out is not None:
-                out["stocks"][sym]["out_date"] = r[i_out] or ""
-            if i_status is not None:
-                out["stocks"][sym]["bs_status"] = r[i_status]
-            have_ipo += 1
-        print(f"✅ 全市场名单: {n_all} 只 (含上市日期 {have_ipo})")
-    finally:
-        bs.logout()
+        with _bs_session.baostock_batch_lock():
+            _bs_login_with_retry()
+            # 1) 当日全市场快照（含 code_name，ST 股名字自带 ST 前缀）
+            # 🔴 2026-12-18 修复（universe-weekly-refresh 连挂 4 次根因）：
+            # 原为裸调 bs.query_all_stock，绕过 bs_session 的三道防线
+            # （EOF 空转守卫 / net_guard 超时 / 会话死亡自愈），
+            # 且**没有 baostock_batch_lock** —— 与同刻 06:00 的 weekly-backtest-pipeline
+            # 并发拉 baostock 时被踢会话 → 裸查询在服务端 EOF 后 sock_recv 空转
+            # （CPU≈0、永不返回）→ 撞满 cron 2700s 上限被 SIGTERM。
+            # 实测：单独跑本段约 30s 完成；挂死只在并发时复现。
+            # 修法：与 --refresh-liq 同款跨进程排他锁 + 走 bs_session 加固查询。
+            rs = _bs_session.query_all_stock(day=_last_trade_day_str())
+            rows = []
+            while rs.error_code == "0" and rs.next():
+                rows.append(rs.get_row_data())
+            for code, status, name in rows:
+                if not code.startswith(("sh.6", "sz.0", "sz.3")):
+                    continue  # 只要 A 股主板/创业板/科创板
+                sym = _sym6(code)
+                out["stocks"][sym] = {
+                    "name": name,
+                    "is_st": ("ST" in name.upper()) or ("退" in name),
+                    "trade_status": status,
+                }
+            n_all = len(out["stocks"])
+            # 2) 上市日期（query_stock_basic 全表）
+            rs2 = _bs_session.query_stock_basic()
+            rows2 = []
+            while rs2.error_code == "0" and rs2.next():
+                rows2.append(rs2.get_row_data())
+            fields2 = rs2.fields
+            i_code = fields2.index("code")
+            i_ipo = fields2.index("ipoDate")
+            i_out = fields2.index("outDate") if "outDate" in fields2 else None
+            i_type = fields2.index("type") if "type" in fields2 else None
+            i_status = fields2.index("status") if "status" in fields2 else None
+            have_ipo = 0
+            for r in rows2:
+                sym = _sym6(r[i_code])
+                if sym not in out["stocks"]:
+                    continue
+                if i_type is not None and r[i_type] != "1":
+                    continue  # type=1 股票（2指数/3其它）
+                out["stocks"][sym]["ipo_date"] = r[i_ipo]
+                if i_out is not None:
+                    out["stocks"][sym]["out_date"] = r[i_out] or ""
+                if i_status is not None:
+                    out["stocks"][sym]["bs_status"] = r[i_status]
+                have_ipo += 1
+            print(f"✅ 全市场名单: {n_all} 只 (含上市日期 {have_ipo})")
+    except BlockingIOError as e:
+        # 抢不到锁 = 另一进程正在用 baostock 会话。快速失败并留痕，
+        # 不静默重试（重试会与对方互相踢线，正是 12-12 事故形态）。
+        print(f"⚠️ baostock 会话被占用，跳过名单刷新: {e}")
+        raise
     _save_json(BASIC_PATH, out)
     return out
 
@@ -159,22 +174,23 @@ def _last_trade_day_str(days_back: int = 1) -> str:
 
 
 def _bs_login_with_retry(max_attempts: int = 5):
-    """baostock 登录重试。
+    """baostock 登录重试（2026-12-18 加固）。
 
     [2026-12-12] 首选 bs_session.ensure_login（EOF 守卫/黑名单退避/15s 超时/物理口旁路）；
-    失败则短暂回退到裸登录重试（3/6/9/12/15s 退避，历史行为保留）。
+    [2026-12-18] 去掉**裸 bs.login() 兜底**——裸登录绕过了 ensure_login 的三重防线
+    （黑名单 10001011 退避 / network_timeout_guard / 会话死亡自愈），12-12 挂死
+    事故中裸登录正是把坏会话重新拉起来的帮凶。改为：ensure_login 失败 → 强制重登
+    （force_relogin，黑名单期直接跳过）→ 仍失败则抛错，不再裸奔。
     """
     import time
-    import baostock as bs
     if _bs_session.ensure_login():
         return True
     last_err = None
     for i in range(max_attempts):
         try:
-            lg = bs.login()
-            if lg.error_code == "0":
+            if _bs_session.force_relogin() and _bs_session.ensure_login():
                 return True
-            last_err = lg.error_msg
+            last_err = "force_relogin/ensure_login 失败"
         except Exception as e:
             last_err = str(e)[:80]
         time.sleep(3 * (i + 1))  # 3/6/9/12/15s 退避
@@ -203,13 +219,17 @@ def fetch_liquidity(symbols: list) -> dict:
     # 正确判据：条目缺失 或 条目 as_of < 本次目标交易日的 → 都要重拉。
     stale = [s for s in symbols
              if s not in amounts or (amounts.get(s, {}).get("as_of") or "") < end]
-    _bs_login_with_retry()
 
     def _pull_one(sym, bs):
+        # 🔴 2026-12-18 加固：原为裸调 bs.query_history_k_data_plus，绕过 EOF 守卫
+        # 与 net_guard 超时 → 服务端 EOF 后 sock_recv 空转永不返回（12-12 挂死形态）。
+        # 改走 bs_session 加固查询（ensure_login + _harden_socket + timeout guard）。
         bs_code = ("sh." if sym.startswith("6") else "sz.") + sym
-        rs = bs.query_history_k_data_plus(
+        rs = _bs_session.query_history_k_data_plus(
             bs_code, "date,amount", start_date=start, end_date=end,
             frequency="d", adjustflag="3")
+        if rs is None:
+            return []
         vals = []
         while rs.error_code == "0" and rs.next():
             vals.append(rs.get_row_data()[1])
@@ -217,7 +237,10 @@ def fetch_liquidity(symbols: list) -> dict:
 
     # 跨进程排他锁（2026-12-12 深究）：baostock 单会话/账号，并行拉取互相踢线 →
     # 抢不到锁 = 另一进程（如 fill_universe_csv）正在用会话，快速失败退出。
+    # 🔴 2026-12-18 顺序修正：**登录移入锁内**——原顺序（_bs_login_with_retry → 抢锁）
+    # 会让抢不到锁的进程先把干活进程的会话踢掉，失败者自己制造冲突。
     with _bs_session.baostock_batch_lock():
+        _bs_login_with_retry()
         try:
             n_kept = 0  # 空返回保留旧值的条数（2026-12-12）
             todo = stale
@@ -228,7 +251,12 @@ def fetch_liquidity(symbols: list) -> dict:
                     vals = _pull_one(sym, bs)
                     if not vals:  # 疑似限流: 等 2s + 强制重登后再试一次（限流=静默空返回，原样重试还是空）
                         time.sleep(2)
-                        _bs_login_with_retry()
+                        # 🔴 2026-12-18：原来调 _bs_login_with_retry()，但如果会话已被
+                        # 外部裸 logout 关掉，ensure_login 会因 _bs_logged_in 标记未同步
+                        # 而误判“已登录”→ 不重建连接 → 后续全部 Bad file descriptor。
+                        # 改走 force_relogin()：强制登出+状态同步+重建连接。
+                        if not _bs_session.force_relogin():
+                            print("  ⚠️ 限流重试重登失败（force_relogin 返回 False）", flush=True)
                         vals = _pull_one(sym, bs)
                     s = pd.to_numeric(pd.Series(vals), errors="coerce").dropna()
                     if len(s) >= 5:
@@ -248,11 +276,13 @@ def fetch_liquidity(symbols: list) -> dict:
                         n_kept = n_kept + 1  # 同上：异常不清除既有有效值
                 n_since_login += 1
                 if n_since_login >= 300:  # 周期性重登防会话失效
-                    try:
-                        bs.logout()
-                    except Exception:
-                        pass
-                    _bs_login_with_retry()
+                    # 🔴 2026-12-18 修正：原来这里裸调 `bs.logout()` → 关闭底层 socket，
+                    # 但 bs_session 的 `_bs_logged_in` 标记没同步 → 下轮 ensure_login 误判
+                    # “已登录”而不重建连接 → 后续查询全部 `Bad file descriptor` +
+                    # “接收数据异常”（12-18 liq 重跑实测刷屏 232 次）。
+                    # 改走 bs_session.force_relogin()：登出/状态/重建连接全链路一致。
+                    if not _bs_session.force_relogin():
+                        print("  ⚠️ 周期重登失败（force_relogin 返回 False），继续尝试", flush=True)
                     n_since_login = 0
                     print(f"  🔄 会话重登 @ {i+1}")
                 time.sleep(0.2)  # 防限流间隔
@@ -262,10 +292,9 @@ def fetch_liquidity(symbols: list) -> dict:
                                   "amounts": amounts})
                     _save_json(LIQ_PATH, cache)  # 增量落盘防中断丢稿
         finally:
-            try:
-                bs.logout()
-            except Exception:
-                pass
+            # 🔴 2026-12-18：去掉裸 `bs.logout()`（会话生命周期交 bs_session 管，
+            # 裸登出会导致标记不同步 → 后续 ensure_login 误判已登录 → Bad file descriptor）。
+            pass
         cache.update({"fetched_at": datetime.now().strftime("%Y-%m-%d %H:%M"), "amounts": amounts})
         _save_json(LIQ_PATH, cache)
         ok = sum(1 for v in amounts.values() if v.get("avg_amount_20d"))

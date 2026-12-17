@@ -37,14 +37,29 @@ log = logging.getLogger("refresh_stock_data")
 
 
 def bs_code(sym: str) -> str:
-    return f"sh.{sym}" if sym.startswith(("6", "9")) else f"sz.{sym}"
+    """6/9 -> sh.；0/3 -> sz.；4/8 -> bj.（北交所，原实现会拼错成 sz.）"""
+    if sym.startswith(("6", "9")):
+        return f"sh.{sym}"
+    if sym.startswith(("0", "3")):
+        return f"sz.{sym}"
+    if sym.startswith(("4", "8")):
+        return f"bj.{sym}"
+    raise ValueError(f"无法推断交易所前缀: {sym}")
 
 
 def fetch_bs(bs, sym: str, start: str, end: str):
-    rs = bs.query_history_k_data_plus(
+    """走 analysis.bs_session 的加固查询（EOF 空转守卫 + net_guard 超时 + 会话死亡自愈）。
+
+    2026-12-18 修正：原为裸调 bs.query_history_k_data_plus，绕过三道防线
+    （12-04 EOF 空转挂死同族根因）。裸调时 bs 参数仅用于兼容旧调用签名。
+    """
+    from analysis import bs_session
+    rs = bs_session.query_history_k_data_plus_retry(
         bs_code(sym), ",".join(BS_COLS),
         start_date=start, end_date=end, frequency="d", adjustflag="2",
     )
+    if rs is None:
+        raise RuntimeError(f"baostock {sym}: 查询返回 None（重试耗尽）")
     rows = []
     while rs.error_code == "0" and rs.next():
         rows.append(rs.get_row_data())
@@ -66,12 +81,28 @@ def to_out(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def main():
-    import baostock as bs
     from analysis.fib_extension_scan import WATCHLIST
+    from analysis import bs_session
 
-    lg = bs.login()
-    if lg.error_code != "0":
-        log.error("baostock 登录失败: %s", lg.error_msg)
+    # 🔴 2026-12-18 修复（缺口 A，顺序修正）：**必须先抢锁再登录**。
+    # 原顺序（ensure_login → 抢锁）会让"抢不到锁"的进程**先把正在干活的另一个
+    # 进程的会话踢掉**（baostock 单账号，后登录者踢先登录者）——这正是 12-12
+    # universe-weekly-refresh 挂死 2700s 的同族机制：失败者自己制造了冲突。
+    # 正确顺序：flock 排他 → 登录 → 拉数；抢不到锁直接退出，不碰会话。
+    lock_ctx = bs_session.baostock_batch_lock()
+    try:
+        lock_ctx.__enter__()
+    except BlockingIOError as e:
+        log.error("baostock 会话被其他进程占用，未刷新基准池: %s", e)
+        print(f"❌ baostock 会话被其他进程占用，未刷新基准池: {e}")
+        return 2
+
+    try:
+        if not bs_session.ensure_login():
+            log.error("baostock 登录失败（ensure_login 返回 False）")
+            return 1
+    except Exception as e:
+        log.error("baostock 登录异常: %s", e)
         return 1
 
     os.makedirs(STOCK_DATA, exist_ok=True)
@@ -110,49 +141,56 @@ def main():
 
     ok, skip, fail = 0, 0, []
     today = pd.Timestamp.now().strftime("%Y-%m-%d")
-    for sym, name, path, start, rebuild in todo:
-        if sym == "900925":
-            log.info("⏭️ %s 机电B股: baostock 无数据（已知限制），跳过", sym)
-            skip += 1
-            continue
-        try:
-            new = fetch_bs(bs, sym, start, today)
-            if new is None or new.empty:
+    try:
+        for sym, name, path, start, rebuild in todo:
+            if sym == "900925":
+                log.info("⏭️ %s 机电B股: baostock 无数据（已知限制），跳过", sym)
                 skip += 1
                 continue
-            if name is None and not rebuild:
-                # 增量追加（baostock 含 start 当日，过滤重叠）
-                old = pd.read_csv(path)
-                last = str(old["date"].iloc[-1])[:10]
-                new = new[new["date"] > last]
-                if new.empty:
+            try:
+                new = fetch_bs(None, sym, start, today)
+                if new is None or new.empty:
                     skip += 1
                     continue
-                add = to_out(new)
-                merged = pd.concat([old[OUT_COLS], add], ignore_index=True)
-                merged.to_csv(path, index=True, index_label="")
-                log.info("✅ %s: +%d 行 (→%s)", os.path.basename(path), len(add), add["date"].iloc[-1])
-            else:
-                # 全量重建（缺票补建 / 旧格式迁移 / 桩文件自愈）
-                # 防倒退检查：重建结果不得明显少于现有行数（除非现有本身就是桩）
-                try:
-                    old_n = len(pd.read_csv(path))
-                except Exception:
-                    old_n = 0
-                if old_n >= 30 and len(new) < old_n:
-                    fail.append((sym, f"重建行数倒退 {len(new)}<{old_n}，拒绝写盘"))
-                    log.warning("🛑 %s: %s", sym, fail[-1][1])
-                    continue
-                import shutil
-                shutil.copy2(path, path + ".bak_refresh")
-                to_out(new).to_csv(path, index=True, index_label="")
-                log.info("🆕 %s: %d 行 (%s，起 %s)", os.path.basename(path), len(new), "重建" if rebuild else "SSOT 补建", start)
-            ok += 1
+                if name is None and not rebuild:
+                    # 增量追加（baostock 含 start 当日，过滤重叠）
+                    old = pd.read_csv(path)
+                    last = str(old["date"].iloc[-1])[:10]
+                    new = new[new["date"] > last]
+                    if new.empty:
+                        skip += 1
+                        continue
+                    add = to_out(new)
+                    merged = pd.concat([old[OUT_COLS], add], ignore_index=True)
+                    merged.to_csv(path, index=True, index_label="")
+                    log.info("✅ %s: +%d 行 (→%s)", os.path.basename(path), len(add), add["date"].iloc[-1])
+                else:
+                    # 全量重建（缺票补建 / 旧格式迁移 / 桩文件自愈）
+                    # 防倒退检查：重建结果不得明显少于现有行数（除非现有本身就是桩）
+                    try:
+                        old_n = len(pd.read_csv(path))
+                    except Exception:
+                        old_n = 0
+                    if old_n >= 30 and len(new) < old_n:
+                        fail.append((sym, f"重建行数倒退 {len(new)}<{old_n}，拒绝写盘"))
+                        log.warning("🛑 %s: %s", sym, fail[-1][1])
+                        continue
+                    import shutil
+                    shutil.copy2(path, path + ".bak_refresh")
+                    to_out(new).to_csv(path, index=True, index_label="")
+                    log.info("🆕 %s: %d 行 (%s，起 %s)", os.path.basename(path), len(new), "重建" if rebuild else "SSOT 补建", start)
+                ok += 1
+            except Exception as e:
+                fail.append((sym, str(e)))
+                log.warning("❌ %s: %s", sym, e)
+    finally:
+        try:
+            lock_ctx.__exit__(None, None, None)
         except Exception as e:
-            fail.append((sym, str(e)))
-            log.warning("❌ %s: %s", sym, e)
+            # 🔴 2026-12-18：原来 `except Exception: pass` 静默吞掉锁释放失败
+            # （静默异常门禁报 HIGH）。锁释放失败可能导致后续进程误判“会话被占用”，必须留痕。
+            log.warning("⚠️ baostock 批量锁释放失败（可能影响后续拉取进程）: %s: %s", type(e).__name__, e)
 
-    bs.logout()
     print(f"\n刷新完成: 更新/补建 {ok} | 已最新/跳过 {skip} | 失败 {len(fail)} (共 {len(todo)})")
     if dup_skipped:
         print("重复文件（待用户确认删除）:")

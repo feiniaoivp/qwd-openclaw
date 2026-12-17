@@ -285,6 +285,7 @@ def baostock_batch_lock(block: bool = False, wait_seconds: float = 1.0):
             pass
         f.close()
 _bs_logged_in = False
+_bs_logged_out = False  # 2026-12-18：登出幂等标记（防 atexit 二次登出触发 fd 错误）
 _last_login_time = 0.0
 _LAST_LOGIN_FAIL_TIME = 0.0
 _LOGIN_FAIL_COOLDOWN = 300  # 登录失败后 5 分钟内不再重试（2026-10-02：baostock 服务端不可用时每次失败登录要 ~60s，无负缓存会把整个回测拖死）
@@ -312,7 +313,7 @@ def _is_session_dead_error(error_msg: str) -> bool:
 
 def _do_login() -> bool:
     """内部登录函数"""
-    global _bs_logged_in, _last_login_time, _LAST_LOGIN_FAIL_TIME
+    global _bs_logged_in, _bs_logged_out, _last_login_time, _LAST_LOGIN_FAIL_TIME
     try:
         # 函数体内超时护栏（铁律①）：login 内部新建的 socket 在 guard 生效期间创建，
         # 必然继承超时，不依赖进程级默认值的安装时序
@@ -326,6 +327,7 @@ def _do_login() -> bool:
                 _record_blacklist(str(lg.error_msg or ""))
             return False
         _bs_logged_in = True
+        _bs_logged_out = False  # 2026-12-18：重新登录后重置登出幂等标记
         _last_login_time = time.time()
         _LAST_LOGIN_FAIL_TIME = 0.0
         _harden_socket()  # 登录成功即钉住常驻连接超时（防旧连接先于护栏建立的挂死形态）
@@ -373,6 +375,40 @@ def get_blacklist_status() -> dict | None:
     return None
 
 
+def _session_socket_alive() -> bool:
+    """探测 baostock 常驻连接是否仍然可用（2026-12-18 新增）。
+
+    🔴 根因：baostock 的 `logout()` 内部会 `default_socket.close()`（关 fd），
+    但**外部裸调 `bs.logout()` 不会同步 bs_session 的 `_bs_logged_in` 标记**，
+    → 下轮 `ensure_login()` 误判「已登录」而不重建连接
+    → 后续查询全部 `Bad file descriptor` + 「接收数据异常」
+    （12-18 liq 重跑实测刷屏 232 次）。
+
+    探针语义：
+      - default_socket 不存在/为 None → 未登录（False）
+      - fd 已关闭（`fileno()` 抛 OSError / 返回 -1）→ 死（False）
+      - fd 有效 → 活（True）
+
+    用 `os.fstat(fd)` 做真实有效性检查（比 `sock._closed` 属性更可靠：
+    库内可能不设该属性，而 fd 被 close 后 os.fstat 立即抛 OSError）。
+    """
+    try:
+        import baostock.common.context as _bs_ctx
+        sock_obj = getattr(_bs_ctx, "default_socket", None)
+        if sock_obj is None:
+            return False
+        fd = sock_obj.fileno()
+        if fd is None or fd < 0:
+            return False
+        os.fstat(fd)  # 真实 fd 有效性检查（close 后抛 OSError）
+        return True
+    except (OSError, ValueError, AttributeError):
+        return False
+    except Exception as e:
+        log.debug("[BS] 会话活性探测异常（按不活处理）: %s", e)
+        return False
+
+
 def ensure_login() -> bool:
     """
     确保已登录（线程安全）。
@@ -380,11 +416,18 @@ def ensure_login() -> bool:
     - 超过 TTL 自动重新登录
     - 并发调用只登录一次
     - 黑名单长退避：10001011 命中后 _BLACKLIST_COOLDOWN 内零重试（防延长封禁）
+    - 🔴 2026-12-18 新增：**会话活性探测**——标记说已登录但底层 socket 已被
+      外部裸 logout 关掉时，主动重建连接（防 Bad file descriptor 刷屏）
     """
-    global _bs_logged_in, _last_login_time
+    global _bs_logged_in, _bs_logged_out, _last_login_time
     with _bs_lock:
         if _bs_logged_in and (time.time() - _last_login_time < _LOGIN_TTL):
-            return True
+            # 🔴 活性探测：标记与底层 socket 可能不同步（外部裸 logout）
+            if _session_socket_alive():
+                return True
+            log.warning("[BS] 登录标记有效但底层 socket 已失效（外部裸 logout？），强制重建连接")
+            _bs_logged_in = False
+            _bs_logged_out = True
         # 负缓存：失败冷却期内直接返回，不重复发起 ~60s 的失败登录
         if time.time() - _LAST_LOGIN_FAIL_TIME < _LOGIN_FAIL_COOLDOWN:
             return False
@@ -397,33 +440,51 @@ def ensure_login() -> bool:
 
 
 def logout() -> None:
-    """显式登出（进程退出时由 atexit 自动调用）"""
-    global _bs_logged_in
+    """显式登出（进程退出时由 atexit 自动调用）。
+
+    🔴 2026-12-18 幂等修复：原实现只看 _bs_logged_in 标志，而调用方可能已经
+    裸调过 bs.logout()（标志未清）→ atexit 再登出一次 → baostock 库内
+    socket fd 已关 → "[Errno 9] Bad file descriptor / 接收数据异常"。
+    修法：登出后置 _bs_logged_in=False，且用 _bs_logged_out 标记做二次保护；
+    同时吞掉 fd 类异常（登出失败不应阻断业务流程）。
+    """
+    global _bs_logged_in, _bs_logged_out
     with _bs_lock:
+        if _bs_logged_out:
+            return  # 已登出过，幂等跳过（防 atexit 二次登出）
         if _bs_logged_in:
-            try:
-                bs.logout()
-                log.info("[BS] 已登出")
-            except Exception:
-                pass
+            # 🔴 2026-12-18：fd 可能已被外部裸 logout 关掉（baostock 的 logout()
+            # 内部会 default_socket.close()）。对已关 fd 再调 bs.logout() 会先走
+            # 网络 I/O → 报 Bad file descriptor。先查活性，死了直接清标记。
+            if _session_socket_alive():
+                try:
+                    bs.logout()
+                    log.info("[BS] 已登出")
+                except Exception as e:
+                    log.debug("[BS] 登出异常（忽略）: %s", e)
+            else:
+                log.info("[BS] 底层 socket 已失效，跳过 logout 报文（仅清标记）")
             _bs_logged_in = False
+        _bs_logged_out = True
 
 
 def force_relogin() -> bool:
     """强制重登（2026-11-05 新增）：TTL 内连接半死时 ensure_login 会误报已登录，
     批量拉取方遇连续失败应调此函数重建会话（logout + 重新 login，忽略负缓存冷却）。
-    2026-12-05: 补 global _bs_logged_in（缺声明导致 UnboundLocalError，所有调用点连带炸）。"""
-    global _bs_logged_in, _last_login_time, _LAST_LOGIN_FAIL_TIME
+    2026-12-05: 补 global _bs_logged_in（缺声明导致 UnboundLocalError，所有调用点连带炸）。
+    2026-12-18: 补 global _bs_logged_out（登出幂等标记）——logout() 置位后，
+    重新登录必须清标记，否则后续 logout() 会被幂等跳过，连接不释放。
+    2026-12-18: 裸 bs.logout() 前先查 socket 活性（fd 已被外部关掉时跳过网络 I/O）。"""
+    global _bs_logged_in, _bs_logged_out, _last_login_time, _LAST_LOGIN_FAIL_TIME
     with _bs_lock:
-        try:
-            if _bs_logged_in:
+        if _bs_logged_in:
+            if _session_socket_alive():
                 try:
                     bs.logout()
-                except Exception:
-                    pass
-                _bs_logged_in = False
-        finally:
-            pass
+                except Exception as e:
+                    log.debug("[BS] force_relogin 登出异常（忽略）: %s", e)
+            _bs_logged_in = False
+        _bs_logged_out = True
     _LAST_LOGIN_FAIL_TIME = 0.0   # 清负缓存，允许立即重试登录
     ok = _do_login()
     if ok:
@@ -448,6 +509,39 @@ def query_history_k_data_plus(*args, **kwargs):
     with _bs_lock:
         with network_timeout_guard(_QUERY_TIMEOUT):
             return bs.query_history_k_data_plus(*args, **kwargs)
+
+
+def _query_with_hardened_session(func, *args, **kwargs):
+    """通用加固查询包装（2026-12-18 新增）。
+
+    与 query_history_k_data_plus 同款防线，但适用于任意 bs 查询函数：
+      1. ensure_login() 保证登录态（TTL 内复用，超时重登）
+      2. _harden_socket() 自愈常驻连接的 recv 超时
+      3. network_timeout_guard(_QUERY_TIMEOUT) 兜住库内新建 socket 的路径
+      4. _bs_lock 串行化（baostock 全局会话非线程安全）
+
+    🔴 背景：universe_filter.fetch_all_market_basic 原来裸调 bs.query_all_stock /
+    bs.query_stock_basic，绕过全部防线。12-12 与 weekly-backtest-pipeline 同刻并发时
+    被踢会话 → 服务端 EOF → baostock 库内 while True recv() 不检查 b'' → CPU 空转
+    永不返回 → 撞满 cron 2700s SIGTERM（universe-weekly-refresh 连挂 4 次）。
+    """
+    if not ensure_login():
+        log.error("[BS] 登录失败，无法执行查询 %s", getattr(func, "__name__", func))
+        return None
+    _harden_socket()
+    with _bs_lock:
+        with network_timeout_guard(_QUERY_TIMEOUT):
+            return func(*args, **kwargs)
+
+
+def query_all_stock(*args, **kwargs):
+    """代理 bs.query_all_stock（全市场当日快照），带超时守卫。"""
+    return _query_with_hardened_session(bs.query_all_stock, *args, **kwargs)
+
+
+def query_stock_basic(*args, **kwargs):
+    """代理 bs.query_stock_basic（全量基础信息，含上市日期），带超时守卫。"""
+    return _query_with_hardened_session(bs.query_stock_basic, *args, **kwargs)
 
 
 def query_history_k_data_plus_retry(*args, max_retries: int = 3, wait_seconds: float = 2.0, **kwargs):

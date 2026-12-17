@@ -87,16 +87,21 @@ def ak_safe_call(fn, *args, default=None, **kwargs):
 
 
 def fetch_kline(bs_code, start, end):
-    """近1年日K, 返回 DataFrame(date,close) 字符串转float"""
-    import baostock as bs
-    lg = bs.login()
-    if lg.error_code != '0':
-        print(f"  [BS] 登录失败: {lg.error_msg}")
+    """近1年日K, 返回 DataFrame(date,close) 字符串转float
+    🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+    （EOF 空转守卫 + net_guard 超时 + 跨进程排他锁）。
+    """
+    from analysis import bs_session
+    if not bs_session.ensure_login():
+        print("  [BS] 登录失败（ensure_login 返回 False）")
         return None
     try:
-        rs = bs.query_history_k_data_plus(
+        rs = bs_session.query_history_k_data_plus(
             code=bs_code, fields="date,close,open,high,low,volume,amount",
             start_date=start, end_date=end, frequency="d", adjustflag="3")
+        if rs is None:
+            print("  [BS] 查询返回 None（重试耗尽）")
+            return None
         rows = []
         while (rs.error_code == '0') and rs.next():
             rows.append(rs.get_row_data())
@@ -107,10 +112,11 @@ def fetch_kline(bs_code, start, end):
             return None
         df = pd.DataFrame(rows, columns=rs.fields)
         for c in ('close', 'open', 'high', 'low', 'volume', 'amount'):
-            df[c] = df[c].astype(float)
+            df[c] = pd.to_numeric(df[c], errors="coerce")
         return df
     finally:
-        bs.logout()
+        # 会话生命周期交给 bs_session 管理（幂等 logout 避免 Bad file descriptor）
+        pass
 
 
 def trend_metrics(df):

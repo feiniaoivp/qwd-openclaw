@@ -34,23 +34,28 @@ WORKSPACE = "/Users/duguke/.openclaw/workspace"
 # ════════════════════════════════════════
 
 def fetch_index_data(index_code, start_date, end_date, max_retry=3):
-    """从 baostock 拉取指数日线数据（不复权）"""
+    """从 baostock 拉取指数日线数据（不复权）
+    🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+    （EOF 空转守卫 + net_guard 超时 + 跨进程排他锁）；
+    原来 finally 里 `except: pass` 静默吞掉 logout 异常，已改为可见告警。
+    """
+    from analysis import bs_session
     for attempt in range(max_retry):
         try:
-            lg = bs.login()
-            if lg.error_code != "0":
-                raise ConnectionError(f"baostock登录失败: {lg.error_msg}")
+            if not bs_session.ensure_login():
+                raise ConnectionError("baostock 登录失败（ensure_login 返回 False）")
 
-            rs = bs.query_history_k_data_plus(
+            rs = bs_session.query_history_k_data_plus(
                 index_code,
                 "date,open,close,high,low,volume,amount",
                 start_date=start_date, end_date=end_date,
                 frequency="d", adjustflag="3"  # 3=不复权
             )
+            if rs is None:
+                raise ValueError("查询返回 None（重试耗尽）")
             data = []
             while rs.next():
                 data.append(rs.get_row_data())
-            bs.logout()
 
             if not data:
                 raise ValueError("空数据")
@@ -70,11 +75,6 @@ def fetch_index_data(index_code, start_date, end_date, max_retry=3):
         except Exception as e:
             print(f"  ⚠️ 指数 {index_code} 获取失败(尝试{attempt+1}/{max_retry}): {e}")
             time.sleep(1)
-        finally:
-            try:
-                bs.logout()
-            except:
-                pass
 
     print(f"  ❌ 指数 {index_code} 所有尝试均失败")
     return None

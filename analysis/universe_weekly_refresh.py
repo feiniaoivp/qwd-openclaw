@@ -28,20 +28,69 @@ summary = {"date": datetime.now().strftime("%Y-%m-%d %H:%M"), "steps": {}}
 # 分配：liq 1200 + l1l2 300 + csv 900 = 2400s，留 ~300s 余量给登录/IO。
 STEP_TIMEOUTS = {"liq": 1200, "l1l2": 300, "csv": 900}
 
+# 🔴 2026-12-18 修正（缺口 B）：12-12 事故实际耗时分解 —— 脚本内部 4 段总预算
+# 只有 2400s，但 cron 给的是 2700s；三次 run 全部**精确撞满 2700.0s** 被 SIGTERM，
+# 说明真实耗时远超脚本预算（外层 exec 未收子进程 stdout，且子进程 timeout 被
+# subprocess 吞掉后脚本继续跑）。2026-12-18 根因坐实：--refresh-basic 裸调
+# baostock（无锁/无超时/无 EOF 守卫），与同刻 weekly-backtest-pipeline 并发时
+# 被踢会话 → 服务端 EOF → baostock 库内 recv() 不检查 b'' → CPU 空转永不返回
+# → subprocess.run 的 timeout 到期也杀不掉已陷入 C 层 recv 空转的进程。
+#
+# 修复分两层：
+#   1) 代码层：universe_filter.fetch_all_market_basic 改走 bs_session 加固查询
+#      + baostock_batch_lock；refresh_stock_data.py 补锁（缺口 A）。
+#   2) 排程层：两个周六 06:00 job 同刻并发是结构性问题，需错峰（需用户 /approve）。
+# 本层先加**并发快速失败**：任一段报"会话被占用"就立即结束全链，
+# 不把剩余预算耗尽，避免再次出现"进程被杀但日志为空"的黑洞。
+CONCURRENT_MARKERS = ("会话被占用", "会话被其他进程占用", "BlockingIOError", "baostock 批量拉取锁")
+
 
 def run(cmd, timeout=3600, label=""):
-    """跑子命令并显式捕获 timeout（不重试；四段串行预算固定 2400s，重试会把总时长推到 2700s cron 上限）。"""
-    for attempt in (1,):
+    """跑子命令并显式捕获 timeout（不重试；四段串行预算固定 2400s，重试会把总时长推到 2700s cron 上限）。
+
+    🔴 2026-12-18：子进程 stdout/stderr 改为**落盘到独立文件**再读尾部。
+    原实现 capture_output=True 把子进程输出存在 PIPE 里：子进程被 kill 时
+    pipe 里的数据会丢，且 4 段串行时 PIPE 缓冲持续增长（12-12 日志 0 字节的
+    另一诱因）。改用临时文件后，即使段被 timeout 杀掉，已写出的部分也能落盘取证。
+    """
+    import tempfile
+    out_file = os.path.join(tempfile.gettempdir(), f"uwr_{label}_{os.getpid()}.log")
+    try:
+        with open(out_file, "w", encoding="utf-8") as f:
+            r = subprocess.run(cmd, shell=True, cwd=WORKSPACE, stdout=f, stderr=subprocess.STDOUT,
+                               timeout=timeout)
         try:
-            r = subprocess.run(cmd, shell=True, cwd=WORKSPACE, capture_output=True, text=True, timeout=timeout)
-            print(f"[{label}] 完成 rc={r.returncode} (attempt {attempt}/{timeout}s)", flush=True)
-            return r.returncode, (r.stdout or "")[-800:], (r.stderr or "")[-400:]
-        except subprocess.TimeoutExpired:
-            print(f"[{label}] 超时 >{timeout}s → 跳过本段，继续后续步骤", flush=True)
-            return 124, "", f"timeout>{timeout}s"
+            with open(out_file, encoding="utf-8", errors="replace") as f:
+                content = f.read()
+        except Exception:
+            content = ""
+        print(f"[{label}] 完成 rc={r.returncode} (attempt 1/{timeout}s)", flush=True)
+        return r.returncode, content[-2000:], ""
+    except subprocess.TimeoutExpired:
+        print(f"[{label}] 超时 >{timeout}s → 跳过本段，继续后续步骤", flush=True)
+        try:
+            with open(out_file, encoding="utf-8", errors="replace") as f:
+                content = f.read()
+        except Exception:
+            content = ""
+        return 124, content[-2000:], f"timeout>{timeout}s"
+    except Exception as e:
+        print(f"[{label}] 异常 {type(e).__name__}: {str(e)[:200]}", flush=True)
+        return 1, "", f"{type(e).__name__}: {str(e)[:200]}"
+    finally:
+        try:
+            os.unlink(out_file)
         except Exception as e:
-            print(f"[{label}] 异常 {type(e).__name__}: {str(e)[:200]}", flush=True)
-            return 1, "", f"{type(e).__name__}: {str(e)[:200]}"
+            # 🔴 2026-12-18：原来 `except Exception: pass` 静默吞掉临时文件清理失败
+            # （静默异常门禁报 HIGH）。清理失败不阻断主流程，但必须留可见痕迹。
+            print(f"[{label}] 临时文件清理失败（不阻断）: {type(e).__name__}: {str(e)[:120]}", flush=True)
+
+
+def _is_concurrent_conflict(text: str) -> bool:
+    """判断子段输出是否属于"并发抢占 baostock 会话"（2026-12-18 缺口 B）。"""
+    if not text:
+        return False
+    return any(m in text for m in CONCURRENT_MARKERS)
 
 
 def _write_summary():
@@ -79,11 +128,31 @@ def main():
     summary["steps"]["basic"] = f"rc={rc1}"
     if out1 or err1:
         print((out1 or "") + (err1 or ""), flush=True)
+    # 🔴 2026-12-18 缺口 B：并发抢占 → 立即结束全链，不耗尽剩余预算。
+    # 12-12 三次 run 均精确撞满 2700s（cron 上限）被杀，日志 0 字节 = 零取证。
+    # 提前退出 + 明确 summary 落盘，保证失败可诊断、不会被误读成"无产出"。
+    if _is_concurrent_conflict((out1 or "") + (err1 or "")):
+        summary["steps"]["aborted"] = "concurrent_baostock_conflict_at_basic"
+        summary["elapsed_s"] = round(time.time() - t_script, 1)
+        _write_summary()
+        print("🛑 检测到并发抢占 baostock 会话（basic 段），提前结束本次周更"
+              "（等 weekly-backtest-pipeline 跑完后由 weekly-pipeline-resume 补跑）", flush=True)
+        print("=====WEEKLY_REFRESH_DONE=====", flush=True)
+        print(json.dumps(summary, ensure_ascii=False))
+        return
     rc2, out2, err2 = run(f"{sys.executable} analysis/universe_filter.py --refresh-liq",
                           timeout=STEP_TIMEOUTS["liq"] // 2, label="refresh-liq")
     summary["steps"]["liq"] = f"rc={rc2}"
     if out2 or err2:
         print((out2 or "") + (err2 or ""), flush=True)
+    if _is_concurrent_conflict((out2 or "") + (err2 or "")):
+        summary["steps"]["aborted"] = "concurrent_baostock_conflict_at_liq"
+        summary["elapsed_s"] = round(time.time() - t_script, 1)
+        _write_summary()
+        print("🛑 检测到并发抢占 baostock 会话（liq 段），提前结束本次周更", flush=True)
+        print("=====WEEKLY_REFRESH_DONE=====", flush=True)
+        print(json.dumps(summary, ensure_ascii=False))
+        return
 
     # 3) L1/L2 重建
     rc3, out3, err3 = run(f"{sys.executable} analysis/universe_filter.py --l1 && "

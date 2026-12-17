@@ -94,16 +94,32 @@ class DataFetcher:
     def __init__(self):
         self._bs_logged_in = False
         self._cache = {}
-    
+        # 🔴 2026-12-18 收敛：baostock 调用改走 bs_session（EOF 守卫 + net_guard 超时
+        # + 会话死亡自愈 + 跨进程排他锁）。
+        # 根因：原为裸调 bs.login / bs.query_history_k_data_plus —— 本脚本由
+        # weekly-backtest-pipeline（agentTurn，周六 06:00）跑，与同刻
+        # universe-weekly-refresh 并发 → 互相踢会话 → baostock 库内
+        # while True: recv() 不检查 b'' → 服务端 EOF 后 CPU 空转永不返回
+        # → 撞满 cron 2700s 上限被 SIGTERM（12-12 事故完整因果链）。
+        self._bs_session = None
+
     def _ensure_bs_login(self):
+        """baostock 登录（走 bs_session，保留原返回 True/False 契约）"""
         if self._bs_logged_in:
             return True
         try:
-            lg = bs.login()
-            if lg.error_code == "0":
+            if self._bs_session is None:
+                import sys as _sys
+                _ws = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+                for _p in (_ws, os.path.join(_ws, "analysis")):
+                    if _p not in _sys.path:
+                        _sys.path.insert(0, _p)
+                from analysis import bs_session as _bss
+                self._bs_session = _bss
+            if self._bs_session.ensure_login():
                 self._bs_logged_in = True
                 return True
-            log.error(f"Baostock登录失败: {lg.error_msg}")
+            log.error("Baostock登录失败（ensure_login 返回 False）")
         except Exception as e:
             log.error(f"Baostock登录异常: {e}")
         return False
@@ -147,15 +163,18 @@ class DataFetcher:
         return df
     
     def fetch_bs_daily_qfq(self, symbol: str, start: str, end: str) -> Optional[pd.DataFrame]:
-        """Baostock 前复权日K"""
+        """Baostock 前复权日K（走 bs_session 加固查询）"""
         if not self._ensure_bs_login():
             return None
         try:
-            rs = bs.query_history_k_data_plus(
+            rs = self._bs_session.query_history_k_data_plus(
                 symbol, "date,code,open,high,low,close,volume,amount",
                 start_date=start, end_date=end,
                 frequency="d", adjustflag="2"  # 2=前复权
             )
+            if rs is None:
+                log.warning(f"[BS] {symbol} 查询返回 None（重试耗尽）")
+                return None
             if rs.error_code != "0":
                 return None
             data = []

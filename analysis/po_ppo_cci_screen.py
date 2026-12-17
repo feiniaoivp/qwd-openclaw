@@ -32,21 +32,23 @@ def detect_data_day():
     import socket
     socket.setdefaulttimeout(30)
     try:
-        import baostock as bs
-        lg = bs.login()
-        if lg.error_code == "0":
-            rs = bs.query_history_k_data_plus(
+        # 🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+        from analysis import bs_session
+        if bs_session.ensure_login():
+            rs = bs_session.query_history_k_data_plus(
                 "sh.600030", "date,close",
                 start_date=(date.today() - timedelta(days=15)).isoformat(),
                 end_date=date.today().isoformat(),
                 frequency="d", adjustflag="2")
-            rows = []
-            while rs.error_code == "0" and rs.next():
-                rows.append(rs.get_row_data())
-            bs.logout()
-            if rows:
-                return str(rows[-1][0])[:10]
-        print(f"probe 降级: login={lg.error_code} {lg.error_msg}", file=sys.stderr)
+            if rs is not None:
+                rows = []
+                while rs.error_code == "0" and rs.next():
+                    rows.append(rs.get_row_data())
+                if rows:
+                    return str(rows[-1][0])[:10]
+            print("probe 降级: baostock 查询为空/None", file=sys.stderr)
+        else:
+            print("probe 降级: ensure_login 返回 False", file=sys.stderr)
     except Exception as e:
         print(f"probe 降级(异常可见): {e}", file=sys.stderr)
     today = date.today().isoformat()
@@ -68,22 +70,26 @@ def fetch_all(end_day):
     cache = f"/tmp/ppo_cci_cache_{end_day}.csv"
     if os.path.exists(cache):
         return pd.read_csv(cache, dtype={"sym": str})
-    import baostock as bs
-    lg = bs.login()
-    if lg.error_code != "0":
+    # 🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+    # （EOF 空转守卫 + net_guard 超时 + 跨进程排他锁）。
+    from analysis import bs_session
+    if not bs_session.ensure_login():
         # 不再直接 exit：抛出让 main 切 DataRouter 降级链（2026-10-26 晚 baostock 不可达实证）
-        raise RuntimeError(f"baostock login failed: {lg.error_code} {lg.error_msg}")
+        raise RuntimeError("baostock login failed: ensure_login 返回 False")
     start = (date.fromisoformat(end_day) - timedelta(days=300)).isoformat()
     frames = []
     try:
         for sym in WATCHLIST:
             code = f"sh.{sym}" if sym.startswith(("6", "9")) else f"sz.{sym}"
-            rs = bs.query_history_k_data_plus(
+            rs = bs_session.query_history_k_data_plus(
                 code,
                 "date,close,high,low,volume",
                 start_date=start, end_date=end_day,
                 frequency="d", adjustflag="2",  # 前复权
             )
+            if rs is None:
+                print(f"  [BS] {sym} 查询返回 None（重试耗尽），跳过", file=sys.stderr)
+                continue
             rows = []
             while rs.error_code == "0" and rs.next():
                 rows.append(rs.get_row_data())
@@ -92,7 +98,10 @@ def fetch_all(end_day):
                 df["sym"] = sym
                 frames.append(df)
     finally:
-        bs.logout()
+        # 会话生命周期交给 bs_session 管理（幂等 logout 避免 Bad file descriptor）
+        pass
+    if not frames:
+        raise RuntimeError("baostock 全池拉取返回空帧集（降级链接管）")
     out = pd.concat(frames, ignore_index=True)
     out.to_csv(cache, index=False)
     return out

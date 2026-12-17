@@ -4,6 +4,14 @@
 背景：2026-09-27 关注池统一为35只，但 /Users/duguke/stock_data 缺10只
 （电网8股 + 中信特钢000708 + 金力永磁300748），导致 analyze_all_stocks.py
 只能分析 25/35。本脚本按现有 CSV 格式补齐。
+
+2026-12-18 修正（SSOT 收敛 + 动态日期）：
+- MISSING 硬编码 10 只 -> 改为从 SSOT analysis.fib_extension_scan.WATCHLIST 派生，
+  再与 stock_data 目录已有文件比对，只补真正缺失的（新增第 37 只 300470 时会漏补）。
+- end_date 硬编码 "2026-09-27" -> 改为交易日历最近交易日（原来跑成功也只补到 9 月，
+  产物永远滞后）。
+- 查询改走 analysis.bs_session.query_history_k_data_plus_retry（EOF 空转守卫 +
+  net_guard 超时 + 会话死亡自愈三道防线），不再裸调 bs.query_history_k_data_plus。
 """
 import os
 import sys
@@ -13,51 +21,82 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-import baostock as bs
 import pandas as pd
+import shutil
 
-STOCK_DATA = "/Users/duguke/stock_data"
+from analysis.fib_extension_scan import WATCHLIST
+from analysis.service import get_trading_days
+from analysis import bs_session
 
-MISSING = {
-    "000400": "许继电气",
-    "000708": "中信特钢",
-    "002028": "思源电气",
-    "002130": "沃尔核材",
-    "002270": "华明装备",
-    "300748": "金力永磁",
-    "600089": "特变电工",
-    "600312": "平高电气",
-    "600406": "国电南瑞",
-    "601179": "中国西电",
-}
+STOCK_DATA = os.getenv("STOCK_DATA", "/Users/duguke/stock_data")
+
+
+def _existing_codes() -> set:
+    """stock_data 目录中已有 CSV 的 6 位代码集合（兼容 `{code}.csv` 与 `{code}_{名称}.csv`）。"""
+    import re
+    codes = set()
+    if not os.path.isdir(STOCK_DATA):
+        return codes
+    for fn in os.listdir(STOCK_DATA):
+        if not fn.endswith(".csv"):
+            continue
+        mt = re.match(r"^(\d{6})(?:_|\.|$)", fn)
+        if mt:
+            codes.add(mt.group(1))
+    return codes
+
+
+def _missing_map() -> dict:
+    """从 SSOT 派生关注池中，stock_data 目录尚未覆盖的票 -> {code: name}。"""
+    have = _existing_codes()
+    return {code: name for code, name in WATCHLIST.items() if code not in have}
 
 
 def bs_code(sym: str) -> str:
-    return f"sh.{sym}" if sym.startswith(("6", "9")) else f"sz.{sym}"
+    """6/9 -> sh.；0/3 -> sz.；4/8 -> bj.（北交所，原实现会拼错成 sz.）"""
+    if sym.startswith(("6", "9")):
+        return f"sh.{sym}"
+    if sym.startswith(("0", "3")):
+        return f"sz.{sym}"
+    if sym.startswith(("4", "8")):
+        return f"bj.{sym}"
+    raise ValueError(f"无法推断交易所前缀: {sym}")
 
 
 def main():
-    lg = bs.login()
-    if lg.error_code != "0":
-        print(f"❌ baostock 登录失败: {lg.error_msg}")
-        return 1
+    missing = _missing_map()
+    if not missing:
+        print(f"✅ stock_data 已覆盖全部 {len(WATCHLIST)} 只关注股，无需补齐")
+        return 0
+
+    tdays = get_trading_days()
+    today = pd.Timestamp.now().strftime("%Y-%m-%d")
+    end_date = max([d for d in tdays if d <= today], default=today)
+
+    print(f"📋 SSOT 关注池 {len(WATCHLIST)} 只，stock_data 缺 {len(missing)} 只：{sorted(missing)}")
+    print(f"📅 补拉区间：2025-06-30 → {end_date}（交易日历 SSOT 动态取值）")
 
     ok, fail = 0, []
-    for sym, name in MISSING.items():
+    for sym, name in missing.items():
         try:
-            rs = bs.query_history_k_data_plus(
+            rs = bs_session.query_history_k_data_plus_retry(
                 bs_code(sym),
                 "date,open,high,low,close,volume,amount,turn,tradestatus",
                 start_date="2025-06-30",
-                end_date="2026-09-27",
+                end_date=end_date,
                 frequency="d",
                 adjustflag="2",  # 前复权
             )
+            if rs is None:
+                fail.append((sym, name, "查询返回 None（重试耗尽）"))
+                print(f"⚠️ {sym} {name}: 查询失败（重试耗尽）")
+                continue
             rows = []
             while rs.error_code == "0" and rs.next():
                 rows.append(rs.get_row_data())
             if not rows:
                 fail.append((sym, name, "无数据"))
+                print(f"⚠️ {sym} {name}: 无数据")
                 continue
             df = pd.DataFrame(
                 rows,
@@ -71,6 +110,12 @@ def main():
             df["outstanding_share"] = 0.0
             out_cols = ["date", "open", "high", "low", "close", "volume", "amount", "outstanding_share", "turnover"]
             path = os.path.join(STOCK_DATA, f"{sym}_{name}.csv")
+            if os.path.exists(path):
+                # 写前 .bak 备份（backup_guard 铁律：重写型脚本必须有备份）
+                try:
+                    shutil.copy2(path, path + ".bak")
+                except Exception as e:
+                    print(f"⚠️ 写前备份失败(不阻断): {path}: {e}", file=sys.stderr)
             df[out_cols].to_csv(path, index=True, index_label="")
             print(f"✅ {sym} {name}: {len(df)} 行 -> {path}")
             ok += 1
@@ -78,13 +123,12 @@ def main():
             fail.append((sym, name, str(e)))
             print(f"⚠️ {sym} {name}: {e}")
 
-    bs.logout()
-    print(f"\n补齐完成: {ok}/{len(MISSING)} 只")
+    print(f"\n补齐完成: {ok}/{len(missing)} 只")
     if fail:
         print("失败:")
         for f in fail:
             print("  ", f)
-    return 0 if ok == len(MISSING) else 1
+    return 0 if ok == len(missing) else 1
 
 
 if __name__ == "__main__":

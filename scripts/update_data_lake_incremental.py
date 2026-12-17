@@ -2,7 +2,8 @@
 """
 数据湖每日增量更新脚本
 ======================
-每日更新 36 只关注股的数据湖 (data/universe/daily/)
+每日更新关注股的数据湖 (data/universe/daily/)
+关注池从 analysis.fib_extension_scan.WATCHLIST 派生（SSOT，2026-12-18 收敛，原 W36 硬编码 36 只漏 300470）
 仅拉取最新交易日的数据，追加到现有 CSV
 用法: python3 scripts/update_data_lake_incremental.py [--force]
 """
@@ -28,22 +29,24 @@ except Exception:
 from analysis import bs_session
 from analysis.service import is_trading_day
 
-# 关注股 36 只 + 前缀映射
-W36 = {
-    '600030': 'sh.600030', '601066': 'sh.601066', '600036': 'sh.600036', 
-    '601995': 'sh.601995', '000987': 'sz.000987',
-    '600584': 'sh.600584', '688981': 'sh.688981', '002156': 'sz.002156', '002413': 'sz.002413',
-    '300014': 'sz.300014', '002466': 'sz.002466',
-    '300285': 'sz.300285', '603308': 'sh.603308', '300124': 'sz.300124', 
-    '601100': 'sh.601100', '002318': 'sz.002318', '300719': 'sz.300719', '300748': 'sz.300748',
-    '600160': 'sh.600160', '600346': 'sh.600346', '000708': 'sz.000708',
-    '600660': 'sh.600660', '600570': 'sh.600570', '605566': 'sh.605566', 
-    '000157': 'sz.000157', '601061': 'sh.601061',
-    '300199': 'sz.300199',
-    '600089': 'sh.600089', '600406': 'sh.600406', '000400': 'sz.000400', 
-    '601179': 'sh.601179', '600312': 'sh.600312', '002028': 'sz.002028', 
-    '002270': 'sz.002270', '002130': 'sz.002130', '002335': 'sz.002335'
-}
+# 关注股清单 + 前缀映射
+# 🔴 2026-12-18 SSOT 收敛：原 W36 硬编码 36 只，2026-12-17 新增第 37 只 300470（中密控股）
+# 时漏改 → 该票在两个数据湖里都没有文件，新鲜度守卫报红。
+# 铁律：关注池以 analysis/fib_extension_scan.WATCHLIST 为唯一事实来源，禁止硬编码清单。
+def _bs_prefixed(sym: str) -> str:
+    """6 位裸码 → baostock 前缀码（沪 sh / 深 sz / 北 bj）。"""
+    if sym.startswith(("6", "9")):
+        return f"sh.{sym}"
+    if sym.startswith(("0", "3")):
+        return f"sz.{sym}"
+    if sym.startswith(("4", "8")):
+        return f"bj.{sym}"
+    raise ValueError(f"无法推断交易所前缀: {sym}")
+
+from analysis.fib_extension_scan import WATCHLIST as _WATCHLIST_SSOT
+
+W36 = {sym: _bs_prefixed(sym) for sym in _WATCHLIST_SSOT}
+W36_NAME = dict(_WATCHLIST_SSOT)
 
 DAILY_DIR = os.path.join(WORKSPACE, "data", "universe", "daily")
 

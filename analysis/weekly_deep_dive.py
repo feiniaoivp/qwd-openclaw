@@ -53,19 +53,22 @@ def resolve_symbol():
 
 
 def baostock_kline(sym, freq, start, end):
-    import baostock as bs
+    """🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+    （EOF 空转守卫 + net_guard 超时 + 跨进程排他锁）。
+    """
+    from analysis import bs_session
     full = ("sh." if str(sym).startswith("6") else "sz.") + str(sym)
-    lg = bs.login()
-    if lg.error_code != "0":
-        raise RuntimeError("baostock login 失败: %s" % lg.error_msg)
+    if not bs_session.ensure_login():
+        raise RuntimeError("baostock login 失败: ensure_login 返回 False")
     fields = "date,open,high,low,close,volume,amount,turn"
-    rs = bs.query_history_k_data_plus(full, fields, start_date=start, end_date=end,
-                                      frequency=freq, adjustflag="2")
+    rs = bs_session.query_history_k_data_plus(full, fields, start_date=start, end_date=end,
+                                              frequency=freq, adjustflag="2")
+    if rs is None:
+        raise RuntimeError("baostock %s 查询返回 None（重试耗尽）" % freq)
     rows = []
     while rs.error_code == "0" and rs.next():
         rows.append(rs.get_row_data())
     err = (rs.error_code, rs.error_msg)
-    bs.logout()
     if err[0] != "0":
         raise RuntimeError("baostock %s 查询失败: %s" % (freq, str(err)))
     df = pd.DataFrame(rows, columns=fields.split(","))

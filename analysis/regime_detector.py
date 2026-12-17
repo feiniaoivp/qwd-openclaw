@@ -328,18 +328,21 @@ def make_param_resolver(df: pd.DataFrame, symbol: str = "default"):
 
 if __name__ == "__main__":
     # 简单自测
-    import baostock as bs
+    # 🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
     import datetime
 
-    lg = bs.login()
-    rs = bs.query_history_k_data_plus(
+    from analysis import bs_session
+    if not bs_session.ensure_login():
+        raise SystemExit("baostock 登录失败（ensure_login 返回 False）")
+    rs = bs_session.query_history_k_data_plus(
         "sh.600584", "date,open,high,low,close,volume",
         start_date="2025-01-01", end_date=datetime.date.today().strftime("%Y-%m-%d"),
         frequency="d", adjustflag="2")
+    if rs is None:
+        raise SystemExit("baostock 查询返回 None（重试耗尽）")
     data = []
     while rs.next():
         data.append(rs.get_row_data())
-    bs.logout()
 
     df = pd.DataFrame(data, columns=["date","open","high","low","close","volume"])
     for c in ["open","high","low","close","volume"]:

@@ -50,17 +50,26 @@ def fetch_baostock(symbol, out):
     """独立子进程拉数据, 避免 baostock 会话连接断"""
     prefix = f"sh.{symbol}" if symbol.startswith("6") else f"sz.{symbol}"
     code = f'''
-import sys, warnings, baostock as bs, pandas as pd
+import sys, warnings, os
 warnings.filterwarnings('ignore')
-lg = bs.login()
-if lg.error_code != '0': print("LOGIN_FAIL"); sys.exit(2)
-rs = bs.query_history_k_data_plus(
+# 🔴 2026-12-18 收敛：裸 bs.login/query/logout → bs_session 加固查询
+# （EOF 空转守卫 + net_guard 超时 + 跨进程排他锁）。
+# 子进程同样会踢掉其他进程的 baostock 单会话，必须走同一套加固链路。
+_ws = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (_ws, os.path.join(_ws, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from analysis import bs_session
+if not bs_session.ensure_login():
+    print("LOGIN_FAIL"); sys.exit(2)
+rs = bs_session.query_history_k_data_plus(
     "{prefix}", "date,open,high,low,close,volume,amount,adjustflag",
     start_date="{START}", end_date="{END}", frequency="d", adjustflag="2")
+if rs is None:
+    print("QUERY_FAIL"); sys.exit(3)
 rows = []
 while (rs.error_code == '0') and rs.next():
     rows.append(rs.get_row_data())
-bs.logout()
 if rs.error_code != '0': print("QUERY_FAIL"); sys.exit(3)
 if len(rows) < 150: print(f"TOO_FEW {{len(rows)}}"); sys.exit(4)
 df = pd.DataFrame(rows, columns=["date","open","high","low","close","volume","amount","adjustflag"])
