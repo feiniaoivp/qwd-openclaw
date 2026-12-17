@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-18 00:30:43
+更新时间: 2026-12-18 01:30:42
 追踪日期: 2026-12-18
 
 ## 📊 openclaw-2026-12-18.log
@@ -21,7 +21,7 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | timeout | 6 |
+| amd-radeon/GLM-5.3-Flash | timeout | 7 |
 | amd-radeon/GLM-5.3-Flash | rate_limit | 4 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 1 |
 
