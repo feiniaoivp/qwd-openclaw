@@ -1860,3 +1860,33 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ⑤ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
 ⑥ **红线核对**：cron list 实跑——error 行 2 job（universe-weekly-refresh 10244d4d error(4x) / 特高压出海-周复盘报告 6cd3fcb4）全部在列 = 真 job 非历史误报，均挂 12-19（周六）自然 run 验收，无新签名不入账；watch10-intraday-push 已恢复 ok；`openclaw_session_sweep` 仍不存在于 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
 ⑦ **本周总结滚动（12-12~12-18）**：零新晋升（最近一次晋升 12-08 四点链路验收）；RC bump 2 处（12-17 dist-io-no-timeout 4→5 / 12-18 targeted-commit-swept-prestaged 1→2）；新入账 2 条（本条目②）；pending 恒 0。
+
+## ERR-20261218-BaostockLogoutClosesFdWithoutSyncingLoginFlag（外部裸 logout 关 fd 但登录标记不同步 → 后续查询全 Bad file descriptor）
+- **日期**: 2026-12-18（12-12 universe-weekly-refresh SIGTERM 事故第三层根因，commit 591cb4f 修复）
+- **模式**: baostock.session-flag-desync（会话存活标记与底层资源真实状态不同步）
+- **签名**: `analysis/universe_filter.py --refresh-liq` 在 `🔄 会话重登 @ 300` 之后刷屏 `[Errno 9] Bad file descriptor` + `接收数据异常`；旧代码实测 817 次（liq_verify_a.log），进度仍推进（100→700/1741）但每票查询都失败。
+- **根因（源码坐实）**: `baostock/login/loginout.py::logout()` 内部会 `context.default_socket.close()`（**关 fd**），但 `bs_session._bs_logged_in` 标记**不随之同步** → 下轮 `ensure_login()` 看到标记=True → **误判「已登录」→ 不重建连接** → 后续查询全部用已关 fd。我先前加的 `_bs_logged_out` 幂等标记**只保护「重复登出」**，保护不了「外部裸 logout」（裸调不经过 bs_session，标记不同步）——这正是 `universe_filter.py` 周期重登裸调 `bs.logout()` 触发的路径。
+- **修复（3 处）**: ① `universe_filter.py` 周期重登裸 `bs.logout()` → `_bs_session.force_relogin()`，finally 裸 `bs.logout()` 整体移除（会话生命周期交 bs_session 管）；② 空返回限流重试路径 `_bs_login_with_retry()` → `force_relogin()`（同款标记不同步风险）；③ `bs_session.py` 新增 `_session_socket_alive()` 活性探针（`default_socket.fileno()` + `os.fstat(fd)` 真实 fd 有效性检查）接入 `ensure_login()`——标记有效但底层 socket 已死 → **强制重建连接**（通用防线，不再依赖调用方自律）；`logout()`/`force_relogin()` 前置活性检查，fd 已死则**跳过 logout 报文**（避免对已关 fd 再走网络 I/O），只清标记。
+- **实证**: 新代码 liq 重跑 Bad fd = **0**（旧代码同期已 800+ 次），1879 条目 / 1850 只有效均值 / **0 错误条目**，socket `ESTABLISHED 192.168.1.78->114.94.20.42:10030`；已跨过「重登 @ 300」「重登 @ 600」两个节点无报错。契约测试 3 项全绿：无 socket→False / fd 已关→False / fd 有效→True；连续两次 logout 不抛异常。
+- **防治（通用规则）**: **任何「我方维护的会话存活标记」必须以底层资源真实状态为准，不能只信自己设的 bool**。第三方库若在 logout 内部关资源（如 baostock 的 `default_socket.close()`），则在登录路径加**活性探针**（fd 有效性 / socket 可用性），标记有效但探针失败 → 强制重建会话。凡「裸调第三方会话 API」的地方，一律改走统一 session 管理模块。
+- **Pattern-Key**: baostock.session-flag-desync（与 baostock.cross-process-session-kick-livelock / baostock.session-death.fake-login-flag.retry-spin 同属 baostock 会话层家族但机制不同——本条是**标记与资源不同步**，那两条是**并发互踢**，不合并计数）| **RC**: 1（首证）| **状态**: resolved（591cb4f 修复 + 契约测试 + 实跑验证）
+
+## ERR-20261218-LockBeforeLoginOrdering（抢不到锁的进程先踢掉干活进程的会话——锁与登录顺序反了）
+- **日期**: 2026-12-18（12-12 事故第二层根因，commit 591cb4f 修复）
+- **模式**: concurrency.lock-order-vs-session-acquire（资源互斥检查晚于副作用获取）
+- **签名**: 手动并行跑两个 baostock 脚本时，**抢不到锁的那一方反而把正在干活的另一方踢下线**（失败者自己制造冲突）。
+- **根因**: 原 `refresh_stock_data.py` = `ensure_login()` → 抢锁；`universe_filter.fetch_all_market_basic` = `_bs_login_with_retry()` → 抢锁；`fetch_liquidity` = `_bs_login_with_retry()` → 抢锁。baostock 单账号，后登录者踢先登录者 → **登录动作本身就是破坏性副作用**，必须在互斥判定之后。
+- **修复**: 顺序统一为 **flock 排他 → 登录 → 拉数**；抢不到锁直接退出，**绝不碰会话**。`refresh_stock_data.py` 新增跨进程锁，抢不到锁 → 打印 `❌ baostock 会话被其他进程占用，未刷新基准池` 并 **return 2**。
+- **实证**: 双验收点 A——测试进程占锁 → `scripts/refresh_stock_data.py` 子进程 exit 2，关键断言 `login success! in output == False` / `登录成功 in output == False` → **抢不到锁绝不登录、绝不踢会话**（12-12 根因闭环）。
+- **防治（通用规则）**: **获取任何「后登录者会踢先登录者」的单例资源时，副作用获取必须在互斥判定之后**。通式：**先拿锁 → 再登录 → 再干活**；锁失败=零副作用退出。反模式：先登录（可能有副作用）→ 再检查锁。
+- **Pattern-Key**: concurrency.lock-order-vs-session-acquire | **RC**: 1（首证）| **状态**: resolved（591cb4f 修复 + 双验收点 A 实证）
+
+## ERR-20261218-RatchetGuardFirstRunWritesBaselineSecondRunFalseGreen（棘轮守卫首跑自动写基线 → 二跑假绿）
+- **日期**: 2026-12-18（silent_except_guard 审查中踩到）
+- **模式**: guard.ratchet-baseline-self-poison（棘轮式守卫的基线自污染）
+- **签名**: `scripts/silent_except_guard.py` 首跑报「新增 5 处」exit 1，**第二跑即 exit 0 假绿**；`git diff` 看不到任何基线变化。
+- **根因**: 守卫是**棘轮模式**——首跑自动把新债写进基线 `data/silent_except_baseline.json`；该文件被 `.gitignore:111` 忽略，**未被 git 跟踪** → git diff 天然看不到变化 → 误以为「首跑后代码已被修」，实际基线已被守卫自己改写。
+- **定性方法（可复用）**: ① 用守卫自身的 `handler_verdict` 判定每个命中点是否真静默（**坑：返回 `None` 表示非静默**，按「tuple 解包」写会抛 TypeError 后误判成「守卫宽」）；② 与 HEAD 版本**逐文件对比**定位真新增 vs 存量漂移（守卫基线 key = `文件路径#说明`，改文件后行号漂移会导致误判）。
+- **本轮结论**: 真新增仅 **2 处**——`analysis/universe_weekly_refresh.py:83`（临时文件清理 `except: pass`）、`scripts/refresh_stock_data.py:189`（锁释放 `except: pass`）；另 3 处（`analysis/bs_session.py` 7、`scripts/sync_local_data_lake.py` 1、`scripts/model_perf_sentry.py` 1）为**存量不变**（行号漂移误判）。两处均已改为可见告警 → HIGH 从 **165 → 163**，守卫 exit 0。
+- **防治（通用规则）**: **棘轮守卫的首跑 exit 1 不等于「基线已更新」——基线可能已被守卫自己改写**。判定新增违规必须做「HEAD 版本逐文件 diff + 守卫自身判定函数」双证，禁止只看守卫输出或 git diff（基线常在 .gitignore 内）。新增静默 except 时**立刻改为可见告警**，别依赖基线豁免。
+- **Pattern-Key**: guard.ratchet-baseline-self-poison | **RC**: 1（首证）| **状态**: resolved（本轮 2 处修复 + 守卫 exit 0）
