@@ -1,33 +1,33 @@
 {
   "date": "2026-12-18",
   "provider": "amd-direct",
-  "generated_at": "2026-12-18T06:30:38.476572",
+  "generated_at": "2026-12-18T07:30:37.818800",
   "stats": [
     {
       "log_file": "openclaw-2026-12-18.log",
-      "total_decisions": 338,
-      "success": 316,
+      "total_decisions": 366,
+      "success": 344,
       "fail": 22,
       "cancelled": 0,
-      "rated_decisions": 338,
-      "success_rate_pct": 93.5,
+      "rated_decisions": 366,
+      "success_rate_pct": 94.0,
       "decisions": {
         "candidate_failed": 22,
-        "candidate_succeeded": 316
+        "candidate_succeeded": 344
       },
       "reasons": {
-        "unknown": 318,
+        "unknown": 346,
         "rate_limit": 15,
         "timeout": 5
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 316,
+        "mistralai/mistral-large-4-1t-a52b": 344,
         "DeepSeek-V4-Flash": 19,
         "GLM-5.3-Flash": 2,
         "DeepSeek-V4.1-Flash": 1
       },
       "lanes": {
-        "?": 335,
+        "?": 363,
         "cron-nested": 3
       },
       "hourly": {
@@ -66,6 +66,12 @@
           "fail": 0,
           "cancelled": 0,
           "other": 0
+        },
+        "07": {
+          "success": 28,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
         }
       },
       "model_stats": {
@@ -78,7 +84,7 @@
           "fail": 1
         },
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 316,
+          "success": 344,
           "fail": 0
         },
         "DeepSeek-V4-Flash": {
@@ -87,8 +93,8 @@
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 323,
-        "amd-radeon|candidate_succeeded": 297,
+        "nvidia-2|candidate_failed": 352,
+        "amd-radeon|candidate_succeeded": 325,
         "amd-radeon|candidate_failed": 21,
         "amd-direct|candidate_succeeded": 19,
         "amd-direct|candidate_failed": 1,
@@ -258,7 +264,7 @@
       ],
       "error_count": 29,
       "upstream_failures": {
-        "nvidia-2/minimaxai/minimax-m3.1-flash|rate_limit": 21,
+        "nvidia-2/minimaxai/minimax-m3.1-flash|rate_limit": 37,
         "amd-radeon/GLM-5.3-Flash|timeout": 13,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 7,
         "amd-direct/GLM-5.3-Flash|timeout": 7,
