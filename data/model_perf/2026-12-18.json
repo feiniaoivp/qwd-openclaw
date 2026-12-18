@@ -1,7 +1,7 @@
 {
   "date": "2026-12-18",
   "provider": "amd-direct",
-  "generated_at": "2026-12-18T09:30:37.500820",
+  "generated_at": "2026-12-18T12:30:37.648663",
   "stats": [
     {
       "log_file": "openclaw-2026-12-18.log",
@@ -271,7 +271,7 @@
       "error_count": 31,
       "upstream_failures": {
         "nvidia-2/minimaxai/minimax-m3.1-flash|rate_limit": 38,
-        "amd-radeon/GLM-5.3-Flash|timeout": 13,
+        "amd-radeon/GLM-5.3-Flash|timeout": 18,
         "amd-radeon/DeepSeek-V4.1-Flash|timeout": 7,
         "amd-direct/GLM-5.3-Flash|timeout": 7,
         "amd-radeon/GLM-5.3-Flash|rate_limit": 4,
