@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-18 22:30:42
+更新时间: 2026-12-18 23:30:41
 追踪日期: 2026-12-18
 
 ## 📊 openclaw-2026-12-18.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 1834 |
-| 成功 | 940 |
-| 失败 | 894 |
+| 总决策数 | 1848 |
+| 成功 | 944 |
+| 失败 | 904 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **51.3%** |
-| 错误事件 | 1050 |
+| **成功率** | **51.1%** |
+| 错误事件 | 1060 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,14 +21,14 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| amd-radeon/GLM-5.3-Flash | rate_limit | 216 |
-| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 212 |
+| amd-radeon/GLM-5.3-Flash | rate_limit | 221 |
+| amd-radeon/DeepSeek-V4.1-Flash | rate_limit | 217 |
 | amd-direct/GLM-5.3-Flash | timeout | 120 |
 | nvidia-2/minimaxai/minimax-m3.1-flash | rate_limit | 114 |
 | amd-radeon/GLM-5.3-Flash | timeout | 19 |
 | amd-direct/DeepSeek-V4.1-Flash | timeout | 16 |
+| nvidia-2/minimaxai/minimax-m3.1-flash | timeout | 8 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 7 |
-| nvidia-2/minimaxai/minimax-m3.1-flash | timeout | 6 |
 | nvidia-2/minimaxai/minimax-m3.1-flash | server_error | 4 |
 | nvidia/mistralai/mistral-large-4-1t-a52b | timeout | 2 |
 
@@ -51,7 +51,7 @@
 | 原因 | 模型 | 次数 |
 |---|---|---|
 | rate_limit | DeepSeek-V4-Flash | 392 |
-| rate_limit | DeepSeek-V4.1-Flash | 212 |
+| rate_limit | DeepSeek-V4.1-Flash | 217 |
 | timeout | DeepSeek-V4-Flash | 21 |
 | unknown | DeepSeek-V4-Flash | 21 |
 | timeout | Gemma-4-31B-IT | 21 |
@@ -63,8 +63,8 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 961 |
-| rate_limit | 820 |
+| unknown | 965 |
+| rate_limit | 830 |
 | timeout | 53 |
 
 ### 模型调用分布
@@ -73,8 +73,8 @@
 |---|---|---|---|---|
 | mistralai/mistral-large-4-1t-a52b | 737 | 737 | 0 | 100.0% |
 | DeepSeek-V4-Flash | 434 | 0 | 434 | 0.0% |
-| DeepSeek-V4.1-Flash | 213 | 0 | 213 | 0.0% |
-| GLM-5.3-Flash | 212 | 203 | 9 | 95.8% |
+| DeepSeek-V4.1-Flash | 218 | 0 | 218 | 0.0% |
+| GLM-5.3-Flash | 216 | 207 | 9 | 95.8% |
 | Gemma-4-31B-IT | 25 | 0 | 25 | 0.0% |
 
 ### Lane 分布
@@ -82,7 +82,7 @@
 | Lane | 次数 |
 |---|---|
 | ? | 1196 |
-| cron-nested | 638 |
+| cron-nested | 652 |
 
 ### 按小时趋势
 
@@ -103,4 +103,5 @@
 | 19:00 | 75 | 121 | 0 | 0 |
 | 20:00 | 53 | 106 | 0 | 0 |
 | 21:00 | 40 | 53 | 0 | 0 |
-| 22:00 | 17 | 22 | 0 | 0 |
+| 22:00 | 18 | 26 | 0 | 0 |
+| 23:00 | 3 | 6 | 0 | 0 |
