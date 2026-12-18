@@ -1,33 +1,33 @@
 {
   "date": "2026-12-18",
   "provider": "amd-direct",
-  "generated_at": "2026-12-18T08:30:38.090102",
+  "generated_at": "2026-12-18T09:30:37.500820",
   "stats": [
     {
       "log_file": "openclaw-2026-12-18.log",
-      "total_decisions": 413,
-      "success": 389,
+      "total_decisions": 436,
+      "success": 412,
       "fail": 24,
       "cancelled": 0,
-      "rated_decisions": 413,
-      "success_rate_pct": 94.2,
+      "rated_decisions": 436,
+      "success_rate_pct": 94.5,
       "decisions": {
         "candidate_failed": 24,
-        "candidate_succeeded": 389
+        "candidate_succeeded": 412
       },
       "reasons": {
-        "unknown": 392,
+        "unknown": 415,
         "rate_limit": 15,
         "timeout": 6
       },
       "models": {
-        "mistralai/mistral-large-4-1t-a52b": 389,
+        "mistralai/mistral-large-4-1t-a52b": 412,
         "DeepSeek-V4-Flash": 21,
         "GLM-5.3-Flash": 2,
         "DeepSeek-V4.1-Flash": 1
       },
       "lanes": {
-        "?": 410,
+        "?": 433,
         "cron-nested": 3
       },
       "hourly": {
@@ -74,7 +74,7 @@
           "other": 0
         },
         "08": {
-          "success": 1,
+          "success": 24,
           "fail": 0,
           "cancelled": 0,
           "other": 0
@@ -90,7 +90,7 @@
           "fail": 1
         },
         "mistralai/mistral-large-4-1t-a52b": {
-          "success": 389,
+          "success": 412,
           "fail": 0
         },
         "DeepSeek-V4-Flash": {
@@ -99,8 +99,8 @@
         }
       },
       "candidate_provider_breakdown": {
-        "nvidia-2|candidate_failed": 403,
-        "amd-radeon|candidate_succeeded": 368,
+        "nvidia-2|candidate_failed": 430,
+        "amd-radeon|candidate_succeeded": 391,
         "amd-radeon|candidate_failed": 23,
         "amd-direct|candidate_succeeded": 21,
         "amd-direct|candidate_failed": 1,

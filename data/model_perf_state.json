@@ -3,19 +3,6 @@
   "last_alert": "2026-12-18T03:30:39.638245",
   "history": [
     {
-      "ts": "2026-12-14T16:30:39.819896",
-      "date": "2026-12-14",
-      "total": 294,
-      "all_total": 294,
-      "all_success": 160,
-      "rated": 294,
-      "success": 160,
-      "success_rate": 54.4,
-      "recent_rate": 34.7,
-      "anchored": true,
-      "consecutive_low": 0
-    },
-    {
       "ts": "2026-12-14T17:30:38.433214",
       "date": "2026-12-14",
       "total": 309,
@@ -1301,13 +1288,26 @@
       "recent_rate": 95.7,
       "anchored": true,
       "consecutive_low": 0
+    },
+    {
+      "ts": "2026-12-18T09:30:37.516451",
+      "date": "2026-12-18",
+      "total": 436,
+      "all_total": 436,
+      "all_success": 412,
+      "rated": 436,
+      "success": 412,
+      "success_rate": 94.5,
+      "recent_rate": 100.0,
+      "anchored": true,
+      "consecutive_low": 0
     }
   ],
   "window_anchor": {
-    "ts": "2026-12-18T08:30:38.105264",
+    "ts": "2026-12-18T09:30:37.516451",
     "date": "2026-12-18",
-    "total": 413,
-    "rated": 413,
-    "success": 389
+    "total": 436,
+    "rated": 436,
+    "success": 412
   }
 }
