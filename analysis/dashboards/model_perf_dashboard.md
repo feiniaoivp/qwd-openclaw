@@ -1,18 +1,18 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-18 07:30:37
+更新时间: 2026-12-18 08:30:38
 追踪日期: 2026-12-18
 
 ## 📊 openclaw-2026-12-18.log
 
 | 指标 | 数值 |
 |---|---|
-| 总决策数 | 366 |
-| 成功 | 344 |
-| 失败 | 22 |
+| 总决策数 | 413 |
+| 成功 | 389 |
+| 失败 | 24 |
 | 调用方取消（不计分母） | 0 |
-| **成功率** | **94.0%** |
-| 错误事件 | 29 |
+| **成功率** | **94.2%** |
+| 错误事件 | 31 |
 
 ### 上游真实失败 — 当日累计（主模型侧 embedded_run_agent_end，含被 fallback 兜底吸收的）
 
@@ -21,7 +21,7 @@
 
 | provider/model | 原因 | 次数 |
 |---|---|---|
-| nvidia-2/minimaxai/minimax-m3.1-flash | rate_limit | 37 |
+| nvidia-2/minimaxai/minimax-m3.1-flash | rate_limit | 38 |
 | amd-radeon/GLM-5.3-Flash | timeout | 13 |
 | amd-radeon/DeepSeek-V4.1-Flash | timeout | 7 |
 | amd-direct/GLM-5.3-Flash | timeout | 7 |
@@ -29,6 +29,7 @@
 | nvidia/mistralai/mistral-large-4-1t-a52b | timeout | 2 |
 | nvidia-2/deepseek-ai/deepseek-v4.1-flash | timeout | 2 |
 | nvidia-2/minimaxai/minimax-m3.1-flash | context_overflow | 2 |
+| nvidia-2/minimaxai/minimax-m3.1-flash | server_error | 2 |
 | nvidia/z-ai/glm-5.3-flash | timeout | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
@@ -42,8 +43,8 @@
 | 原因 | 模型 | 次数 |
 |---|---|---|
 | rate_limit | DeepSeek-V4-Flash | 15 |
-| timeout | DeepSeek-V4-Flash | 2 |
-| unknown | DeepSeek-V4-Flash | 2 |
+| timeout | DeepSeek-V4-Flash | 3 |
+| unknown | DeepSeek-V4-Flash | 3 |
 | timeout | DeepSeek-V4.1-Flash | 1 |
 | timeout | GLM-5.3-Flash | 1 |
 
@@ -51,16 +52,16 @@
 
 | 原因 | 次数 |
 |---|---|
-| unknown | 346 |
+| unknown | 392 |
 | rate_limit | 15 |
-| timeout | 5 |
+| timeout | 6 |
 
 ### 模型调用分布
 
 | 模型 | 调用次数 | 成功 | 失败 | 成功率 |
 |---|---|---|---|---|
-| mistralai/mistral-large-4-1t-a52b | 344 | 344 | 0 | 100.0% |
-| DeepSeek-V4-Flash | 19 | 0 | 19 | 0.0% |
+| mistralai/mistral-large-4-1t-a52b | 389 | 389 | 0 | 100.0% |
+| DeepSeek-V4-Flash | 21 | 0 | 21 | 0.0% |
 | DeepSeek-V4.1-Flash | 1 | 0 | 1 | 0.0% |
 | GLM-5.3-Flash | 1 | 0 | 1 | 0.0% |
 
@@ -68,7 +69,7 @@
 
 | Lane | 次数 |
 |---|---|
-| ? | 363 |
+| ? | 410 |
 | cron-nested | 3 |
 
 ### 按小时趋势
@@ -81,4 +82,5 @@
 | 04:00 | 136 | 3 | 0 | 0 |
 | 05:00 | 137 | 16 | 0 | 0 |
 | 06:00 | 40 | 0 | 0 | 0 |
-| 07:00 | 28 | 0 | 0 | 0 |
+| 07:00 | 72 | 2 | 0 | 0 |
+| 08:00 | 1 | 0 | 0 | 0 |
