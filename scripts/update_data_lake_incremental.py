@@ -141,19 +141,46 @@ def _update_one_stock_inner(code: str, sym: str, force: bool,
     def _on_alarm(signum, frame):
         raise TimeoutError(f"baostock 交互挂死 >45s ({sym})")
     _signal.signal(_signal.SIGALRM, _on_alarm)
-    _signal.alarm(45)
+    # 2026-12-19: 45→60s —— retry 包装最坏消耗 3 次查询超时(20s)+2 次 sleep(2s)+登录(15s)≈79s，
+    # 原 45s alarm 会在 retry 中途打断；且被打断的 TimeoutError 冒泡到 main（无 try 捕获）会整轮崩。
+    # 60s 仍不覆盖最坏情况，但每轮查询 20s 超时 + 2s sleep 下 2 次重试可完成；
+    # 真正的超时由外层 120s 整体 alarm 兜底。
+    _signal.alarm(60)
     try:
         if not bs_session.ensure_login():
             return False, "登录失败"
-        rs = bs_session.query_history_k_data_plus(
-            sym, 'date,open,high,low,close,volume',
-            start_date=fetch_start,
-            end_date=target_date,
-            frequency='d', adjustflag='3'
-        )
+        # 2026-12-19: 改走 query_history_k_data_plus_retry —— 原用 query_history_k_data_plus
+        # 的失败分支直接 return，绕过 bs_session._is_session_dead_error → force_relogin 自愈。
+        # 12-17 18:38 重试与 12-18 两次手动跑实证：第 144/886 只起连接死亡（网络接收错误 /
+        # timed out / [Errno 32] Broken pipe），此后 700 多只连环失败全灭。
+        # retry 包装内置：失败重试 max_retries 次 + 会话死亡类错误（用户未登录/网络接收错误/
+        # 接收数据异常）触发 force_relogin 重建会话。注意：重试等待会消耗 45s alarm 预算。
+        try:
+            rs = bs_session.query_history_k_data_plus_retry(
+                sym, 'date,open,high,low,close,volume',
+                start_date=fetch_start,
+                end_date=target_date,
+                frequency='d', adjustflag='3'
+            )
+        except (TimeoutError, OSError) as _e:
+            # 2026-12-19: alarm 打断/超时异常 → 单只失败返回，不要冒泡到 main 崩整轮
+            try:
+                bs_session.force_relogin()
+            except Exception as _e2:
+                print(f"[warn] force_relogin 失败({_e2})", file=sys.stderr)
+            return False, f"查询超时: {_e}"
         
         if rs is None or rs.error_code != '0':
-            return False, f"查询失败: {rs.error_msg if rs else 'None'}"
+            _err = (rs.error_msg if rs else 'None')
+            # 2026-12-19: 重试耗尽仍失败 → 模式③「无限重试变慢音」处理：
+            # 会话死亡类错误说明本地会话仍不可用，最后再 force_relogin 一次让下一只票
+            # 从新会话开始（否则剩余几百只继续连环失败）。
+            try:
+                if bs_session._is_session_dead_error(str(_err)):
+                    bs_session.force_relogin()
+            except Exception as _e:
+                print(f"[warn] force_relogin 失败({_e})", file=sys.stderr)
+            return False, f"查询失败: {_err}"
         
         # alarm 覆盖到行迭代（12-05 实测：rs.next() 行迭代才是真正挂死点，
         # query 后立刻 alarm(0) 会让迭代挂死绕过看门狗）

@@ -1924,3 +1924,13 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **顺带修正的断言错误（自查发现）**: 测试里唯一「失败」是**我自己断言写错**——`index=True` 会写 `Unnamed: 0` 索引列，与原写法一致，**非 bug**。教训：契约测试的失败断言要先自问「是代码错还是断言错」。
 - **防治（通用规则）**: **写生产文件必须原子**（同目录临时文件 + fsync + `os.replace`），禁止直接 `df.to_csv(path)` 覆盖生产 CSV。写前还需做**行数防倒退检查**（`if old_n >= 30 and len(new) < old_n: 拒绝写盘`）——原子写只保证「要么旧版要么新版」，不保证新版不是空/残缺版。
 - **Pattern-Key**: io.non-atomic-write.truncated-corrupt-output | **RC**: 1（首证）| **状态**: resolved（原子写 + 4 项契约 + 字节级等价 + 零副作用实证）
+
+## ERR-20261219-DataLakeIncrementalBypassesSessionSelfHeal（增量拉取查询失败直返 → 绕过 bs_session 死会话自愈 → 700+ 只连环失败）
+- **日期**: 2026-12-19
+- **模式**: baostock.query-bypasses-session-relogin（直调 query_history_k_data_plus 而非 retry 包装）
+- **签名**: `scripts/update_data_lake_incremental.py::_update_one_stock_inner` 调 `bs_session.query_history_k_data_plus`，失败即 `return False, f"查询失败: ..."`，**不经过** `bs_session._is_session_dead_error → force_relogin` 自愈路径。12-17 18:38 重试与 12-18 两次手动跑（19:52/20:14）实证：第 144/886 只起连接死亡，`网络接收错误。/timed out/[Errno 32] Broken pipe` 刷屏，剩余 700+ 只连环失败全灭（1952 日志 21 次/164 只，2014 日志 110 次）。
+- **根因**: `bs_session.query_history_k_data_plus()` 本身无重试无自愈（只 ensure_login+_harden_socket）；自愈逻辑只在 `query_history_k_data_plus_retry` 包装内（3 次重试 + `_is_session_dead_error(error_msg)` 命中 → force_relogin）。同仓同类脚本（fill_missing_stock_csv/fill_universe_csv/refresh_stock_data/backtest_strategies 等 13 处）都已用 retry 包装，唯独本脚本直调裸函数。
+- **修复**: ① 查询改走 `bs_session.query_history_k_data_plus_retry`（自带重试 + 死会话强登）；② 重试耗尽仍失败 → 若 `_is_session_dead_error(err)` 再 force_relogin 一次，让下一只从新会话开始；③ 45s→60s alarm（retry 最坏 3×(20s超时+2s sleep)+15s登录≈79s，原 45s 会中途打断）；④ retry 调用段包 `except (TimeoutError, OSError)` → 返回单只超时失败 + force_relogin，**不冒泡到 main 崩整轮**（main 主循环无 try 捕获，原异常会整轮崩）。
+- **验证**: ① `py_compile` OK + import 冒烟；② 全链路 mock 三条路径：alarm 打断→"查询超时" + force_relogin=1；会话死亡文案→"查询失败" + force_relogin=1；成功→True；③ `_is_session_dead_error("网络接收错误。")`/`"接收数据异常，请稍后再试。"` 均 True（Broken pipe 是库内 print 后返回 "网络接收错误。" 的中转形态，不在关键词表也能命中）；④ retry 模拟：网络接收错误×3 → force_relogin 调 2 次后返回 error_code=0。
+- **防治（通用规则）**: **调 baostock 一律不再直调 `query_history_k_data_plus`**——批量拉取必须走 `query_history_k_data_plus_retry`（或自带死会话自愈的等价包装），否则一次连接死亡后剩余全部连环失败。批量脚本的每只错误分支必须含 `_is_session_dead_error → force_relogin` 回退。
+- **Pattern-Key**: baostock.query-bypasses-session-relogin | **RC**: 1 | **状态**: resolved
