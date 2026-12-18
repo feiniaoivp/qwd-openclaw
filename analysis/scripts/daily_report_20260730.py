@@ -3,12 +3,21 @@
 A股每日复盘分析脚本 - 2026-07-30（周四）
 v4: 使用akshare stock_zh_a_hist获取历史K线（更高速）
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import akshare as ak
 import pandas as pd
 import numpy as np
 import os
 import time
 import warnings
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 warnings.filterwarnings('ignore')
 
 REPORT_DATE = "2026-07-30"
@@ -592,8 +601,7 @@ def generate_report(spot_data, indicators_data, news_data, market_index):
 def save_report(report):
     filename = f"{ANALYSIS_DIR}/daily/{REPORT_DATE}.md"
     os.makedirs(f"{ANALYSIS_DIR}/daily", exist_ok=True)
-    with open(filename, "w", encoding="utf-8") as f:
-        f.write(report)
+    backup_atomic_write_text(filename, report)
     print(f"\n✅ 报告已保存: {filename}")
     return filename
 
@@ -700,8 +708,7 @@ def main():
     print("📋 摘要：")
     print(summary)
     
-    with open(f"{ANALYSIS_DIR}/daily/{REPORT_DATE}_summary.txt", "w", encoding="utf-8") as f:
-        f.write(summary)
+    backup_atomic_write_text(f'{ANALYSIS_DIR}/daily/{REPORT_DATE}_summary.txt', summary)
     
     print(f"\n✅ 完成！{filepath}")
 

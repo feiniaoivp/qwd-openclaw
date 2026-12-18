@@ -4,12 +4,21 @@
 25只关注股：全维度技术+基本面分析
 数据源: akshare spot + baostock history(前复权) + stock_news_em
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import akshare as ak
 import pandas as pd
 import numpy as np
 import json, os, sys, warnings
 warnings.filterwarnings('ignore')
 from datetime import datetime, timedelta
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 STOCKS = [
     ("002318","久立特材"), ("300014","亿纬锂能"), ("601066","中信建投"),
@@ -445,11 +454,11 @@ def main():
     
     print("\n>> 生成报告...")
     report = gen_report(results)
-    with open(REPORT_PATH, 'w', encoding='utf-8') as f: f.write(report)
+    backup_atomic_write_text(REPORT_PATH, report)
     print(f"✅ 报告: {REPORT_PATH}")
     
     jd = gen_summary(results)
-    with open(SUMMARY_PATH, 'w', encoding='utf-8') as f: json.dump(jd, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(SUMMARY_PATH, jd, indent=2, ensure_ascii=False)
     print(f"✅ 摘要: {SUMMARY_PATH}")
     
     wc = webchat_msg(results, jd)

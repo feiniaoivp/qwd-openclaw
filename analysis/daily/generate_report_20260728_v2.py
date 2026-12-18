@@ -4,6 +4,14 @@
 针对25只关注股票
 v2: 修复K线列名匹配问题
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import akshare as ak
 import pandas as pd
 import numpy as np
@@ -11,6 +19,7 @@ import json
 import warnings
 import time
 from datetime import datetime, timedelta
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 warnings.filterwarnings('ignore')
 
@@ -506,8 +515,7 @@ def main():
     
     # 保存
     fname = "/Users/duguke/.openclaw/workspace/analysis/daily/2026-07-28.md"
-    with open(fname, 'w', encoding='utf-8') as f:
-        f.write(report)
+    backup_atomic_write_text(fname, report)
     print(f"\n✅ 报告已保存: {fname}")
     
     # 生成摘要
@@ -529,8 +537,7 @@ def main():
     }
     
     sf = "/Users/duguke/.openclaw/workspace/analysis/daily/2026-07-28_summary.json"
-    with open(sf, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(sf, summary, indent=2, ensure_ascii=False)
     print(f"✅ 摘要已保存: {sf}")
     
     print("\n" + "=" * 60)

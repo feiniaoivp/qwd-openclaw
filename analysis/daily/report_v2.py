@@ -4,12 +4,21 @@ A股复盘报告 v2 - 使用新浪财经直接API
 Last trading day: 2026-07-24 (Friday)
 Report date: 2026-07-26 (Sunday review)
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import urllib.request
 import urllib.parse
 import json
 import re
 import time
 from datetime import datetime, timedelta
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 TODAY = datetime.now()
 DATE_STR = TODAY.strftime("%Y-%m-%d")
@@ -617,8 +626,7 @@ def main():
     
     # 保存
     output_path = f"/Users/duguke/.openclaw/workspace/analysis/daily/{DATE_STR}.md"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(report))
+    backup_atomic_write_text(output_path, '\n'.join(report))
     print(f"\n✅ 报告已保存: {output_path}")
     
     # JSON摘要
@@ -637,8 +645,7 @@ def main():
     }
     
     json_path = f"/Users/duguke/.openclaw/workspace/analysis/daily/{DATE_STR}_summary.json"
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(json_path, summary, indent=2, ensure_ascii=False)
     print(f"✅ JSON摘要已保存: {json_path}")
     
     return output_path, json_path, summary

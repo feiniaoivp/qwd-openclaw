@@ -3,6 +3,14 @@
 每日A股复盘分析 FINAL - 2026-07-28
 新浪接口(实时行情) + baostock(K线技术指标)
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import baostock as bs
 import pandas as pd
 import numpy as np
@@ -10,6 +18,7 @@ import json
 import requests
 import time
 import warnings
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 warnings.filterwarnings('ignore')
 
 STOCKS = {
@@ -280,8 +289,7 @@ def main():
     # 5. 生成报告
     report = gen_report(results)
     fname = "/Users/duguke/.openclaw/workspace/analysis/daily/2026-07-28.md"
-    with open(fname, 'w', encoding='utf-8') as f:
-        f.write(report)
+    backup_atomic_write_text(fname, report)
     print(f"✅ 报告保存: {fname} ({len(report)}字符)")
     
     # 6. 摘要
@@ -297,8 +305,7 @@ def main():
         'top_losers_detail': [(r['code'], r['name'], r['change_pct'], r['rsi'], r['ma20']) for r in sr[-5:] if r['change_pct'] < 0]
     }
     sf = '/Users/duguke/.openclaw/workspace/analysis/daily/2026-07-28_summary.json'
-    with open(sf, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(sf, summary, indent=2, ensure_ascii=False)
     
     print(f"\n📋 核心摘要")
     print(f"  关注股上涨{pos}只/下跌{neg}只，平均{avg:+.2f}%")

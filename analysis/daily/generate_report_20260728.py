@@ -3,6 +3,14 @@
 每日A股复盘分析 - 2026-07-28（周二）
 针对25只关注股票
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import akshare as ak
 import pandas as pd
 import numpy as np
@@ -10,6 +18,7 @@ import json
 import warnings
 import time
 from datetime import datetime, timedelta
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 warnings.filterwarnings('ignore')
 
@@ -392,15 +401,13 @@ def main():
     
     # Step 7: 保存报告
     filename = f"/Users/duguke/.openclaw/workspace/analysis/daily/{report_date}.md"
-    with open(filename, 'w', encoding='utf-8') as f:
-        f.write(report)
+    backup_atomic_write_text(filename, report)
     print(f"\n✅ 报告已保存: {filename}")
     
     # Step 8: 生成摘要
     summary = generate_summary(results, avg_change, len(positive), len(negative), report_date_cn)
     summary_file = f"/Users/duguke/.openclaw/workspace/analysis/daily/{report_date}_summary.json"
-    with open(summary_file, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(summary_file, summary, indent=2, ensure_ascii=False)
     print(f"✅ 摘要已保存: {summary_file}")
     
     print("\n" + "=" * 60)

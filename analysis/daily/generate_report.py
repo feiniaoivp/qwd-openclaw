@@ -3,6 +3,14 @@
 每日A股复盘报告生成器
 分析25只关注股 + 大盘指数 + 板块轮动
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import akshare as ak
 import pandas as pd
 import numpy as np
@@ -11,6 +19,7 @@ import warnings
 import traceback
 from datetime import datetime, timedelta
 import os
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 warnings.filterwarnings('ignore')
 
@@ -693,8 +702,7 @@ def main():
     
     # 保存报告
     output_path = f"/Users/duguke/.openclaw/workspace/analysis/daily/{DATE_STR}.md"
-    with open(output_path, 'w', encoding='utf-8') as f:
-        f.write('\n'.join(report))
+    backup_atomic_write_text(output_path, '\n'.join(report))
     
     print(f"\n✅ 报告已保存至: {output_path}")
     
@@ -714,8 +722,7 @@ def main():
     }
     
     json_path = f"/Users/duguke/.openclaw/workspace/analysis/daily/{DATE_STR}_summary.json"
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(json_path, summary, indent=2, ensure_ascii=False)
     
     print(f"✅ JSON摘要已保存至: {json_path}")
     return output_path, json_path
