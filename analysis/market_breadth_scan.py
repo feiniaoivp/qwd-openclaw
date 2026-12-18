@@ -25,10 +25,9 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-STOCK_DATA_DIRS = [
-    os.path.join(WORKSPACE, "data", "stock_data"),
-    "/Users/duguke/stock_data",
-]
+# 路径 SSOT（2026-12-18）：两湖查找顺序统一走 analysis.data_paths
+# 基准池优先（数据更新、列全）→ 全市场湖兜底（覆盖基准池没有的票）
+from analysis.data_paths import STOCK_DATA_DIRS
 
 OUTPUT_FILE = os.path.join(WORKSPACE, "data", "market_breadth_output.json")
 
@@ -39,30 +38,29 @@ def _log(msg):
 
 def load_yday_volume(code: str, today: str):
     """读本地 CSV 取昨日(最近一个 < today 的交易日)全天成交量(股)。找不到返回 None。"""
-    for d in STOCK_DATA_DIRS:
-        hits = [f for f in glob.glob(os.path.join(d, code + "_*.csv")) if ".bak" not in f]
-        if not hits:
-            continue
-        path = hits[0]
-        best = None
-        try:
-            with open(path, encoding="utf-8") as f:
-                for row in csv.DictReader(f):
-                    dt = (row.get("date") or "").strip()
-                    vol = (row.get("volume") or "").strip()
-                    if not dt or dt >= today or not vol:
-                        continue
-                    try:
-                        v = float(vol)
-                    except ValueError:
-                        continue
-                    if best is None or dt > best[0]:
-                        best = (dt, v)
-            if best:
-                return best[1]
-        except Exception as e:
-            _log(f"⚠️ 昨日量读取失败 {code}: {e}")
-            return None
+    from analysis.data_paths import find_stock_csv
+    path = find_stock_csv(code)
+    if not path:
+        return None
+    best = None
+    try:
+        with open(path, encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                dt = (row.get("date") or "").strip()
+                vol = (row.get("volume") or "").strip()
+                if not dt or dt >= today or not vol:
+                    continue
+                try:
+                    v = float(vol)
+                except ValueError:
+                    continue
+                if best is None or dt > best[0]:
+                    best = (dt, v)
+        if best:
+            return best[1]
+    except Exception as e:
+        _log(f"⚠️ 昨日量读取失败 {code}: {e}")
+        return None
     return None
 
 
@@ -277,6 +275,14 @@ def build_brief(d: dict) -> str:
 
 
 if __name__ == "__main__":
+    # 2026-12-18 族群修复：本脚本原先无参数解析，`--help` 被忽略 → 真跑扫描
+    # （联网拉市场宽度数据并落盘）。探参数造成真实副作用，必须早返回。
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print("用法: python3 analysis/market_breadth_scan.py [--brief]")
+        print("  无参数  = 跑市场宽度扫描并输出完整 JSON（会联网）")
+        print("  --brief = 只输出简报文本")
+        print("  --help  = 打印本说明后退出，不联网、不写盘")
+        sys.exit(0)
     scan = run_scan()
     if "--brief" in sys.argv:
         print(scan.get("brief", ""))

@@ -120,6 +120,92 @@ def run_script(script: str, args: List[str] = None, timeout: int = 600) -> Dict[
 RESUME_SKIP_KEYS = {"backtest", "param_tune", "validate", "dsr_audit",
                     "param_signal_diff", "param_evaluate_backup", "param_evaluate", "auto_adjust"}
 
+# 🔴 2026-12-18 部署点③：universe 周更补救路径
+# 缘起：universe_weekly_refresh.py 在检测到 baostock 并发抢占时，会写
+#   summary["steps"]["aborted"] = "concurrent_baostock_conflict_at_basic|liq"
+# 并在输出里明写"等 weekly-backtest-pipeline 跑完后由 weekly-pipeline-resume 补跑"
+# ——但 **resume 流程里从来没有这条补跑路径**（设计意图与实现分叉）。
+# 12-12 那次事故因此永远不会被自动补救，只留下 error 状态。
+#
+# 设计约束：
+# 1) universe 周更产出物是独立文件 data/universe/weekly_refresh_log.json，
+#    **不混入** weekly_pipeline_*.json 的 steps —— 否则会污染 resume 的
+#    "慢步骤失败"语义（universe 是独立数据源刷新，不是回测慢步骤）。
+# 2) 只认「近 2 天内 + 明确失败/aborted」的记录，不捡 ancient record。
+# 3) 补跑是 **有条件的**：仅当记录显示失败或 aborted 时才拉起，且仅跑一次。
+# 4) 补跑失败不阻断 pipeline（失败仅告警），符合本仓「门禁/补救失败仅告警」惯例。
+_UNIVERSE_LOG = os.path.join(DATA_DIR, "universe", "weekly_refresh_log.json")
+
+
+def _universe_refresh_needs_recovery(max_age_days: int = 2):
+    """判断 universe 周更是否需要补救跑（返回 (needs, reason, record)）。
+
+    判定条件（全部满足才补跑）：
+      - 存在 data/universe/weekly_refresh_log.json
+      - 记录日期在 max_age_days 天内（防止拾 ancient record 全量重拉）
+      - steps 里有明确的失败/aborted 标记：
+          * "aborted" 键存在（并发抢占 baostock 会话导致提前结束）
+          * 任一 step 的 rc!=0（形如 "rc=124"/"rc=1"）
+    """
+    if not os.path.exists(_UNIVERSE_LOG):
+        return False, "无 universe 周更记录", None
+    try:
+        with open(_UNIVERSE_LOG, encoding="utf-8") as f:
+            rec = json.load(f)
+    except Exception as e:  # noqa: BLE001
+        return False, f"universe 记录解析失败（不补跑）: {e}", None
+    if not isinstance(rec, dict):
+        return False, "universe 记录格式异常", None
+    # 日期判定：记录形如 "2026-12-18 07:50"
+    raw_date = str(rec.get("date", ""))
+    try:
+        rec_date = datetime.strptime(raw_date.split()[0], "%Y-%m-%d")
+    except Exception:  # noqa: BLE001
+        return False, f"universe 记录日期无法解析: {raw_date!r}", None
+    age_days = (datetime.now() - rec_date).days
+    if age_days > max_age_days:
+        return False, f"universe 记录 {rec_date:%Y-%m-%d} 已超 {max_age_days} 天，不补跑", rec
+    steps = rec.get("steps", {}) or {}
+    if not isinstance(steps, dict):
+        return False, "universe steps 格式异常", rec
+    aborted = steps.get("aborted")
+    if aborted:
+        return True, f"universe 周更被中止: {aborted}", rec
+    bad = []
+    for k, v in steps.items():
+        s = str(v)
+        if s.startswith("rc=") and s[3:] != "0":
+            bad.append(f"{k}={s}")
+        elif s.startswith("error"):
+            bad.append(f"{k}={s}")
+    if bad:
+        return True, f"universe 周更存在失败步骤: {', '.join(bad)}", rec
+    return False, f"universe 周更全部成功（{raw_date}），无需补跑", rec
+
+
+def _resume_universe_refresh():
+    """在 resume 模式下补跑 universe 周更（2026-12-18 部署点③）。
+
+    仅在 _universe_refresh_needs_recovery() 判定需要时才跑；失败仅告警不阻断。
+    超时预算：universe 周更自身 STEP_TIMEOUTS 合计 2400s，加 10% 余量 → 2700s
+    （与 cron universe-weekly-refresh 的 timeoutSeconds 2700 一致）。
+    """
+    needs, reason, _rec = _universe_refresh_needs_recovery()
+    if not needs:
+        print(f"ℹ️  universe 周更无需补跑：{reason}")
+        return {"success": True, "skipped": True, "reason": reason}
+    print(f"\n{'='*60}")
+    print(f"🔁 universe 周更补救模式（{reason}）")
+    print(f"{'='*60}")
+    r = run_script("universe_weekly_refresh.py", timeout=2700)
+    if r.get("success"):
+        print("✅ universe 周更补跑完成")
+    else:
+        # 补救失败不阻断 pipeline（失败仅告警），但必须留可见痕迹。
+        print(f"⚠️ universe 周更补跑失败（不阻断流水线）：{(r.get('stderr') or '')[:300]}")
+    return r
+
+
 
 def _load_resume_record():
     """--resume [latest|path]（2026-10-11 #7）：读上次周流水线记录，只补跑失败的慢步骤。
@@ -178,8 +264,18 @@ def _resume_skip(key, resume_record):
 def main():
     # 2026-10-11(#7): 补跑模式——沿用原运行日产物路径（validation/backtest/简报都按原日期找）
     resume_record = _load_resume_record()
+    results = {}
     if resume_record == "clean":
-        print("🔚 无待补跑项，退出（周末补跑 job 仅在有失败慢步骤时工作）")
+        # 🔴 2026-12-18 部署点③：universe 周更补救**独立于** pipeline 慢步骤。
+        # 原逻辑在此直接 return 0 —— 但 universe 周更（12-12 那次被 SIGTERM
+        # 中止的任务）根本不写 weekly_pipeline_*.json，所以「慢步骤全成功」
+        # 与「universe 被中止」可以同时成立 → 补救路径永远不会被触达。
+        # 现在：先看 universe 是否需要补跑，需要则补跑，随后仍优雅退出。
+        uni_r = _resume_universe_refresh()
+        if uni_r.get("success") and not uni_r.get("skipped"):
+            print("🔁 universe 周更已补跑完成，无待补跑项，退出")
+        else:
+            print(f"🔚 无待补跑项，退出（周末补跑 job 仅在有失败慢步骤时工作）")
         return 0
     today = datetime.now().strftime("%Y-%m-%d")
     run_date = today
@@ -187,9 +283,10 @@ def main():
     # 被跳过步骤沿用上次的旧日期产物；下游消费靠 latest 回退（见 3b/简报）。
     if resume_record is not None:
         print(f"🔁 补跑模式：重跑失败慢步骤并写新日期产物，成功步骤跳过")
+        # 🔴 2026-12-18 部署点③：universe 周更补救（独立数据源，不进 steps）
+        uni_r = _resume_universe_refresh()
+        results["universe_refresh"] = uni_r
     print(f"\n📅 周回测全流水线启动 (run={run_date})")
-
-    results = {}
 
     # 步骤 0: sys.path 样板门禁（2026-09-19 新增）
     # 先用最快最便宜的方式抓“脚本模式会崩”的文件，避免白跑后面的长任务。
@@ -266,6 +363,50 @@ def main():
     results["ledger_volume"] = r
     if not r["success"]:
         print("⚠️ 台账新数据量未通过（见上方），可能静默停摆/回滚，请人工核查（不阻断流水线）...")
+
+    # 步骤 0e3: stock_data 路径硬编码门禁（2026-12-18 新增）
+    # 背景：本仓历史上同时存在两个都叫 "stock_data" 的目录（工作区全市场湖 +
+    # 家目录基准池），名字撞车 → alpha_beta_attr 读的真实数据源长期不在
+    # 新鲜度守卫覆盖范围内（假绿）。本步防硬编码回潮，H1 家目录绝对路径 = exit 1。
+    print("\n🚦 步骤 0e3/9: stock_data 路径硬编码门禁 (stock_data_path_guard.py)")
+    r = run_script("../scripts/stock_data_path_guard.py", timeout=60)
+    results["stock_data_path"] = r
+    if not r["success"]:
+        print("⚠️ 检测到 stock_data 路径硬编码回潮（见上方），请改走 analysis/data_paths.py（不阻断流水线）...")
+
+    # 步骤 0e4: 脚本 --help 早返回门禁（2026-12-18 新增）
+    # 背景：refresh_stock_data.py 原先无 argparse → `--help` 被忽略 → 真跑生产刷新
+    # 并真实改写了基准池 CSV（16 只更新到 12-18、37 只到 12-17、900925 到 07-17）。
+    # 族群排查发现 5 个消费方脚本同病（fill_missing_stock_csv / chip_distribution_study /
+    # run_analysis / analyze_all_stocks / market_breadth_scan）。本门禁防止回潮。
+    print("\n🚦 步骤 0e4/9: 脚本 --help 早返回门禁 (help_smoke_guard.py)")
+    r = run_script("../scripts/help_smoke_guard.py", timeout=300)
+    results["help_smoke"] = r
+    if not r["success"]:
+        print("⚠️ 检测到脚本忽略 --help 并真跑生产任务（见上方），请在副作用前加 --help 早返回（不阻断流水线）...")
+
+    # 步骤 0e5: universe 周更补救路径契约门禁（2026-12-18 新增）
+    # 背景：universe_weekly_refresh.py 在 baostock 并发抢占时明写「等 weekly-pipeline-resume
+    # 补跑」，但 resume 流程里从无此路径（设计意图与实现分叉）→ 12-12 事故永不自动补救。
+    # 本门禁锁住补救判定逻辑（不真跑周更，仅测判定分支）。
+    print("\n🚦 步骤 0e5/9: universe 周更补救契约门禁 (universe_resume_guard.py)")
+    r = run_script("../scripts/universe_resume_guard.py", timeout=120)
+    results["universe_resume"] = r
+    if not r["success"]:
+        print("⚠️ universe 周更补救判定逻辑回归（见上方），补救路径可能失效（不阻断流水线）...")
+
+    # 步骤 0e6: cron 外层超时预算门禁（2026-12-18 新增）
+    # 背景：weekly-backtest-pipeline（agentTurn，60min watchdog）与 weekly-pipeline-resume
+    # （command，timeout=3600s）的外层预算都远小于内层 pipeline 最坏路径
+    # （12450s / 15150s）→ scheduler SIGTERM 掐掉仍在正常推进的内层任务，
+    # 表现为 "command stopped by signal SIGTERM"、零产出零取证。
+    # 本门禁按 AST 提取内层预算，与 cron 外层 timeoutSeconds 对比（失败仅告警不阻断）。
+    print("\n🚦 步骤 0e6/9: cron 外层超时预算门禁 (cron_timeout_budget_guard.py)")
+    r = run_script("../scripts/cron_timeout_budget_guard.py", timeout=120)
+    results["cron_timeout_budget"] = r
+    if not r["success"]:
+        print("⚠️ cron 外层超时预算 < 内层最坏路径（见上方），scheduler 会 SIGTERM 掐断内层任务"
+              "（不阻断流水线）...")
 
     # 步骤 0f: 静默异常吞噬门禁（2026-09-28 新增，AST 静态秒级，棘轮模式）
     # 背景：cron_health_check.py 的 `except Exception` 只走 log.debug，
@@ -457,7 +598,7 @@ def main():
         print("⚠️ 五维评分 None 契约被破坏（见上方），缺失数据可能再次伪装成中性/强势分（不阻断流水线）...")
 
     # 步骤 0m: 基准池 CSV 增量刷新（2026-10-18 新增，非门禁而是数据供应）
-    # 背景：/Users/duguke/stock_data 是 alpha_beta_attr 等权基准池数据源，原为一次性脚本产物
+    # 背景：基准池目录（analysis/data_paths.py → BASELINE_STOCK_DATA_DIR）是 alpha_beta_attr 等权基准池数据源，原为一次性脚本产物
     # 无刷新方，10-18 实测 54/54 陈旧（最新 10-08）。本步骤每周增量刷新+格式迁移+桩自愈。
     print("\n🔄 步骤 0m/9: 基准池 CSV 增量刷新 (refresh_stock_data.py)")
     r = run_script("../scripts/refresh_stock_data.py", timeout=420)

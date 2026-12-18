@@ -35,8 +35,17 @@ WATCHLIST_MD = os.path.join(WORKSPACE, "memory", "watchlist.md")
 MEMORY_MD = os.path.join(WORKSPACE, "MEMORY.md")
 
 # E. 声明「清单 == WATCHLIST」的消费端脚本（对齐后纳入此清单受守卫保护）
+# 2026-12-18 新增：scripts/update_data_lake_incremental.py（原先 W36 硬编码 36 只漏 300470，
+#   导致新票在两个数据湖都无文件）—— W36 字典块硬编码检测已同步扩展（见 _extract_stocks_block）。
 WATCHLIST_CONSUMER_SCRIPTS = ["analysis/adaptive_dual.py", "analysis/backtest_strategies.py", "analysis/param_tune.py",
-                               "analysis/news_monitor.py", "data/news/daily_news_reader.py", "analysis/service.py"]
+                               "analysis/news_monitor.py", "data/news/daily_news_reader.py", "analysis/service.py",
+                               "scripts/update_data_lake_incremental.py",
+                               "analysis/quick_financial.py", "analysis/get_financial.py",
+                               "scripts/fill_missing_stock_csv.py", "scripts/refresh_stock_data.py",
+                               # 2026-12-18 新增：run_analysis.py 内嵌 26 只（含池外票 300827/601865，
+                               #   且漏 11 只池内票）；analyze_all_stocks.py 内嵌 37 只（注释却写 35 只）
+                               #   —— 两者均改为从 WATCHLIST 派生，现纳入守卫保护。
+                               "run_analysis.py", "analyze_all_stocks.py"]
 
 
 def load_watchlist():
@@ -136,29 +145,67 @@ def check_declared_count(path: str, pattern: str, watch: set, label: str):
     return errs
 
 
-def _extract_stocks_block(src: str) -> str:
-    """提取顶层 STOCKS = [ ... ] 块文本（单行推导式或跨行字面量均支持）。
+def _extract_stocks_blocks(src: str) -> list:
+    """提取源码中**所有**顶层清单字面量块（单行推导式或跨行字面量均支持）。
+
+    支持两种形式：
+      1. 方括号列表：`STOCKS = [ ... ]` / `WATCHLIST = [ ... ]`
+      2. 花括号字典：`W36 = { ... }`（2026-12-18 新增——update_data_lake_incremental
+         原用 `W36 = { '600030': 'sh.600030', ... }` 硬编码 36 只，漏 300470）
+
+    ⚠️ 必须返回**全部**块而非首个：2026-12-18 反向测试实证——只取首个块时，
+    文件末尾追加的第二个硬编码块永远看不到，回归注入逃过门禁（exit 0 假绿）。
+    收集所有块，任一含硬编码即违规。
 
     对抗自测教训（2026-10-16）：闭合后必须复位 in_block，否则恒返回空、
-    E 检查形同虚设（漏报硬编码）。以行尾 ']' 作为块闭合判据。
+    E 检查形同虚设（漏报硬编码）。以行尾 ']' / '}' 作为块闭合判据。
     """
     lines = src.splitlines()
-    out, in_block = [], False
+    blocks, out, in_block, closer = [], [], False, None
     for l in lines:
         if not in_block:
-            if re.match(r"^(STOCKS|WATCHLIST)\s*=\s*\[", l):
-                out.append(l)
-                if l.split("#")[0].rstrip().endswith("]"):
-                    break  # 单行块（如 WATCHLIST 推导式）已闭合
+            # 顶层清单名 + 开括号；捕获开括号类型决定闭合符
+            mt = re.match(r"^(STOCKS|WATCHLIST|W36)\s*=\s*(\[|\{)", l)
+            if mt:
+                out = [l]
+                closer = "]" if mt.group(2) == "[" else "}"
+                if l.split("#")[0].rstrip().endswith(closer):
+                    blocks.append("\n".join(out))  # 单行块（如 WATCHLIST 推导式）已闭合
+                    out = []
+                    continue
                 in_block = True
             continue
         out.append(l)
-        # 闭合判据：去行尾注释后以 ']' 结尾（兼容 `]  # 注释` 与 `...,)]`）
-        if l.split("#")[0].rstrip().endswith("]"):
+        # 闭合判据：去行尾注释后以闭合符结尾（兼容 `]  # 注释` 与 `...,)]`）
+        if l.split("#")[0].rstrip().endswith(closer):
             in_block = False
-            break
-    # 未闭合到文件尾 = 结构异常，返回空（不误报）
-    return "\n".join(out) if (out and not in_block) else ""
+            blocks.append("\n".join(out))
+            out = []
+    # 未闭合到文件尾 = 结构异常，丢弃该块（不误报）
+    return blocks
+
+
+def _extract_stocks_block(src: str) -> str:
+    """兼容旧调用：返回第一个清单块文本（无块时返回 ""）。"""
+    blocks = _extract_stocks_blocks(src)
+    return blocks[0] if blocks else ""
+
+
+def _block_has_hardcoded_codes(block: str) -> bool:
+    """块内是否含硬编码 6 位代码（列表元组形式 `(code,` 或字典键形式 `'code':`）。"""
+    if not block:
+        return False
+    code_lines = "\n".join(l.split("#")[0] for l in block.splitlines())
+    return bool(re.search(r"\(\s*['\"]?\d{6}['\"]?\s*,", code_lines)
+                or re.search(r"['\"]?\b\d{6}\b['\"]?\s*:", code_lines))
+
+
+def _codes_in_block(block: str) -> set:
+    """提取清单块内的 6 位代码集合（用于 E3 集合比对）。"""
+    if not block:
+        return set()
+    code_lines = "\n".join(l.split("#")[0] for l in block.splitlines())
+    return set(re.findall(r"(?<!\d)(\d{6})(?!\d)", code_lines))
 
 
 def _selftest():
@@ -184,6 +231,25 @@ def _selftest():
     cases.append(("尾行带]闭合可检出", bool(re.search(r"\(\s*['\"]?\d{6}['\"]?\s*,", b3)), True))
     b4 = _extract_stocks_block(unclosed)
     cases.append(("未闭合返回空不误报", b4 == "", True))
+    # 2026-12-18 新增：花括号字典块（W36 = { '600030': ... }）
+    hard_dict = "W36 = {\n    '600030': 'sh.600030',\n    '300470': 'sz.300470',\n}\n"
+    b5 = _extract_stocks_block(hard_dict)
+    cases.append(("花括号字典块可提取", bool(b5) and "300470" in b5, True))
+    cases.append(("花括号字典块硬编码可检出", _block_has_hardcoded_codes(b5), True))
+    derived_dict = "from analysis.fib_extension_scan import WATCHLIST\nW36 = {c: _prefix(c) for c in WATCHLIST}\n"
+    b6 = _extract_stocks_block(derived_dict)
+    cases.append(("派生字典块不误报", not _block_has_hardcoded_codes(b6), True))
+    # 集合相等检查（E3）：硬编码集合 != WATCHLIST 集合 => 违规
+    cases.append(("集合不等被判违规", _codes_in_block(hard_dict) - {"600030", "300470"} == {"600030", "300470"} - {"600030", "300470"}, True))
+    # 2026-12-18 新增（反向测试实证）：**多块**场景——文件内已有派生块 + 末尾追加硬编码块，
+    # 只看首个块会漏检（原实现 exit 0 假绿）。必须遍历所有块。
+    multi = ("from analysis.fib_extension_scan import WATCHLIST\n"
+             "W36 = {c: _prefix(c) for c in WATCHLIST}\n"
+             "W36 = {\n    '600030': 'sh.600030',\n    '300470': 'sz.300470',\n}\n")
+    mblocks = _extract_stocks_blocks(multi)
+    cases.append(("多块全量提取", len(mblocks) == 2, True))
+    cases.append(("多块中末尾硬编码块被检出", any(_block_has_hardcoded_codes(b) for b in mblocks), True))
+    cases.append(("多块中派生块不误报", sum(1 for b in mblocks if _block_has_hardcoded_codes(b)) == 1, True))
     ok = True
     for name, got, want in cases:
         mark = "✅" if got == want else "❌"
@@ -208,11 +274,13 @@ def check_consumer_scripts():
             continue
         with open(p, encoding="utf-8") as f:
             src = f.read()
-        block = _extract_stocks_block(src)
-        if block and re.search(r"\(\s*['\"]?\d{6}['\"]?\s*,", "\n".join(l.split("#")[0] for l in block.splitlines())):
+        blocks = _extract_stocks_blocks(src)
+        hard_blocks = [b for b in blocks if _block_has_hardcoded_codes(b)]
+        if hard_blocks:
             errs.append(
                 f"❌ [E] {rel} 清单仍含硬编码 6 位代码——违反 SSOT 规则，"
-                f"应改为 `from analysis.fib_extension_scan import WATCHLIST` 派生")
+                f"应改为 `from analysis.fib_extension_scan import WATCHLIST` 派生"
+                f"（命中 {len(hard_blocks)} 个块，源码行 {hard_blocks[0].splitlines()[0][:60] if hard_blocks else ''}）")
             continue
         # E2（2026-10-20 增）：派生证据——fib 直引 / 已派生模块转引 / 显式豁免注释，三选一
         evidence = (("from analysis.fib_extension_scan import WATCHLIST" in src)

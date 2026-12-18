@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """补齐 stock_data 目录中缺失的关注股日线 CSV（baostock 前复权）。
 
-背景：2026-09-27 关注池统一为35只，但 /Users/duguke/stock_data 缺10只
+背景：2026-09-27 关注池统一为35只，但基准池目录（analysis/data_paths.py → BASELINE_STOCK_DATA_DIR）缺10只
 （电网8股 + 中信特钢000708 + 金力永磁300748），导致 analyze_all_stocks.py
 只能分析 25/35。本脚本按现有 CSV 格式补齐。
 
@@ -28,7 +28,8 @@ from analysis.fib_extension_scan import WATCHLIST
 from analysis.service import get_trading_days
 from analysis import bs_session
 
-STOCK_DATA = os.getenv("STOCK_DATA", "/Users/duguke/stock_data")
+# 路径 SSOT（2026-12-18）：基准池目录不再硬编码
+from analysis.data_paths import BASELINE_STOCK_DATA_DIR as STOCK_DATA
 
 
 def _existing_codes() -> set:
@@ -64,6 +65,15 @@ def bs_code(sym: str) -> str:
 
 
 def main():
+    # 2026-12-18 族群修复：本脚本原先无参数解析，`--help` 被忽略 → 真跑 baostock
+    # 拉数并写生产 CSV。流水线/人工用 --help 探参数时会造成真实副作用。
+    # 最小侵入：--help 在任何副作用之前早返回（不动既有参数语义）。
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__ or "")
+        print("用法: python3 scripts/fill_missing_stock_csv.py")
+        print("  无参数运行 = 补齐 stock_data 目录中缺失的关注股日线 CSV（写生产文件）")
+        print("  --help    = 打印本说明后退出，不联网、不写盘")
+        return 0
     missing = _missing_map()
     if not missing:
         print(f"✅ stock_data 已覆盖全部 {len(WATCHLIST)} 只关注股，无需补齐")

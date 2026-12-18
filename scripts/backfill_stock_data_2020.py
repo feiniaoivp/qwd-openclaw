@@ -8,7 +8,7 @@
 - 禁止缓存空值：拉取失败/空结果不写盘，计入 fail
 - 同步更新 _meta/{sym}.json（last_sync_date/row_count/adjust/source/updated_at）
 
-注意：与 scripts/refresh_stock_data.py（/Users/duguke/stock_data 基准池 9 列格式）互不相干；
+注意：与 scripts/refresh_stock_data.py（基准池 9 列格式，路径见 analysis/data_paths.py）互不相干；
 本脚本只写工作区 data/stock_data（6 列格式，analyze_all_stocks / alpha 管线数据源）。
 """
 import os

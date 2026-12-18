@@ -299,6 +299,16 @@ def refresh_metrics(force: bool = False) -> int:
 
 
 def main():
+    # 2026-12-18 族群修复：本脚本原先无参数解析，`--help` 被忽略 → 真跑 baostock
+    # 拉数并写 chip 缓存。探参数造成真实副作用，必须在任何副作用之前早返回。
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print(__doc__ or "")
+        print("用法: python3 scripts/chip_distribution_study.py [--refresh [--force]]")
+        print("  无参数    = 用已有评估数据跑筹码分布研究（读缓存）")
+        print("  --refresh = 重新拉取 baostock 筹码指标（写缓存，会联网）")
+        print("  --force   = 与 --refresh 同用，忽略缓存有效期强制重拉")
+        print("  --help    = 打印本说明后退出，不联网、不写盘")
+        return 0
     if "--refresh" in sys.argv:
         return refresh_metrics(force="--force" in sys.argv)
     t0 = time.time()
@@ -318,7 +328,13 @@ def main():
     # 口径核对: baostock turn vs 基准池 CSV turnover（600036 同日对比）
     try:
         chk = fetch_chip_input("600036")
-        csv = pd.read_csv("/Users/duguke/stock_data/600036_招商银行.csv")
+        # 路径 SSOT（2026-12-18）：不再硬编码，走 analysis.data_paths 两湖查找
+        from analysis.data_paths import find_stock_csv
+        csv_path = find_stock_csv("600036")
+        if not csv_path:
+            log.warning("口径核对失败（继续）: 找不到 600036 的基准池 CSV")
+            raise FileNotFoundError("600036 基准池 CSV 不存在")
+        csv = pd.read_csv(csv_path)
         m = chk.merge(csv[["date", "turnover"]], on="date")
         # 同单位核对: baostock turn 与重建后 CSV turnover 同为百分数（ratio 应≈1）
         ratio = (m["turn"] / m["turnover"]).replace([np.inf, -np.inf], np.nan).dropna()

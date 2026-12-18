@@ -1890,3 +1890,25 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **本轮结论**: 真新增仅 **2 处**——`analysis/universe_weekly_refresh.py:83`（临时文件清理 `except: pass`）、`scripts/refresh_stock_data.py:189`（锁释放 `except: pass`）；另 3 处（`analysis/bs_session.py` 7、`scripts/sync_local_data_lake.py` 1、`scripts/model_perf_sentry.py` 1）为**存量不变**（行号漂移误判）。两处均已改为可见告警 → HIGH 从 **165 → 163**，守卫 exit 0。
 - **防治（通用规则）**: **棘轮守卫的首跑 exit 1 不等于「基线已更新」——基线可能已被守卫自己改写**。判定新增违规必须做「HEAD 版本逐文件 diff + 守卫自身判定函数」双证，禁止只看守卫输出或 git diff（基线常在 .gitignore 内）。新增静默 except 时**立刻改为可见告警**，别依赖基线豁免。
 - **Pattern-Key**: guard.ratchet-baseline-self-poison | **RC**: 1（首证）| **状态**: resolved（本轮 2 处修复 + 守卫 exit 0）
+
+## ERR-20261218-ScriptWithoutArgparseHelpTriggersProductionWrite（脚本无 argparse → `--help` 被忽略 → 真跑生产任务并改写生产数据）
+- **日期**: 2026-12-18（部署点①收尾时的意外副作用，族群根因）
+- **模式**: cli.help-ignored.side-effect-trigger（探参数即触发生产写盘）
+- **签名**: 对 `scripts/refresh_stock_data.py` 执行 `--help` 想看参数用法 → **参数被完全忽略** → 脚本真跑生产刷新并**真实改写了基准池 CSV**：16 只更新到 2026-12-18、37 只到 2026-12-17、900925 到 2026-07-17。探参数这个「零风险动作」实际执行了全量数据刷新。
+- **根因**: 脚本**没有任何 argparse**（`--help` 无处理分支 → 直接落回 `main()` 的生产路径）。凡「无参数解析 + 顶层有副作用」的脚本，`--help` = 生产执行。
+- **族群面（实测量化）**: 同批排查 5 个消费方脚本**全部同病**：`scripts/fill_missing_stock_csv.py`（写生产 CSV）、`scripts/chip_distribution_study.py`（写 chip 缓存）、`run_analysis.py`（写 output CSV）、`analyze_all_stocks.py`（重写 `analysis_summary_all.md`）、`analysis/market_breadth_scan.py`（联网 + 落盘）。全仓另有 30+ 个无 argparse 的 `analysis/*.py` / `scripts/*.py`（未逐个评估副作用面）。
+- **修复（5 个 + 1 个源头）**: ① `refresh_stock_data.py` 加 argparse（`main(argv=None)`，支持 `--help` / `--dry-run`），并把 `from analysis import bs_session` 下移到 dry-run 早返回**之后**（该模块在 `analysis/bs_session.py:227` 模块级安装 socket patch，import 即装属设计，但 help/dry-run 路径不应触发任何 baostock 副作用）；② 其余 5 个脚本采用**最小侵入早返回**（不动既有参数语义）：在任何副作用之前 `if "--help" in sys.argv or "-h" in sys.argv: print(...); return 0`。
+- **实证**: 6 个脚本 `--help` 全部 exit=0、耗时 0.1~1.3s（修复前同批冒烟 **1m55s 超时真跑**）；**1910 个生产文件指纹（两湖全部 CSV + `analysis_summary_all.md` + universe 日志）零变化**。
+- **防治（通用规则）**: **凡「顶层有副作用」的脚本，必须在副作用之前提供 `--help` 早返回**——`--help` / `-h` 是最容易被无意识触发的探参数动作，把它变成生产执行是隐蔽的数据损坏通道。批量改造时**优先读源码判定副作用面**（写文件 / 联网 / 改状态），再决定用 argparse（改调用契约）还是早返回（不动语义）。
+- **Pattern-Key**: cli.help-ignored.side-effect-trigger | **RC**: 1（首证，族群面 6 脚本）| **状态**: resolved（6 脚本修复 + 1910 文件零副作用实证 + `help_smoke_guard.py` 门禁接入流水线步骤 0e4）
+
+## ERR-20261218-NonAtomicCsvWriteLeavesTruncatedFile（非原子写盘 → 崩溃/中断留半截 CSV，静默数据损坏温床）
+- **日期**: 2026-12-18（部署点①收尾时发现）
+- **模式**: io.non-atomic-write.truncated-corrupt-output（非原子写生产文件）
+- **签名**: `scripts/refresh_stock_data.py` 两处写盘点直接 `df.to_csv(path)` 覆盖**生产基准池 CSV**（`/Users/duguke/stock_data/*.csv`）。写盘中途进程被杀（SIGTERM/超时/OOM）→ 目标文件**半截**，而下次读取方拿到的是「存在但行数异常少」的 CSV——**不像缺失那样报错**，而是静默进入下游计算。
+- **根因**: `pandas.DataFrame.to_csv(path)` 是「打开 → truncate → 逐行写」的非原子序列。**没有**「写临时文件 → fsync → `os.replace`」的原子替换步骤 → 中断点即损坏点。
+- **修复**: 新增 `_atomic_to_csv(df, path)`：同目录 `tempfile.mkstemp(prefix=".refresh_tmp_", suffix=".csv")` → `to_csv` → `flush` + `os.fsync` → `os.replace` 原子替换；`finally` 清理临时文件且**清理失败走 `log.warning`（不静默）**。两处写盘点（增量追加 line 216、全量重建 line 231）均切换。
+- **实证**: ① **4 项契约全通过**——正常写+回读、原子覆盖、无 `.refresh_tmp_` 残留、**写盘异常时目标文件保持旧版完整且临时文件被清理**；② 与原 `df.to_csv(index=True, index_label="")` **字节级等价**（含用生产文件 `000070_特发信息.csv`（359 行）比对）→ 不改变生产数据格式；③ 冒烟复验 `--help` exit=0 用时 0.8s、`--dry-run` exit=0 用时 0.9s（输出 `[dry-run] 关注池 37 只: 有 CSV 37 只 / 需补建 0 只`）、**54 个生产文件 mtime+size 指纹全部未变（零写盘）**。
+- **顺带修正的断言错误（自查发现）**: 测试里唯一「失败」是**我自己断言写错**——`index=True` 会写 `Unnamed: 0` 索引列，与原写法一致，**非 bug**。教训：契约测试的失败断言要先自问「是代码错还是断言错」。
+- **防治（通用规则）**: **写生产文件必须原子**（同目录临时文件 + fsync + `os.replace`），禁止直接 `df.to_csv(path)` 覆盖生产 CSV。写前还需做**行数防倒退检查**（`if old_n >= 30 and len(new) < old_n: 拒绝写盘`）——原子写只保证「要么旧版要么新版」，不保证新版不是空/残缺版。
+- **Pattern-Key**: io.non-atomic-write.truncated-corrupt-output | **RC**: 1（首证）| **状态**: resolved（原子写 + 4 项契约 + 字节级等价 + 零副作用实证）

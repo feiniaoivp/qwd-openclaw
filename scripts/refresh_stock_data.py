@@ -2,7 +2,7 @@
 """基准池 CSV 增量刷新器（数据债修复 2026-10-18）。
 
 背景:
-- /Users/duguke/stock_data/*.csv 是 alpha_beta_attr.py 等权基准池的数据源（54 只），
+- 基准池（analysis/data_paths.py → BASELINE_STOCK_DATA_DIR）是 alpha_beta_attr.py 等权基准池的数据源（54 只），
   由一次性脚本 fill_missing_stock_csv.py 创建（end_date 冻结在 2026-09-27），
   之后无任何刷新方 → 2026-10-18 实测 54/54 全部陈旧（最新 10-08，最旧 07-09）。
 - 本脚本提供增量刷新：已有 CSV 从最后日期+1 追加；SSOT 关注池缺票从 2025-06-30 全量补建。
@@ -18,6 +18,7 @@
 import os
 import sys
 import glob
+import argparse
 import logging
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
@@ -27,7 +28,8 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
 
 import pandas as pd
 
-STOCK_DATA = os.getenv("STOCK_DATA", "/Users/duguke/stock_data")
+# 路径 SSOT（2026-12-18）：基准池目录不再硬编码
+from analysis.data_paths import BASELINE_STOCK_DATA_DIR as STOCK_DATA
 FULL_START = "2025-06-30"
 OUT_COLS = ["date", "open", "high", "low", "close", "volume", "amount", "outstanding_share", "turnover"]
 BS_COLS = ["date", "open", "high", "low", "close", "volume", "amount", "turn", "tradestatus"]  # baostock 字段名是 turn，落盘时重命名为 turnover
@@ -45,6 +47,35 @@ def bs_code(sym: str) -> str:
     if sym.startswith(("4", "8")):
         return f"bj.{sym}"
     raise ValueError(f"无法推断交易所前缀: {sym}")
+
+
+def _atomic_to_csv(df, path: str) -> None:
+    """原子写 CSV（2026-12-18 新增）。
+
+    原因：原先直接 `df.to_csv(path)` → 进程中途被杀（SIGTERM/崩溃）会留下
+    **半截 CSV**（表头完整、尾部缺行），消费方读到的是一个"看起来正常"的
+    截断文件 → 静默数据损坏，且很难归因。
+
+    做法：同目录写临时文件 → flush + fsync → os.replace 原子替换。
+    os.replace 在同一文件系统上是原子的，读者只会看到旧版或新版，不会看到半截。
+    """
+    import tempfile
+    d = os.path.dirname(os.path.abspath(path)) or "."
+    os.makedirs(d, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".refresh_tmp_", suffix=".csv", dir=d)
+    try:
+        with os.fdopen(fd, "w", newline="", encoding="utf-8") as f:
+            df.to_csv(f, index=True, index_label="")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+        tmp = None
+    finally:
+        if tmp and os.path.exists(tmp):
+            try:
+                os.unlink(tmp)
+            except OSError as exc:
+                log.warning("⚠️ 临时文件清理失败 %s: %s", tmp, exc)
 
 
 def fetch_bs(bs, sym: str, start: str, end: str):
@@ -80,8 +111,31 @@ def to_out(df: pd.DataFrame) -> pd.DataFrame:
     return out[OUT_COLS]
 
 
-def main():
+def main(argv=None):
+    # 2026-12-18 新增 argparse：本脚本原先**无参数解析**，`--help` 会被忽略
+    # 而直接跑生产刷新（实测冒烟时误触发，真实改写了基准池 CSV）。
+    # 现提供 --help / --dry-run（只盘点不写盘）。
+    ap = argparse.ArgumentParser(
+        description="基准池 CSV 增量刷新器（路径 SSOT: analysis/data_paths.BASELINE_STOCK_DATA_DIR）")
+    ap.add_argument("--dry-run", action="store_true",
+                    help="只盘点待刷新的标的并打印，不写盘、不登录 baostock")
+    args = ap.parse_args(argv)
+
     from analysis.fib_extension_scan import WATCHLIST
+
+    if args.dry_run:
+        from analysis.data_paths import find_stock_csv
+        todo, skip = [], []
+        for sym in sorted(WATCHLIST):
+            p = find_stock_csv(sym)
+            (todo if p else skip).append((sym, p))
+        print(f"[dry-run] 关注池 {len(WATCHLIST)} 只: 有 CSV {len(todo)} 只 / 需补建 {len(skip)} 只")
+        for sym, p in skip:
+            print(f"  需补建 {sym}（两湖均无）")
+        return 0
+
+    # bs_session 仅在真正需要拉数时才 import：其模块级会安装 socket patch，
+    # --dry-run/--help 路径不应触发任何 baostock 相关副作用。
     from analysis import bs_session
 
     # 🔴 2026-12-18 修复（缺口 A，顺序修正）：**必须先抢锁再登录**。
@@ -162,7 +216,7 @@ def main():
                         continue
                     add = to_out(new)
                     merged = pd.concat([old[OUT_COLS], add], ignore_index=True)
-                    merged.to_csv(path, index=True, index_label="")
+                    _atomic_to_csv(merged, path)
                     log.info("✅ %s: +%d 行 (→%s)", os.path.basename(path), len(add), add["date"].iloc[-1])
                 else:
                     # 全量重建（缺票补建 / 旧格式迁移 / 桩文件自愈）
@@ -177,7 +231,7 @@ def main():
                         continue
                     import shutil
                     shutil.copy2(path, path + ".bak_refresh")
-                    to_out(new).to_csv(path, index=True, index_label="")
+                    _atomic_to_csv(to_out(new), path)
                     log.info("🆕 %s: %d 行 (%s，起 %s)", os.path.basename(path), len(new), "重建" if rebuild else "SSOT 补建", start)
                 ok += 1
             except Exception as e:

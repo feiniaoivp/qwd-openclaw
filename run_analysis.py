@@ -16,38 +16,23 @@ except ImportError as e:
     print(f"错误: 无法导入 multi_dimension_strategy: {e}")
     sys.exit(1)
 
-# Stock list: (code, name)
-stocks = [
-    ("600584", "长电科技"),
-    ("688981", "中芯国际"),
-    ("600160", "巨化股份"),
-    ("300285", "国瓷材料"),
-    ("000987", "越秀资本"),
-    ("601066", "中信建投"),
-    ("600030", "中信证券"),
-    ("601995", "中金公司"),
-    ("002335", "科华数据"),
-    ("002466", "天齐锂业"),
-    ("300014", "亿纬锂能"),
-    ("300827", "上能电气"),
-    ("600570", "恒生电子"),
-    ("601865", "福莱特"),
-    ("603308", "应流股份"),
-    ("300748", "金力永磁"),
-    ("601061", "中信金属"),
-    ("601100", "恒立液压"),
-    ("300124", "汇川技术"),
-    ("600036", "招商银行"),
-    ("000157", "中联重科"),
-    ("600660", "福耀玻璃"),
-    ("000708", "中信特钢"),
-    ("002413", "雷科防务"),
-    ("300719", "安达维尔"),
-    ("600346", "恒力石化")
-]
+# Stock list: (code, name) —— SSOT 派生（2026-12-18）
+# 唯一事实来源 = analysis/fib_extension_scan.py 的 WATCHLIST。
+# 禁止内嵌硬编码股票列表（原内嵌 26 只，含池外票 300827/601865，且漏 11 只池内票）。
+from analysis.fib_extension_scan import WATCHLIST
+stocks = [(code, name) for code, name in WATCHLIST.items()]
 
 # Ensure output directory exists
 output_dir = "/Users/duguke/.openclaw/workspace"
+
+# 2026-12-18 族群修复：本脚本原先无参数解析，`--help` 被忽略 → 真跑 akshare
+# 拉数并写 output CSV。探参数造成真实副作用，必须在任何副作用之前早返回。
+if "--help" in sys.argv or "-h" in sys.argv:
+    print("用法: python3 run_analysis.py")
+    print("  无参数 = 对内嵌股票列表跑多维度策略分析（写 output CSV，会联网）")
+    print("  --help = 打印本说明后退出，不联网、不写盘")
+    sys.exit(0)
+
 os.makedirs(output_dir, exist_ok=True)
 
 success_count = 0
@@ -57,7 +42,13 @@ for code, name in stocks:
     print(f"\n=== 处理股票: {code} {name} ===")
     try:
         # 1. 读取已下载的CSV数据
-        input_path = f"/Users/duguke/stock_data/{code}_{name}.csv"
+        # 路径 SSOT（2026-12-18）：不再硬编码，走 analysis.data_paths 两湖查找
+        from analysis.data_paths import find_stock_csv
+        input_path = find_stock_csv(code)
+        if not input_path:
+            print(f"  ✗ 找不到 {code} 的CSV数据")
+            fail_count += 1
+            continue
         
         # 读取CSV文件，第一列是空的（索引列），我们将其作为索引读取
         df = pd.read_csv(input_path, index_col=0)

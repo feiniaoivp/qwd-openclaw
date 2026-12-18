@@ -72,14 +72,15 @@ def analyze_stock_from_source(code, name, source_dir, realtime_prices):
     """
     csv_path = os.path.join(source_dir, f"{code}_{name}.csv")
     alternate_path = os.path.join(source_dir, f"{code}_{name}.csv")
-    
+
     # 尝试从stock_data目录读取
     if not os.path.exists(csv_path):
-        csv_path = f"/Users/duguke/stock_data/{code}_{name}.csv"
-    
-    if not os.path.exists(csv_path):
-        print(f"  找不到 {name}({code}) 的CSV数据")
-        return None
+        # 路径 SSOT（2026-12-18）：两湖查找（基准池 → 全市场湖）
+        from analysis.data_paths import find_stock_csv
+        csv_path = find_stock_csv(code)
+        if not csv_path:
+            print(f"  找不到 {name}({code}) 的CSV数据")
+            return None
     
     try:
         df = pd.read_csv(csv_path, index_col=0)
@@ -152,59 +153,24 @@ def analyze_stock_from_source(code, name, source_dir, realtime_prices):
 
 
 def main():
+    # 2026-12-18 族群修复：本脚本原先无参数解析，`--help` 被忽略 → 真跑 akshare
+    # 拉数并重写 analysis_summary_all.md。探参数造成真实副作用，必须早返回。
+    if "--help" in sys.argv or "-h" in sys.argv:
+        print("用法: python3 analyze_all_stocks.py")
+        print("  无参数 = 对内嵌股票列表跑全量分析（重写 analysis_summary_all.md，会联网）")
+        print("  --help = 打印本说明后退出，不联网、不写盘")
+        return 0
     workspace = "/Users/duguke/.openclaw/workspace"
-    source_dir = "/Users/duguke/stock_data"
+    # 路径 SSOT（2026-12-18）：基准池目录不再硬编码
+    from analysis.data_paths import BASELINE_STOCK_DATA_DIR
+    source_dir = BASELINE_STOCK_DATA_DIR
     
-    # 自选股列表（code以0开头补全到6位方便akShare查询）
-    # 2026-09-27 口径统一为 35 只（27只核心 + 8只电力出海/电网装备）
-    stocks = [
-        # ── 证券/金融 ──
-        ("600030", "600030", "中信证券"),
-        ("601066", "601066", "中信建投"),
-        ("600036", "600036", "招商银行"),
-        ("601995", "601995", "中金公司"),
-        ("000987", "000987", "越秀资本"),
-        # ── 半导体/TMT ──
-        ("600584", "600584", "长电科技"),
-        ("688981", "688981", "中芯国际"),
-        ("002156", "002156", "通富微电"),
-        ("002413", "002413", "雷科防务"),
-        # ── 新能源/储能 ──
-        ("300014", "300014", "亿纬锂能"),
-        ("002466", "002466", "天齐锂业"),
-        # ── 高端制造/材料 ──
-        ("300285", "300285", "国瓷材料"),
-        ("603308", "603308", "应流股份"),
-        ("300124", "300124", "汇川技术"),
-        ("601100", "601100", "恒立液压"),
-        ("002318", "002318", "久立特材"),
-        ("300719", "300719", "安达维尔"),
-        ("002335", "002335", "科华数据"),
-        ("300748", "300748", "金力永磁"),
-        # ── 化工 ──
-        ("600160", "600160", "巨化股份"),
-        ("600346", "600346", "恒力石化"),
-        # ── 钢铁/特钢 ──
-        ("000708", "000708", "中信特钢"),
-        # ── 消费/其他 ──
-        ("600660", "600660", "福耀玻璃"),
-        ("600570", "600570", "恒生电子"),
-        ("605566", "605566", "福莱蒽特"),
-        ("000157", "000157", "中联重科"),
-        ("601061", "601061", "中信金属"),
-        # ── 电力出海/电网装备（2026-09-27 纳入操作池）──
-        ("600089", "600089", "特变电工"),
-        ("600406", "600406", "国电南瑞"),
-        ("000400", "000400", "许继电气"),
-        ("601179", "601179", "中国西电"),
-        ("600312", "600312", "平高电气"),
-        ("002028", "002028", "思源电气"),
-        ("002270", "002270", "华明装备"),
-        ("002130", "002130", "沃尔核材"),
-        # ── 医药/生物 ──
-        ("300199", "300199", "翰宇药业"),
-        ("300470", "300470", "中密控股"),
-    ]
+    # 自选股列表：SSOT 派生（2026-12-18）
+    # 唯一事实来源 = analysis/fib_extension_scan.py 的 WATCHLIST（当前 37 只）。
+    # 禁止在此内嵌硬编码股票列表（会随关注池变更静默过时）。
+    from analysis.fib_extension_scan import WATCHLIST
+    stocks = [(code, code, name) for code, name in WATCHLIST.items()]
+    print(f"关注池 SSOT 派生：{len(stocks)} 只")
     
     # 第一步：拉实时行情
     print("正在获取实时行情（新浪接口）...")
