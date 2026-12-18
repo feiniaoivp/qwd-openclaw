@@ -739,13 +739,22 @@ def _apply_tier_filter(signal: Dict, pos: Dict, tier: str) -> Dict:
                 signal["tier1_passthrough"] = "force_stop"
                 _fs_note("tier1")
             elif not is_allowed:
-                # [2026-12-07 策略级卖出策略]：tier1 择时卖出拦截净效应按策略分化
-                # （guard_effectiveness_2026-12-07 逐案审计：ema_obv T+3 净避损 -0.059，
-                #  kdj_cci +0.44 / bull_trend +0.28 净成本）→ 拦截策略可按 strategy 配置：
+                # [2026-12-19 口径对齐] tier1 择时卖出拦截的效果审计改用 v2 绝对口径。
+                # 旧口径（guard_effectiveness_2026-12-07 相对口径 T+1/3/5 涨跌）结论已作废：
+                #   - 旧证据基于全市场 1854 只池（关注池仅占 2.0%）、未去重（165 案含 16 组重复）、
+                #     无置信区间、标的集中（bull_trend 12 案全是 300014 一只票）→ per-symbol 混淆误判。
+                # v2 口径（scripts/guard_effectiveness_audit.py，绝对口径=拦截是否改变最终盈亏，
+                #   池基准=关注池 SSOT，按 (date,symbol,strategy,guard) 去重 + Wilson 95% CI + 标的数门槛）：
+                #   - ema_obv  n=89/6票 拦对率 34% CI[25,44] 绝对中位 -1.84% → ❌ 拦截有害（唯一达到结论门槛）
+                #   - kdj_cci  n=16/2票 拦对率 81% CI[57,93] → 标的数不足，观察期（且已 advise）
+                #   - 其余策略样本/标的数不足，未下结论。
+                # 拦截策略按 strategy 配置：
                 #   block   = 现状（改持有，留痕 suppressed_by=tier1）
                 #   advise  = 放行卖出，但留痕 tier1_advise + 原 reason 前缀 ⚠
                 #   passthrough = 静默放行（不推荐，仅观察对照用）
                 # SSOT: data/tier1_sell_policy.json（缺文件回落 default=block）。
+                # 变更 policy 后由 scripts/tier_policy_tracker.py 持续追踪（预注册门槛，
+                #   不受审计口径变更影响：用实际成交 PnL 中位，不用相对/绝对口径）。
                 _policy = _load_tier1_sell_policy().get(signal.get("strategy") or "", None) \
                     or _load_tier1_sell_policy().get("default", "block")
                 if _policy == "advise":

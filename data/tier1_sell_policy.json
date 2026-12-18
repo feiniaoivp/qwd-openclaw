@@ -1,5 +1,5 @@
 {
-  "_comment": "tier1 择时卖出策略级策略表 | 证据: guard_effectiveness strat_summary (T+1/3/5): kdj_cci net +0.12/+0.54/+0.71 → advise; bull_trend +0.005/-0.07/-0.23 → block; ema_obv -0.02/-0.06/+0.14 → block; macd +0.08/-0.10/-0.05 → block | 值: block=拦(现状) advise=放行+留痕 passthrough=静默放行 | 2026-12-07 初版曾误设 bull_trend=advise（per-symbol 混淆通富微电），分层复核后改回 block",
+  "_comment": "tier1 择时卖出策略级策略表 | 值: block=拦(现状) advise=放行+留痕 passthrough=静默放行 | [2026-12-19 口径对齐] 证据改用 scripts/guard_effectiveness_audit.py v2 绝对口径（拦截是否改变最终盈亏；池基准=关注池 SSOT；按 (date,symbol,strategy,guard) 去重 + Wilson 95% CI + 标的数门槛）：ema_obv n=89/6票 拦对率 34% CI[25,44] 绝对中位 -1.84% → 拦截有害（唯一达到结论门槛，待拍板是否改 advise）；kdj_cci n=16/2票 拦对率 81% CI[57,93] → 标的数不足，观察期（维持 advise）；其余策略样本不足，未下结论 | 旧口径（2026-12-07 相对口径 T+1/3/5 涨跌，基于全市场 1854 只池、未去重、无置信区间、per-symbol 混淆）结论已作废；2026-12-07 曾误设 bull_trend=advise、12-19 复核其 12 案全是 300014 一只票，确认属 per-symbol 误判",
   "kdj_cci": "advise",
   "default": "block"
 }
