@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-19 06:30:38
+更新时间: 2026-12-19 07:30:39
 追踪日期: 2026-12-19
 
 ## 📊 openclaw-2026-12-19.log
