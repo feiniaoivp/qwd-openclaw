@@ -23,19 +23,16 @@ MEMORY_DIR = os.path.join(WORKSPACE, "memory")
 TICKETS_JSON = os.path.join(WORKSPACE, "data", "failure_cases", "structural_fix_tickets.json")
 TICKETS_MD = os.path.join(WORKSPACE, "analysis", "audit", "structural_fix_tickets.md")
 SELFT_TEST_CASES = [
-    # (rc_signature, affected_tasks, expected_trigger)
-    # These are the ACTUAL entries in ERRORS.md with explicit Pattern-Key + Recurrence-Count >= 3
-    ("ops.silent-orchestrator-misjudged-as-hang", ["weekly_full_pipeline.py", "premarket_pipeline.py"], True),
-    ("err.dist-io-no-timeout", ["RiskGuard.refresh", "cluster_window_ab", "backtest_strategies", "bs_session"], True),
-    ("exec.timeout-orphan-child.cron-longrunning", ["quant_push.py", "backtest_strategies.py", "ppo-cci-rescan"], True),
-    ("data.none-valued-key-attr-crash", ["close_scan", "auction_signal_push", "daily_push"], True),
-    ("llm.final-response-failure.loses-context-only-work", ["heartbeat_state", "KB子代理", "Obsidian归纳"], True),
-    ("plan.duplicate-detector-creation", ["pre_response_guard", "is_trading_day", "data_freshness_guard"], True),
-    # These have RC < 3 in actual entries (mentioned as family keys only in maintenance notes)
-    ("cron.silent-noop-fake-ok", ["weekly_full_pipeline.py", "quant_push.py"], False),
-    ("cron.mcp-add-delivery-override", ["cron edit --command", "cron add delivery:none"], False),
-    ("fake_signature", ["fake_task.py"], False),  # RC<3 不触发
-    ("fake_signature2", ["fake_task1.py", "fake_task2.py"], False),  # RC=2 不触发
+    # (用例名, stat, expected_trigger)
+    # 2026-12-18：改为**合成数据**确定性单测，不依赖 ERRORS.md 实时内容。
+    # 原版把「ERRORS.md 里有 RC>=3 条目」当期望 → 随防线落地漂移，且掩盖钝化期判据。
+    # 覆盖三条判据：RC 阈值 / tasks 阈值 / 钝化期。
+    ("RC=5+tasks=9+今天复发", {'count': 5, 'tasks': {'a', 'b', 'c'}, 'dates': ['TODAY']}, True),
+    ("RC=3+tasks=2+今天复发", {'count': 3, 'tasks': {'a', 'b'}, 'dates': ['TODAY']}, True),
+    ("RC=2+tasks=9+今天复发", {'count': 2, 'tasks': {'a', 'b', 'c'}, 'dates': ['TODAY']}, False),
+    ("RC=5+tasks=1+今天复发", {'count': 5, 'tasks': {'a'}, 'dates': ['TODAY']}, False),
+    ("RC=5+tasks=9+旧复发(超钝化期)", {'count': 5, 'tasks': {'a', 'b', 'c'}, 'dates': ['OLD']}, False),
+    ("无日期", {'count': 5, 'tasks': {'a', 'b', 'c'}, 'dates': []}, False),
 ]
 
 # RC 签名正则：从 ERRORS.md 条目正文提取 Pattern-Key
@@ -44,6 +41,26 @@ RC_PATTERN = re.compile(r'(?:\*\*Pattern-Key\*\*|Pattern-Key):\s*([A-Za-z0-9_.-]
 
 # Recurrence-Count 正则（匹配 - Recurrence-Count: 和 **Recurrence-Count**: 两种格式）
 RC_COUNT_PATTERN = re.compile(r'(?:-\s*|\*\*)Recurrence-Count(?:\*\*)?:\s*(\d+)')
+
+# 🔴 2026-12-18：钝化期判据（周流水线永久红项根因修复）
+# 缺陷：原判据只按「90 天窗口 RC 累计 >= 3」触发，把 ERRORS.md 里**历史累积**的
+#      Recurrence-Count 当作「当前仍在复发」。防线落地后早已不再复发，但仍永久报警；
+#      且工单一旦 CLOSED，下次跑会被重新开新单 → 每周报同一个假失败。
+# 修正：引入「最近一次复发时间」—— last_seen 距今 > DORMANT_DAYS 视为已修复/已钝化，
+#      既不触发也不重开。selftest 用同一判据复算，保持单一事实来源。
+DORMANT_DAYS = 30
+
+# 触发判据（单一事实来源，主逻辑与 selftest 共用）
+def is_triggered(sig: str, stat: dict, today: datetime | None = None) -> bool:
+    """RC>=3 AND tasks>=2 AND 最近复发距今 <= DORMANT_DAYS。"""
+    if stat['count'] < 3 or len(stat['tasks']) < 2:
+        return False
+    dates = stat.get('dates') or []
+    if not dates:
+        return False
+    today = today or datetime.now()
+    last_seen = datetime.strptime(max(dates), '%Y-%m-%d')
+    return (today - last_seen).days <= DORMANT_DAYS
 
 # 任务/脚本名提取：从条目正文中找脚本/任务/文件关键词后的标识符
 TASK_PATTERNS = [
@@ -242,26 +259,41 @@ def run_audit(selftest: bool = False) -> int:
             if key in sig:
                 sig_stats[sig]['tasks'].update(tasks)
 
-    # 4. 识别触发条件
+    # 4. 识别触发条件（RC>=3 AND tasks>=2 AND 最近复发未超过钝化期）
     triggered = []
+    dormant = []
     for sig, stat in sig_stats.items():
-        if stat['count'] >= 3 and len(stat['tasks']) >= 2:
+        if is_triggered(sig, stat):
             triggered.append({
                 'rc_signature': sig,
                 'rc_count': stat['count'],
                 'affected_tasks': sorted(stat['tasks']),
                 'dates': sorted(set(stat['dates']))
             })
+        elif stat['count'] >= 3 and len(stat['tasks']) >= 2:
+            # RC 达标但最近一次复发已超钝化期 → 视为已修复/已钝化，不再开票
+            last_seen = max(stat['dates'])
+            dormant.append({'rc_signature': sig, 'rc_count': stat['count'],
+                            'last_seen': last_seen,
+                            'dormant_days': (datetime.now() - datetime.strptime(last_seen, '%Y-%m-%d')).days})
 
     # 5. 加载现有工单
     tickets = load_existing_tickets(TICKETS_JSON)
+    # 抑制集：任何**已有工单**（含 CLOSED）的签名都不再重开新单
+    # 2026-12-18：原逻辑只看 OPEN/IN_PROGRESS → 关掉的工单下次跑会被重开，永久假失败。
+    existing_any = {t.get('rc_signature') for t in tickets if t.get('rc_signature')}
     existing_open = {t.get('rc_signature') for t in tickets
                      if t.get('rc_signature') and t.get('status') in ('OPEN', 'IN_PROGRESS')}
 
     # 6. 生成新工单
     today = datetime.now().strftime('%Y-%m-%d')
     for trig in triggered:
-        if trig['rc_signature'] in existing_open:
+        if trig['rc_signature'] in existing_any:
+            # 已有工单（含 CLOSED）→ 不重开；OPEN 的仍保留在待办列表
+            if trig['rc_signature'] in existing_open:
+                print(f"ℹ️ 已有 OPEN 工单，沿用: {trig['rc_signature']}")
+            else:
+                print(f"ℹ️ 已有 CLOSED 工单，不重开: {trig['rc_signature']}")
             continue
         ticket_id = generate_ticket_id(trig['rc_signature'], today)
         ticket = {
@@ -312,18 +344,33 @@ def run_audit(selftest: bool = False) -> int:
     for t in tickets:
         if t.get('status') in ('OPEN', 'IN_PROGRESS'):
             print(f"  - {t['ticket_id']} [{t['status']}] {t.get('rc_signature') or t.get('pattern_class')}")
+    if dormant:
+        print(f"\n已钝化（RC 达标但最近复发超 {DORMANT_DAYS} 天，不开票）: {len(dormant)}")
+        for d in dormant:
+            print(f"  - {d['rc_signature']} | RC={d['rc_count']} | last_seen={d['last_seen']} | 距今 {d['dormant_days']} 天")
 
     if selftest:
-        # 自测：验证已知 RC≥3 模式均被识别
+        # 自测：合成数据 + 合成日期，覆盖 RC/tasks/钝化期三条判据
         print("\n=== SELFTEST ===")
         all_pass = True
-        for sig, tasks, should_trigger in SELFT_TEST_CASES:
-            stat = sig_stats.get(sig, {'count': 0, 'tasks': set()})
-            triggered = stat['count'] >= 3 and len(stat['tasks']) >= 2
+        today = datetime.now()
+        st_cases = {
+            'TODAY': today.strftime('%Y-%m-%d'),
+            'OLD': (today - timedelta(days=DORMANT_DAYS + 5)).strftime('%Y-%m-%d'),
+        }
+        for name, stat_tpl, should_trigger in SELFT_TEST_CASES:
+            stat = {
+                'count': stat_tpl['count'],
+                'tasks': set(stat_tpl['tasks']),
+                'dates': [st_cases[d] for d in stat_tpl['dates']],
+            }
+            triggered = is_triggered(name, stat, today=today)
             status = "✅" if triggered == should_trigger else "❌"
             if triggered != should_trigger:
                 all_pass = False
-            print(f"  {status} {sig}: count={stat['count']}, tasks={len(stat['tasks'])}, trigger={triggered} (expect={should_trigger})")
+            print(f"  {status} {name}: count={stat['count']}, tasks={len(stat['tasks'])}, "
+                  f"last={max(stat['dates']) if stat['dates'] else '-'}, "
+                  f"trigger={triggered} (expect={should_trigger})")
         return 0 if all_pass else 1
 
     return 1 if open_count > 0 else 0

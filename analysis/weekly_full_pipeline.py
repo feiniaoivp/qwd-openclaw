@@ -408,6 +408,20 @@ def main():
         print("⚠️ cron 外层超时预算 < 内层最坏路径（见上方），scheduler 会 SIGTERM 掐断内层任务"
               "（不阻断流水线）...")
 
+    # 步骤 0e7: 台账重复落盘门禁（2026-12-19 新增）
+    # 背景：EA 侧 13 张 OPEN 工单里 6 张属误开票 —— 根因是台账幂等 key 含 timestamp，
+    # 同日同一批信号被多轮 cron 各自追加一遍（实测 247 条目仅 165 唯一组合，最高重复 5 次）
+    # → RC 被放大 3~5 倍 → 本应 RC<3 的签名被误判为 RC≥3 而自动开票。
+    # 修复：写入侧幂等 key 改语义键（不含 timestamp）+ 聚合侧 RC 去重
+    #       （analysis/error_attribution.py::case_semantic_key 为 SSOT）。
+    # 本门禁盯「基线外新增重复」，防修复被回退（与 0e2 台账量门禁职责不重叠：
+    # 0e2 查有没有长新数据，本门禁查有没有重复落盘）。
+    print("\n🚦 步骤 0e7/9: 台账重复落盘门禁 (ledger_dedup_guard.py)")
+    r = run_script("../scripts/ledger_dedup_guard.py", timeout=60)
+    results["ledger_dedup"] = r
+    if not r["success"]:
+        print("⚠️ 台账出现基线外重复落盘 → RC 计数可能被污染（不阻断流水线）...")
+
     # 步骤 0f: 静默异常吞噬门禁（2026-09-28 新增，AST 静态秒级，棘轮模式）
     # 背景：cron_health_check.py 的 `except Exception` 只走 log.debug，
     # 把 gateway HTTP API 404 静默吞掉 10 天，监控全盲还报"正常"。
