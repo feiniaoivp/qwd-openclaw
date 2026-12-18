@@ -29,6 +29,7 @@
 ----
   python3 scripts/commit_intent_guard.py             # 实跑（exit 1 = 有新增违规）
   python3 scripts/commit_intent_guard.py --selftest  # 对抗性自测
+  python3 scripts/commit_intent_guard.py --baseline  # 固化当前存量违规为基线（慎用）
 """
 import json
 import os
@@ -302,9 +303,57 @@ def selftest():
     return 0 if failed == 0 else 1
 
 
+def _selftest_rebaseline():
+    """rebaseline() 自测：写入 → 读取 → 新增违规仍被识别（不写生产基线）。"""
+    import shutil
+    import tempfile
+    tmpdir = tempfile.mkdtemp(prefix="cig_baseline_")
+    orig_baseline = BASELINE
+    try:
+        globals()["BASELINE"] = os.path.join(tmpdir, "baseline.json")
+        fake_findings = {
+            "H1_path_commit": [{"file": "scripts/x.sh", "line_no": 7,
+                                "line": "git commit -- a.py", "snippet": "x"}],
+            "H3_add_all": [{"file": "scripts/y.sh", "line_no": 9,
+                            "line": "git add -A", "snippet": "y"}],
+        }
+        saved_scan = globals()["scan"]
+        globals()["scan"] = lambda: fake_findings
+        try:
+            rc = rebaseline()
+        finally:
+            globals()["scan"] = saved_scan
+        ok = (rc == 0)
+        bl = load_baseline()
+        ok = ok and set(bl.get("violations", {})) == {"H1_path_commit", "H3_add_all"}
+        ok = ok and len(bl["violations"]["H1_path_commit"]) == 1
+        # 基线键 = file:line_no:line
+        ok = ok and bl["violations"]["H1_path_commit"][0] == "scripts/x.sh:7:git commit -- a.py"
+        # 固化后：同键违规不再算「新增」
+        _f, new_v, _s, _b = check(findings=fake_findings)
+        ok = ok and len(new_v) == 0
+        # 新增违规（不同键）仍必须报红
+        changed = {"H1_path_commit": fake_findings["H1_path_commit"] + [
+            {"file": "scripts/z.sh", "line_no": 3,
+             "line": "git commit -- b.py", "snippet": "z"}]}
+        _f, new_v2, _s, _b = check(findings=changed)
+        ok = ok and len(new_v2) == 1
+        print(f"{'✅' if ok else '❌'} rebaseline 自测: {'通过' if ok else '失败'}")
+        return 0 if ok else 1
+    finally:
+        globals()["BASELINE"] = orig_baseline
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
 def main():
     if "--selftest" in sys.argv:
-        return selftest()
+        rc = selftest()
+        if rc != 0:
+            return rc
+        return _selftest_rebaseline()
+
+    if "--baseline" in sys.argv:
+        return rebaseline()
 
     findings, new_violations, stale, baseline = check()
 
@@ -347,6 +396,37 @@ def main():
 def _now():
     from datetime import datetime
     return datetime.now().isoformat(timespec="seconds")
+
+
+def rebaseline():
+    """把当前全部违规固化为基线（存量债务不再阻断，新增仍会 fail）。
+
+    对齐兄弟门禁惯例（sensitive_file_tripwire --baseline /
+    backup_guard --update-baseline）：人工核对当前违规确属历史存量、
+    确认无需立即整改时，用本入口固化，避免开发者在无正规路径时手改基线 JSON。
+
+    注意：基线只记「键 = file:line_no:line」，代码一旦改动（行号/内容变化）
+    旧键即失效 → 同一违规会被重新报红。这是刻意的（变更需重新人工核对）。
+    """
+    findings = scan()
+    baseline = {
+        "violations": {vid: [_key(it) for it in items]
+                       for vid, items in findings.items() if items},
+        "created_at": _now(),
+        "updated_at": _now(),
+        "note": "rebaseline via --baseline（人工核对存量后固化）",
+    }
+    total = sum(len(v) for v in baseline["violations"].values())
+    save_baseline(baseline)
+    print("🚦 提交集意图门禁 · 基线固化")
+    for vid, keys in sorted(baseline["violations"].items()):
+        print(f"  - {vid}: {len(keys)} 处")
+    if total == 0:
+        print("✅ 当前无存量违规，已写入空基线")
+    else:
+        print(f"✅ 已固化 {total} 处存量违规为基线（新增违规仍会 fail）")
+    print(f"   基线文件: {BASELINE}")
+    return 0
 
 
 if __name__ == "__main__":
