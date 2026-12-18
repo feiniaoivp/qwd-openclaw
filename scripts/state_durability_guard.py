@@ -39,6 +39,14 @@ import os
 import sys
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 沙箱写点识别：共用 analysis.safe_write 的 SSOT 实现（2026-12-18）
+# 一次性 tempfile 沙箱写入无需 .bak 备份（与 backup_guard 同口径）。
+from analysis.safe_write import is_sandbox_path as _is_sandbox_path  # noqa: E402
+from analysis.safe_write import sandbox_paths_in_tree as _sandbox_roots  # noqa: E402
 
 
 def _is_named_write_open(node):
@@ -49,6 +57,12 @@ def _is_named_write_open(node):
         return False
     first = node.args[0]
     looks_path = isinstance(first, (ast.Name, ast.Attribute, ast.Subscript, ast.JoinedStr, ast.Call))
+    if isinstance(first, ast.Constant) and isinstance(first.value, str):
+        # 2026-12-18 修正：常量字符串路径也是具名路径（open('/prod/state.json', 'w')）。
+        # 旧实现把 Constant 排除在白名单外 → 两参常量路径写点整类不被识别
+        # → 同一函数内「写生产文件后读回同一文件」的高危模式可整类逃逸。
+        # 仅排除显式的伪路径占位（'<' 开头，如 '<stdout>'）。
+        looks_path = True
     if isinstance(first, ast.Constant) and isinstance(first.value, str) and first.value.startswith("<"):
         return False
     modes = list(node.args[1:]) + [k.value for k in node.keywords if k.arg == "mode"]
@@ -67,6 +81,77 @@ def _call_name(node):
     return ""
 
 
+def _flock_lock_write_targets(fn):
+    """找出「文件锁」形态的 open(...,'w')：打开结果被传给 fcntl.flock。
+
+    背景（2026-12-18）：analysis/bs_session.py 的 baostock 批量拉取锁是
+    flock 锁文件，文件内容仅为 pid、每次持锁都被截断重写 → **备份语义不适用**
+    （备份会为每次抢锁积累一个 .bak 垃圾文件，且锁文件损坏不影响正确性）。
+    这种形态不计入 W1「重写型无 .bak 备份」告警。
+
+    识别方式为 AST 数据流（不是文件名匹配、不是塞关键字）：
+        f = open(LOCK_PATH, 'w')
+        fcntl.flock(f, ...)      # 或 _fcntl.flock(f, ...)
+    → 返回 {该 open 的行号集合}
+    """
+    locked_lines = set()
+    # 收集被 flock 使用的变量名
+    flock_vars = set()
+    for node in ast.walk(fn):
+        if not isinstance(node, ast.Call):
+            continue
+        fn_name = _call_name(node)
+        if fn_name != "flock":
+            continue
+        for arg in node.args[:1]:
+            if isinstance(arg, ast.Name):
+                flock_vars.add(arg.id)
+    if not flock_vars:
+        return locked_lines
+    # 找出 open 结果赋值给这些变量的写点
+    for node in ast.walk(fn):
+        if not isinstance(node, ast.Assign):
+            continue
+        if not isinstance(node.value, ast.Call):
+            continue
+        if not _is_named_write_open(node.value):
+            continue
+        for t in node.targets:
+            if isinstance(t, ast.Name) and t.id in flock_vars:
+                locked_lines.add(node.value.lineno)
+    return locked_lines
+
+
+def _atomic_replace_targets(fn, varmap):
+    """找出「先写临时文件、随后 os.replace 到目标」的原子写形态。
+
+    返回：set of 临时路径指纹（写入这些路径的写点不算「直接重写目标」）。
+
+    识别（AST 数据流，非文本匹配）：
+      tmp = path + '.tmp'          # 临时变量赋值为目标 + 后缀
+      with open(tmp, 'w') as f: ... # 写临时文件
+      os.replace(tmp, path)        # 原子替换到目标
+
+    这种形态是**最佳实践**（崩溃不留半截文件，旧数据在 replace 前一直有效），
+    因此不计入 W1「重写型无 .bak 备份」告警——否则 local_store.py / cache.py
+    这类已用 tmp+os.replace 的文件会被误报。
+
+    ⚠️ varmap 必须用**函数内**作用域：全树 varmap 会被同名变量跨函数污染
+    （local_store.py 的 _save_meta 与 _save_daily 都用 tmp_path，
+     全树取后者 → 前者的临时路径指纹丢失 → 误报）。
+    """
+    tmp_shapes = set()
+    for node in ast.walk(fn):
+        if not (isinstance(node, ast.Call) and _call_name(node) == "replace"):
+            continue
+        if len(node.args) < 2:
+            continue
+        src_shape = _resolve_shape(node.args[0], varmap)
+        if src_shape is not None:
+            tmp_shapes.add(src_shape)
+    return tmp_shapes
+
+
 # ---------------- 路径指纹（2026-10-22 第五轮） ----------------
 
 def _resolve_shape(expr, varmap, depth=0):
@@ -82,12 +167,21 @@ def _resolve_shape(expr, varmap, depth=0):
             return _resolve_shape(varmap[expr.id], varmap, depth + 1)
         return ("name", expr.id)
     if isinstance(expr, ast.Attribute):
-        return ("attr", _resolve_shape(expr.value, varmap, depth + 1))
+        # 2026-12-18 修正：属性名必须保留。旧实现返回 ("attr", <owner>)，
+        # 随后 _unwrap 剥掉 attr → pc.STATE_FILE 与 pc.TRADES_FILE 双双退化成
+        # ("name","pc") → 被判成「同一目标」→ force_stop_shadow_drill.py 假阳性。
+        # 正确指纹：("attr", <owner>, <attrname>)。
+        return ("attr", _resolve_shape(expr.value, varmap, depth + 1), expr.attr)
     if isinstance(expr, ast.Subscript):
         return ("sub", _resolve_shape(expr.value, varmap, depth + 1))
     if isinstance(expr, ast.JoinedStr):
         parts = [v.value for v in expr.values if isinstance(v, ast.Constant) and isinstance(v.value, str)]
         return ("fstr", parts[0] if parts else "")
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        # 2026-12-18 新增：字符串拼接（tmp_path = path + '.tmp'）也要可判定，
+        # 否则 tmp+os.replace 的原子写形态无法被识别 → local_store.py 被误报。
+        return ("concat", _resolve_shape(expr.left, varmap, depth + 1),
+                _resolve_shape(expr.right, varmap, depth + 1))
     if isinstance(expr, ast.Call):
         fname = _call_name(expr)
         if fname == "open" and expr.args:
@@ -99,8 +193,15 @@ def _resolve_shape(expr, varmap, depth=0):
 
 
 def _unwrap(shape):
-    """剥掉方法链/下标包装：open(p).read_text() → p 的指纹。"""
-    while isinstance(shape, tuple) and shape and shape[0] in ("attr", "sub") and len(shape) >= 2:
+    """剥掉方法链/下标包装：open(p).read_text() → p 的指纹。
+
+    ⚠️ 2026-12-18：`attr` **不可**无条件剥掉属性名。
+    旧实现把 ("attr", X) 剥成 X，导致 pc.STATE_FILE 与 pc.TRADES_FILE 指纹相同
+    （都退化成 ("name","pc")）→ 假阳性告警。
+    现在 attr 保留完整三元组，只剥 sub（下标）；方法链 open(p).read_text()
+    走的是 call 形状，本就不依赖 attr 分支。
+    """
+    while isinstance(shape, tuple) and shape and shape[0] in ("sub",) and len(shape) >= 2:
         shape = shape[1]
     return shape
 
@@ -152,15 +253,30 @@ def scan_file(path):
         return [], []
     has_bak = ".bak" in src
     has_atomic = "os.replace" in src or "NamedTemporaryFile" in src or "mkstemp" in src
+    sandbox_names = _sandbox_roots(tree)
     crit, warns = [], []
     for fn in [n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]:
         body_nodes = sorted(
             [n for n in ast.walk(fn) if hasattr(n, "lineno")], key=lambda n: n.lineno
         )
         write_calls = [n for n in body_nodes if _is_named_write_open(n)]
+        # 结构化沙箱豁免（2026-12-18）：路径派生自 tempfile 沙箱 → 一次性写入，
+        # 无需 .bak 备份、不计入 C/W1（与 backup_guard 同口径，SSOT 在 analysis.safe_write）。
+        write_calls = [w for w in write_calls
+                       if not _is_sandbox_path(w.args[0], sandbox_names)]
         if not write_calls:
             continue
         varmap = _build_varmap(fn)
+        # 原子替换写点豁免（2026-12-18）：tmp + os.replace(tmp, target) 是最佳实践，
+        # 不算「直接重写目标」→ 不报 W1。但它仍计入 C 的写-读顺序检查（写的是 tmp，
+        # 读的是 target → 指纹不同 → 天然不匹配）。
+        tmp_shapes = _atomic_replace_targets(fn, varmap)
+        # 文件锁豁免（2026-12-18）：flock 锁文件内容仅 pid、每次持锁重写 →
+        # 备份语义不适用（备份会为每次抢锁积累 .bak 垃圾），不计入 W1。
+        flock_lines = _flock_lock_write_targets(fn)
+        direct_writes = [w for w in write_calls
+                         if _resolve_shape(w.args[0], varmap) not in tmp_shapes
+                         and w.lineno not in flock_lines]
         # 收集读调用：行号 + 路径指纹
         read_calls = []
         for n in body_nodes:
@@ -185,9 +301,9 @@ def scan_file(path):
                     f"{fn.name}(): open(...,'w') 在行 {w_line} 已截断，但行 {reads_after[0]} 才读同一目标的旧数据"
                     f"{'（且失败分支赋空列表）' if assigns_empty else '（读与写顺序颠倒）'} → 清空式重写风险",
                 ))
-        # W1/W2（沿用第四轮口径）
-        if not has_bak:
-            warns.append((write_calls[0].lineno, f"{fn.name}(): 重写型写文件但全文件无 .bak 备份"))
+        # W1/W2（沿用第四轮口径，但只用 direct_writes：tmp+os.replace 的临时写点不算）
+        if not has_bak and direct_writes:
+            warns.append((direct_writes[0].lineno, f"{fn.name}(): 重写型写文件但全文件无 .bak 备份"))
         if not has_atomic and path.endswith(("portfolio_core.py",)):
             warns.append((write_calls[0].lineno, f"{fn.name}(): 关键状态文件整文件重写且非原子（无 os.replace）"))
     return crit, warns
@@ -220,6 +336,32 @@ def selftest():
         "def f(p):\n"
         "    with open(p, 'w') as g:\n        g.write('x')\n"
         "    try:\n        s = open(p).read_text()\n        s2 = open(p).read_text()\n    except Exception:\n        s = ''\n    return s\n",
+        # bad3: 【2026-12-18 新增】写 pc.STATE_FILE 后读 pc.STATE_FILE（同一属性）→ 必须命中
+        #        （旧实现因 attr 解包丢属性名，bad3 与 good4 不可区分 → 双重漏报+假阳性）
+        "import json\ndef f():\n"
+        "    with open(pc.STATE_FILE, 'w') as g:\n        json.dump({}, g)\n"
+        "    try:\n        st = json.load(open(pc.STATE_FILE))\n"
+        "        st2 = json.load(open(pc.STATE_FILE))\n"
+        "    except Exception:\n        st = {}\n"
+        "    rows = json.load(open(pc.STADE_FILE))\n    return rows\n",
+        # bad4: 【2026-12-18 新增】沙箱豁免不得过度：同文件内写生产路径 →
+        #        沙箱写放过，但生产写仍须命中 C（写在前、读同目标在后）。
+        "import json, os, tempfile\ndef f():\n"
+        "    tmp = tempfile.mkdtemp(prefix='x_')\n"
+        "    with open(os.path.join(tmp, 'scratch.json'), 'w') as g:\n        json.dump({}, g)\n"
+        "    with open('/prod/state.json', 'w') as g:\n        json.dump({}, g)\n"
+        "    try:\n        st = json.load(open('/prod/state.json'))\n"
+        "        st2 = json.load(open('/prod/state.json'))\n"
+        "    except Exception:\n        st = {}\n"
+        "    rows = json.load(open('/prod/state.json'))\n    return rows\n",
+        # bad5: 【2026-12-18 新增】原子替换豁免不得过度：直接写目标（不经 tmp）
+        #        → 写在前、读同目标在后，必须命中 C。
+        "import json\ndef f():\n"
+        "    with open('/prod/state.json', 'w') as g:\n        json.dump({}, g)\n"
+        "    try:\n        st = json.load(open('/prod/state.json'))\n"
+        "        st2 = json.load(open('/prod/state.json'))\n"
+        "    except Exception:\n        st = {}\n"
+        "    rows = json.load(open('/prod/state.json'))\n    return rows\n",
     ]
     good = [
         # good0: 先读后写（正确顺序）
@@ -244,6 +386,50 @@ def selftest():
         "    outp = 'result.json'\n    with open(outp, 'w') as g:\n        json.dump({}, g)\n"
         "    inp = 'input_params.json'\n"
         "    try:\n        rows = json.load(open(inp))\n    except Exception:\n        rows = []\n    return rows\n",
+        # good4: 【2026-12-18 新增·核心回归】同模块不同属性 → 必须放过
+        #        实扫假阳性：force_stop_shadow_drill.py 写 pc.STATE_FILE 后读 pc.TRADES_FILE
+        #        （不同文件），旧实现把两者 attr 解包成 ("name","pc") → 误判同目标 → HIGH 假阳性。
+        "import json\ndef f():\n"
+        "    with open(pc.STATE_FILE, 'w') as g:\n        json.dump({}, g)\n"
+        "    led = [t for t in json.load(open(pc.TRADES_FILE)) if t.get('symbol') in arm]\n"
+        "    led2 = [t for t in json.load(open(pc.TRADES_FILE))]\n"
+        "    return led + led2\n",
+        # good5: 【2026-12-18 新增】一次性 tempfile 沙箱内写 → 放过（不需 .bak 备份）
+        #        判据为 AST 数据流（tempfile.mkdtemp 派生），非文件名匹配。
+        "import os, tempfile\ndef f():\n"
+        "    tmp = tempfile.mkdtemp(prefix='x_')\n"
+        "    p = os.path.join(tmp, 'ledger.jsonl')\n"
+        "    with open(p, 'w', encoding='utf-8') as fh:\n        fh.write('a')\n"
+        "    return p\n",
+        # good6: 【2026-12-18 新增】TemporaryDirectory with-as 沙箱 + 别名派生 → 放过
+        "import os, tempfile\ndef f():\n"
+        "    with tempfile.TemporaryDirectory() as tmp:\n"
+        "        p = os.path.join(tmp, 'x.json')\n"
+        "        with open(p, 'w') as fh:\n            fh.write('a')\n"
+        "    return p\n",
+        # good7: 【2026-12-18 新增】tmp + os.replace(tmp, target) 原子写 → 放过 W1
+        #        （最佳实践：不留半截文件，旧数据在 replace 前一直有效）
+        "import json, os\ndef f(path):\n"
+        "    tmp_path = path + '.tmp'\n"
+        "    with open(tmp_path, 'w') as g:\n        json.dump({}, g)\n"
+        "    os.replace(tmp_path, path)\n"
+        "    return path\n",
+    ]
+    # W1 维度样例：重写型无 .bak 备份 → 应告警（WARN）
+    warn_bad = [
+        # wbad0: 普通重写型写 → 必须告警 W1
+        "def f(p):\n    with open(p, 'w') as g:\n        g.write('x')\n",
+        # wbad1: 【2026-12-18 新增】文件锁豁免不得过度：变量名叫 lock 但**未** flock
+        #        → 仍是普通重写 → 必须告警 W1
+        "def f(p):\n    lock = open(p, 'w')\n    lock.write('x')\n    lock.close()\n",
+    ]
+    warn_good = [
+        # wgood0: 【2026-12-18 新增】flock 锁文件 → 备份语义不适用 → 放过 W1
+        "import fcntl\ndef f(p):\n    f = open(p, 'w')\n    fcntl.flock(f, fcntl.LOCK_EX)\n"
+        "    f.write('123')\n    f.close()\n",
+        # wgood1: 【2026-12-18 新增】模块别名 _fcntl.flock → 同样放过
+        "import fcntl as _fcntl\ndef f(p):\n    f = open(p, 'w')\n"
+        "    _fcntl.flock(f, _fcntl.LOCK_EX)\n    f.write('123')\n    f.close()\n",
     ]
     fails = []
     import tempfile
@@ -262,12 +448,29 @@ def selftest():
             c, _ = scan_file(fp)
             if c:
                 fails.append(f"误报 good#{i}: {c}")
+        # W1 维度
+        for i, s in enumerate(warn_bad):
+            fp = os.path.join(td, f"wbad{i}.py")
+            with open(fp, "w", encoding="utf-8") as fh:
+                fh.write(s)
+            _, w = scan_file(fp)
+            if not w:
+                fails.append(f"漏报 wbad#{i}（W1 未告警）")
+        for i, s in enumerate(warn_good):
+            fp = os.path.join(td, f"wgood{i}.py")
+            with open(fp, "w", encoding="utf-8") as fh:
+                fh.write(s)
+            _, w = scan_file(fp)
+            if w:
+                fails.append(f"误报 wgood#{i}（W1 误告警）: {w}")
     if fails:
         print("❌ selftest 失败：")
         for x in fails:
             print("  " + x)
         return 1
-    print(f"✅ selftest 通过：高危 {len(bad)}/{len(bad)} 命中、合法 {len(good)}/{len(good)} 放过（含 2 例假阳性对抗）")
+    print(f"✅ selftest 通过：高危 {len(bad)}/{len(bad)} 命中、合法 {len(good)}/{len(good)} 放过"
+          f"（含 2 例假阳性对抗 + {len(good) - 5} 例豁免样例）、"
+          f"W1 维度 {len(warn_bad)}/{len(warn_bad)} 命中 + {len(warn_good)}/{len(warn_good)} 放过")
     return 0
 
 
@@ -276,6 +479,8 @@ def main():
     ap.add_argument("--root", default=None)
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--selftest", action="store_true")
+    ap.add_argument("--max-warn", type=int, default=0,
+                    help="WARN 打印上限（0=不限，默认不限）")
     a = ap.parse_args()
     if a.selftest:
         return selftest()
@@ -294,8 +499,14 @@ def main():
     for p, ln, m in crit[:10]:
         print(f"  {p}:{ln}  {m}")
     print(f"🟡 WARN（重写无备份/非原子）: {len(warn)}")
-    for p, ln, m in warn[:6]:
+    # 2026-12-18 修正：原先只打印前 6 条 → 32 处告警只露 6 条，
+    # 无法定位全量违点（可观测性缺陷）。改为默认打印全部，
+    # 上限用 --max-warn 控制（0 = 不限）。
+    limit = a.max_warn if a.max_warn and a.max_warn > 0 else len(warn)
+    for p, ln, m in warn[:limit]:
         print(f"  {p}:{ln}  {m}")
+    if limit < len(warn):
+        print(f"  …（另有 {len(warn) - limit} 条，用 --max-warn 0 查看全部）")
     if crit:
         print("\n❌ 门禁失败（exit 1）：重写型脚本必须先读后写，失败分支不得以空列表继续写")
         return 1

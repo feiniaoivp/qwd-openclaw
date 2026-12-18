@@ -317,6 +317,7 @@ def _fetch_daily_worker(args):
     router = get_router()
     df = router.get_daily(sym, name, start_date=start_date)
     return (sym, name, df)
+from analysis.safe_write import backup_atomic_write
 
 def _tune_worker(args):
     """子进程用的参数搜索函数 (模块级，可被 pickle)"""
@@ -638,8 +639,7 @@ def main():
     except Exception as e:
         print(f"  ⚠️ 参数轮转失败(不阻断): {e}")
     output = {"date": today, "mode": mode_label, "fast": fast_mode, "incremental": incremental, "stocks": results}
-    with open(PARAMS_FILE, "w", encoding="utf-8") as f:
-        json.dump(output, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(PARAMS_FILE, output, indent=2, ensure_ascii=False)
     print(f"\n✅ 参数搜索结果保存: {PARAMS_FILE}")
     
     # 写回映射文件
@@ -679,8 +679,7 @@ def main():
             elif old_s != new_s and not ok:
                 print(f"  ⏸️ 策略 {new_s} 未过护栏 ({reason})，保留 {old_s}")
         
-        with open(STRATEGY_MAP_FILE, "w", encoding="utf-8") as f:
-            json.dump(cur_map, f, ensure_ascii=False, indent=2)
+        backup_atomic_write(STRATEGY_MAP_FILE, cur_map, indent=2, ensure_ascii=False)
         print(f"✅ 策略映射写回 {STRATEGY_MAP_FILE} (变更 {changes_s} 处)")
     
     # stdout JSON 供 agent 解析

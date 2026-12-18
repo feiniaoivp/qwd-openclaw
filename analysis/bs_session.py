@@ -237,6 +237,7 @@ _bs_lock = threading.RLock()  # 2026-11-04 T2-3: Lock→RLock，支持查询全�
 # 另一进程正占着 baostock 会话 → 快速失败（不重试/不排队），避免踢线死循环。
 import fcntl as _fcntl
 from contextlib import contextmanager
+from analysis.safe_write import backup_atomic_write
 _BAOSTOCK_BATCH_LOCK_PATH = os.path.join(_WORKSPACE, "data", "runtime", "baostock_batch.lock")
 
 
@@ -355,8 +356,7 @@ def _record_blacklist(msg: str):
         if not st["first_seen"]:
             st["first_seen"] = datetime.now().isoformat(timespec="seconds")
         st["last_seen"] = datetime.now().isoformat(timespec="seconds")
-        with open(_BLACKLIST_STATE, "w", encoding="utf-8") as f:
-            json.dump(st, f, ensure_ascii=False, indent=1)
+        backup_atomic_write(_BLACKLIST_STATE, st, indent=1, ensure_ascii=False)
         log.warning(f"[BS] IP 黑名单(10001011)：长退避 {_BLACKLIST_COOLDOWN}s，状态 {_BLACKLIST_STATE}；封禁期避免重试，数小时~24h 自愈")
     except Exception as e:
         log.warning(f"[BS] 黑名单状态落盘失败(不阻断): {e}")

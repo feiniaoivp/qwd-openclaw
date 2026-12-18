@@ -41,6 +41,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
         sys.path.insert(0, _p)
 
 from analysis.net_guard import install_default_timeout
+from analysis.safe_write import backup_atomic_write
 install_default_timeout(20)
 
 QUICK = "--quick" in sys.argv
@@ -151,8 +152,7 @@ def main():
             print(f"进度 {i}/{len(syms)}")
     baostock.logout()
 
-    with open(OUT, "w") as f:
-        json.dump(out, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(OUT, out, indent=2, ensure_ascii=False)
     n_total = sum(len(v) for v in out.values())
     print(f"📄 落盘 {OUT}: {len(out)} 只 / {n_total} 条报告期记录")
     # 抽样展示

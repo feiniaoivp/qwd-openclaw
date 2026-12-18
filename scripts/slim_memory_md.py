@@ -12,11 +12,20 @@ MEMORY.md 瘦身拆分脚本（2026-11-11，OpenClaw 2026.11.3 升级配套）
   4. 不丢内容：未命中任何规则的行，默认留在主文件
 """
 import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import os
 import re
 import sys
 from datetime import datetime
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 SRC = os.path.join(WORKSPACE, "MEMORY.md")
 ARCHIVE_DIR = os.path.join(WORKSPACE, "memory", "archive")
 
@@ -173,8 +182,7 @@ def main():
             if not body or body[-1].strip():
                 out.append("")
             n += len(body)
-        with open(os.path.join(ARCHIVE_DIR, fname), "w", encoding="utf-8") as f:
-            f.write("\n".join(out))
+        backup_atomic_write_text(os.path.join(ARCHIVE_DIR, fname), '\n'.join(out))
         stats[fname] = (len(secs), n)
 
     # ------------------------------------------------------------ 写主文件
@@ -198,7 +206,9 @@ def main():
         out_lines.extend(body)
 
     new_text = "\n".join(out_lines)
-    open(SRC, "w", encoding="utf-8").write(new_text)
+    # 🔴 2026-12-18：用 backup_atomic_write_text 替换裸 open(...,"w").write(...)
+    #    —— 写前 .bak 备份 + tmp/fsync/os.replace 原子替换，避免中途崩溃留半截 MEMORY.md
+    backup_atomic_write_text(SRC, new_text)
 
     # ------------------------------------------------------------ 守恒校验
     arch_total = sum(v[1] for v in stats.values() if v)

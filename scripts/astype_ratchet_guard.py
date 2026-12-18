@@ -27,9 +27,17 @@ import ast
 import json
 import os
 import sys
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 from collections import Counter
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 BASELINE_PATH = os.path.join(WORKSPACE, "data", "astype_ratchet_baseline.json")
 
 FLOAT_HINTS = {"float", "float64", "np.float64"}
@@ -99,14 +107,12 @@ def selftest():
     with tempfile.TemporaryDirectory() as td:
         for i, s in enumerate(bad):
             fp = os.path.join(td, f"bad{i}.py")
-            with open(fp, "w", encoding="utf-8") as fh:
-                fh.write(s)
+            backup_atomic_write_text(fp, s)
             if not scan_file(fp):
                 fails.append(f"漏报 bad#{i}")
         for i, s in enumerate(good):
             fp = os.path.join(td, f"good{i}.py")
-            with open(fp, "w", encoding="utf-8") as fh:
-                fh.write(s)
+            backup_atomic_write_text(fp, s)
             if scan_file(fp):
                 fails.append(f"误报 good#{i}: {scan_file(fp)}")
     if fails:
@@ -159,8 +165,7 @@ def main():
     # 更新基线（只降不升：新增未通过时基线不写新值）
     os.makedirs(os.path.dirname(BASELINE_PATH), exist_ok=True)
     if not new_debt:
-        with open(BASELINE_PATH, "w", encoding="utf-8") as f:
-            json.dump(dict(current), f, ensure_ascii=False, indent=1)
+        backup_atomic_write(BASELINE_PATH, dict(current), indent=1, ensure_ascii=False)
     if new_debt:
         print(f"\n🔴 新增 astype(float) 裸转 {sum(new_debt.values())} 处（外部数据空串会 ValueError 崩批）：")
         for rel, extra in sorted(new_debt.items()):

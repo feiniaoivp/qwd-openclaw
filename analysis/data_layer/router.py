@@ -7,6 +7,14 @@ Data Router - 统一数据路由入口
 - 熔断与健康检查
 - 错误重试
 """
+import os
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 
 import os
 import json
@@ -29,6 +37,7 @@ from analysis.data_layer.providers.akshare_finance import get_provider as get_ak
 from analysis.data_layer.cache import get_cache
 from analysis.data_layer.preprocessor import clean_daily
 from analysis.data_layer.local_store import read_local_daily, write_local_daily, sync_incremental
+from analysis.safe_write import backup_atomic_write
 
 log = logging.getLogger(__name__)
 
@@ -83,8 +92,7 @@ class DataRouter:
     def _save_provenance(self):
         try:
             os.makedirs(os.path.dirname(self._prov_path), exist_ok=True)
-            with open(self._prov_path, "w", encoding="utf-8") as f:
-                json.dump(self._provenance, f, ensure_ascii=False)
+            backup_atomic_write(self._prov_path, self._provenance, ensure_ascii=False)
         except Exception:
             pass
 

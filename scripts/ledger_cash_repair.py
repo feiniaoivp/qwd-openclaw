@@ -48,6 +48,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
         sys.path.insert(0, _p)
 
 from analysis.portfolio_core import STATE_FILE, INITIAL_CAPITAL  # noqa: E402
+from analysis.safe_write import backup_atomic_write
 
 TOLERANCE = 50.0
 
@@ -109,8 +110,7 @@ def main() -> int:
             "delta": round(target - cash, 2),
             "reason": "f71ed07 portfolio_sim restore-cash bug (buy deduction lost), anchored to total_pl",
         }
-    with open(STATE_FILE, "w") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2, default=str)
+    backup_atomic_write(STATE_FILE, state, indent=2, ensure_ascii=False)
     print(f"\n✅ 已写入，备份：{bak}")
     print("⚠️ 历史 portfolio_equity.csv 不回填（保留时序证据链），"
           "建议在简报/告警中对本差额做一次性口径说明。")

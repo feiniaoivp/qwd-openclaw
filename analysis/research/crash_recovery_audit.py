@@ -29,6 +29,7 @@ import pandas_ta as ta
 
 from analysis.fib_extension_scan import WATCHLIST
 from analysis.data_layer.router import get_router
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 OUT_JSON = os.path.join(WORKSPACE, "analysis/research/crash_recovery_audit.json")
 OUT_MD = os.path.join(WORKSPACE, "analysis/research/crash_recovery_audit.md")
@@ -192,8 +193,7 @@ def main():
                     "mean": round(float(vals.mean()), 5), "median": round(float(np.median(vals)), 5),
                     "win_rate": round(float((vals > 0).mean()), 3), "n": int(len(vals))}
 
-    with open(OUT_JSON, "w") as f:
-        json.dump(result, f, ensure_ascii=False, indent=2, default=str)
+    backup_atomic_write(OUT_JSON, result, indent=2, ensure_ascii=False)
 
     # MD 摘要（读 JSON，不重算）
     lines = ["# 超跌反弹（Crash-Recovery）历史审计", "",
@@ -250,8 +250,7 @@ def main():
                 lines += ["", f"⚠️ **宏观日聚集警报**：最大单日 episode 占比 {conc*100:.0f}%（{top_date}×{top_n}）——"
                           "该口径的超额收益可能主要由单次全市场事件驱动，"
                           "独立宏观 episode 数过少，不足以支持个股级信号上线。"]
-    with open(OUT_MD, "w") as f:
-        f.write("\n".join(lines) + "\n")
+    backup_atomic_write_text(OUT_MD, '\n'.join(lines) + '\n')
     print(f"\nDONE strict={result['strict']['n']} relax={result['relax']['n']} fail={len(fail)}")
     print(f"JSON -> {OUT_JSON}\nMD -> {OUT_MD}")
 

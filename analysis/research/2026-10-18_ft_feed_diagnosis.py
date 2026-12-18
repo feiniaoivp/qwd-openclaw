@@ -13,6 +13,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 
 def main():
@@ -84,8 +85,7 @@ def main():
 
     os.makedirs(os.path.join(WORKSPACE, "analysis/research"), exist_ok=True)
     p = os.path.join(WORKSPACE, "analysis/research/2026-10-18_ft_feed_diagnosis.json")
-    with open(p, "w", encoding="utf-8") as f:
-        json.dump(diag, f, ensure_ascii=False, indent=1)
+    backup_atomic_write(p, diag, indent=1, ensure_ascii=False)
     print("saved", p)
     return diag
 

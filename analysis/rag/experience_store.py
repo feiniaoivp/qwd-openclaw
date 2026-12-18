@@ -4,10 +4,19 @@
 优先使用 BAAI/bge-m3 + FAISS；若torch/faiss不可用，则退化为
 TF-IDF + 余弦相似度（基于 scikit-learn），保持相同的接口。
 """
+import os
+import sys
 
-import os, json, re, pickle
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+import json, re, pickle
 from typing import List, Tuple
 import numpy as np
+
+from analysis.safe_write import backup_atomic_write_bytes
 
 # Try to import heavy deps (torch-dependent)
 try:
@@ -82,8 +91,9 @@ def _build_torch_index() -> Tuple[object, List[str]]:
     index.add(np.array(embeds, dtype="float32"))
     os.makedirs(os.path.dirname(INDEX_PATH), exist_ok=True)
     faiss.write_index(index, INDEX_PATH)
-    with open(METADATA_PATH, "wb") as f:
-        pickle.dump(sentences, f)
+    # 🔴 2026-12-18：用 backup_atomic_write_bytes 替换 with open(...,'wb') + pickle.dump
+    #    —— 写前 .bak 备份 + tmp/fsync/os.replace 原子替换
+    backup_atomic_write_bytes(METADATA_PATH, pickle.dumps(sentences))
     return index, sentences
 
 def _load_torch_index() -> Tuple[object, List[str]]:
@@ -107,12 +117,9 @@ def _build_sklearn_index() -> Tuple[TfidfVectorizer, np.ndarray, List[str]]:
     matrix = vectorizer.fit_transform(sentences)
     # Save
     os.makedirs(os.path.dirname(VECTORIZER_PATH), exist_ok=True)
-    with open(VECTORIZER_PATH, "wb") as f:
-        pickle.dump(vectorizer, f)
-    with open(TFIDF_MATRIX_PATH, "wb") as f:
-        pickle.dump(matrix, f)
-    with open(METADATA_PATH, "wb") as f:
-        pickle.dump(sentences, f)
+    backup_atomic_write_bytes(VECTORIZER_PATH, pickle.dumps(vectorizer))
+    backup_atomic_write_bytes(TFIDF_MATRIX_PATH, pickle.dumps(matrix))
+    backup_atomic_write_bytes(METADATA_PATH, pickle.dumps(sentences))
     return vectorizer, matrix, sentences
 
 def _load_sklearn_index() -> Tuple[TfidfVectorizer, np.ndarray, List[str]]:

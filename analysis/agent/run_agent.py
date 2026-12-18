@@ -19,6 +19,7 @@ if WORKSPACE not in sys.path:
 
 from analysis.agent.graph import build_graph
 from analysis.agent.state import AgentState
+from analysis.safe_write import backup_atomic_write
 
 
 def build_report_text(state) -> str:
@@ -111,16 +112,14 @@ def main():
         os.makedirs(out_dir, exist_ok=True)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         out_path = os.path.join(out_dir, f"run_{ts}.json")
-        with open(out_path, "w", encoding="utf-8") as f:
-            json.dump(final_state, f, ensure_ascii=False, indent=2)
+        backup_atomic_write(out_path, final_state, indent=2, ensure_ascii=False)
 
         # 2026-10-14 修复：成功即刷新 last_success.json（此前无任何活路径写它，
         # 导致盘前降级连日静默复用 24 天前的僵尸缓存）
         if final_state.get("signals") or final_state.get("data_date"):
             try:
                 ls_path = os.path.join(out_dir, "last_success.json")
-                with open(ls_path, "w", encoding="utf-8") as f:
-                    json.dump(final_state, f, ensure_ascii=False, indent=2)
+                backup_atomic_write(ls_path, final_state, indent=2, ensure_ascii=False)
             except Exception as _e:
                 print(f"[WARN] last_success.json 刷新失败: {_e}")
 

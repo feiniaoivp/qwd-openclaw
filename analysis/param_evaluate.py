@@ -29,6 +29,7 @@ WORKSPACE = "/Users/duguke/.openclaw/workspace"
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 DATA_DIR = os.path.join(WORKSPACE, "data")
 DAILY_DIR = os.path.join(WORKSPACE, "analysis", "daily")
 
@@ -177,8 +178,7 @@ def backup_diff_to_log():
     log.append(entry)
     log = log[-MAX_LOG_ENTRIES:]
     os.makedirs(DATA_DIR, exist_ok=True)
-    with open(CHANGE_LOG_FILE, "w") as f:
-        json.dump(log, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(CHANGE_LOG_FILE, log, indent=2, ensure_ascii=False)
     print(f"📝 调参变更日志: 真变参 {len(cls['param_changed'])} / 策略增删 {len(cls['set_changed'])} / 仅分数漂移 {len(cls['score_only'])} (对照基线 {prev_meta_date or '未知'})")
     for sym, c in list(real_changes.items())[:20]:
         print(f"  {sym}: {len(c['prev'])}->{len(c['new'])} 策略条目")
@@ -449,12 +449,17 @@ def main():
     # 🔴 数据新鲜度标注（供 scripts/data_freshness_guard.py 门禁校验）
     # 本报告评估的是模拟盘成交（截至今日），基准日 since 为调参生效日
     data_date = today
-    with open(os.path.join(DAILY_DIR, f"{today}_param_eval.md"), "w") as f:
-        f.write(f"# 调参赛后验证 {today}\n\n")
-        f.write(f"数据日期: {data_date}\n")
-        f.write(f"> 口径：模拟盘成交截至 {data_date}；`{out['since']}` 为调参基准日（评估起点），非数据日期。\n\n")
-        f.write(report)
-    print(f"\n📄 评估报告已保存: {os.path.join(DAILY_DIR, f'{today}_param_eval.md')}")
+    # 🔴 2026-12-18：用 backup_atomic_write_text 替换多语句 with 体写 md
+    #    （迁移器只处理 with 体单语句形态；此处 4 条 f.write → 手工归一）
+    report_path = os.path.join(DAILY_DIR, f"{today}_param_eval.md")
+    report_md = (
+        f"# 调参赛后验证 {today}\n\n"
+        f"数据日期: {data_date}\n"
+        f"> 口径：模拟盘成交截至 {data_date}；`{out['since']}` 为调参基准日（评估起点），非数据日期。\n\n"
+        f"{report}"
+    )
+    backup_atomic_write_text(report_path, report_md)
+    print(f"\n📄 评估报告已保存: {report_path}")
 
 
 if __name__ == "__main__":

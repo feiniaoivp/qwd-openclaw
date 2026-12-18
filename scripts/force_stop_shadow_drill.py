@@ -34,6 +34,7 @@ os.environ.setdefault("BACKTEST_MODE", "1")
 import analysis.portfolio_core as pc
 import analysis.auto_executor as ae
 from analysis.net_guard import install_default_timeout
+from analysis.safe_write import backup_atomic_write
 
 _TMP = tempfile.mkdtemp(prefix="fsdrill_", dir=os.path.join(WORKSPACE, ".openclaw", "tmp"))
 assert _TMP.startswith(os.path.join(WORKSPACE, ".openclaw", "tmp")), (
@@ -51,8 +52,7 @@ def setup_sandbox():
     pc.WORKSPACE = _TMP
     os.makedirs(os.path.join(_TMP, "data", "trade_intents"), exist_ok=True)
     os.makedirs(os.path.join(_TMP, "audit"), exist_ok=True)
-    with open(os.path.join(_TMP, "trades.json"), "w") as f:
-        json.dump([], f)
+    backup_atomic_write(os.path.join(_TMP, 'trades.json'), [], ensure_ascii=True)
     # 意向目录也重定向：ae.WORKSPACE 决定 intents 路径；state 路径由 pc.STATE_FILE 决定
     ae.WORKSPACE = _TMP
     # INTENTS_DIR 是模块级常量（import 时定值），必须显式重定向，否则读生产意向
@@ -68,7 +68,7 @@ def setup_sandbox():
         fp = pc.TRADES_FILE
         log = json.load(open(fp)) if os.path.exists(fp) else []
         log.append(trade)
-        json.dump(log, open(fp, "w"), ensure_ascii=False, indent=2)
+        backup_atomic_write(fp, log, indent=2, ensure_ascii=True)
     pc.append_trade = _append
 
 
@@ -113,7 +113,7 @@ def main(argv):
             print(f"🛑 影子武装 {s} {st['positions'][s]['name']}")
         else:
             print(f"⚠️ 跳过 {s}（无持仓）")
-    json.dump(st, open(pc.STATE_FILE, "w"), ensure_ascii=False, indent=2)
+    backup_atomic_write(pc.STATE_FILE, st, indent=2, ensure_ascii=True)
 
     # 取行情面板，确定可用的交易日序列
     panel = {}
