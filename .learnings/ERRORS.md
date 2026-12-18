@@ -1237,6 +1237,15 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
   最终 0582611 仅 13 行注释、他人改动完整留在工作区未暂存）。
   历史：第 1 次 2026-11-05（索引连坐 13 文件）、第 2 次 2026-12-18 00:30（误卷 28 文件，symlink 别名 + `git add -f` 混入面）。
   **三次机制不同但同主题「提交集超出意图」**；防法从「路径限定」改为「清空暂存区 + add 精确路径 + 核对暂存区 + 普通 commit」。
+- **Promotion (2026-12-19 结构性修复, commit 85979e4)**: RC=3 达阈 → 三层防线一次到位：① AGENTS.md 新增「🔴 Git 提交集纪律」（禁用清单：`git commit -- <paths>` / `-a` / `add -A` / `amend`，正确流程五步）；② 门禁 `scripts/commit_intent_guard.py`（静态扫描危险提交写法，棘轮模式，selftest exit 0）；③ 接入周流水线步骤 0e8（weekly_full_pipeline.py:432）。
+
+## ERR-20261219-CommitPathsBypassesIndex（`git commit -- <paths>` 绕过暂存区卷入同文件他人 hunk——家族第 3 实证专用条）
+- **日期**: 2026-12-19 00:39
+- **模式**: git.targeted-commit-swept-prestaged 第 3 实证的独立机制面（stub 条，主计数在 ERR-20261105-CommitSweptStagedIndex，RC 共享 =3）
+- **经过**: 12-19 凌晨提交 model-perf 注释 hunk 时用 `git commit -- analysis/portfolio_core.py`（旧规约推荐的「路径限定」写法）→ git 语义 = 提交该路径**工作区当前内容、绕过暂存区** → 误卷同文件他人未暂存的 T-1 容忍度功能改动 28 行（0582611）。自查发现后 `reset --soft` → 清暂存区 → `git apply --cached` 只暂存自己 hunk → 普通 commit 重提（最终提交仅 13 行注释）。
+- **根因**: 旧防法「定向提交用路径限定」本身就是有害写法——路径参数快照的是工作区而非暂存区，多会话并行下必然卷入他人 hunk。第 3 次实证直接推翻原防法。
+- **修复/晋升**: 见 ERR-20261105-CommitSweptStagedIndex 的 Promotion 行（85979e4，三层防线）。
+- **Pattern-Key**: git.targeted-commit-swept-prestaged（共享计数，不单独 bump）| **状态**: promoted（随家族 2026-12-19 → AGENTS.md「Git 提交集纪律」+ commit_intent_guard）
 
 ## ERR-20261105-RuntimeMigrationSplitBrain
 - **日期**: 2026-11-05
@@ -1934,3 +1943,14 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **验证**: ① `py_compile` OK + import 冒烟；② 全链路 mock 三条路径：alarm 打断→"查询超时" + force_relogin=1；会话死亡文案→"查询失败" + force_relogin=1；成功→True；③ `_is_session_dead_error("网络接收错误。")`/`"接收数据异常，请稍后再试。"` 均 True（Broken pipe 是库内 print 后返回 "网络接收错误。" 的中转形态，不在关键词表也能命中）；④ retry 模拟：网络接收错误×3 → force_relogin 调 2 次后返回 error_code=0。
 - **防治（通用规则）**: **调 baostock 一律不再直调 `query_history_k_data_plus`**——批量拉取必须走 `query_history_k_data_plus_retry`（或自带死会话自愈的等价包装），否则一次连接死亡后剩余全部连环失败。批量脚本的每只错误分支必须含 `_is_session_dead_error → force_relogin` 回退。
 - **Pattern-Key**: baostock.query-bypasses-session-relogin | **RC**: 1 | **状态**: resolved
+
+## [2026-12-19 每日维护 · 自查（验证点回写 2 + 补 stub 1 + 零晋升 / 零新入账）]
+① **验证点回写 2 处**：`baostock.ip-blacklist-server-side`（RC=1, mitigated）——12-19 06:00 特发信息 CSV 已到 12-18（前值 12-11 恢复期），日K链路正常；黑名单机制保留常备，观察期可结。`data.sentry-alert-predicate-fragility` 维持 12-15 验收后终态（12-18 ticks 全 ok）。
+② **补 stub 1 条**：12-19 00:39 `git commit -- <paths>` 绕过暂存区卷入同文件他人 hunk（家族第 3 实证）——主条 ERR-20261105-CommitSweptStagedIndex 计数行已回写但专用条缺失，本轮补 ERR-20261219-CommitPathsBypassesIndex（stub，RC 共享 =3）。**该家族已随 12-19 凌晨深究轮完成晋升**（commit 85979e4）：AGENTS.md「🔴 Git 提交集纪律」+ `scripts/commit_intent_guard.py`（selftest exit 0）+ 周流水线 0e8 接线，grep 复核在位——计入本周新晋升 1 条。
+③ **零新晋升 / 零 bump**：RC≥3 家族 14 个（13 存量 + 新晋升提交集）防治规则 grep 逐一复核全在位；30 天窗口内无同签名新复发；`err.dist-io-no-timeout`（RC=5）12-12 验收点**提前闭环**（见④）；`data.sentry-alert-predicate-fragility`（RC=4）12-14 阈值改动 12-15 验收通过；`api.wrapper-param-drift`（RC=2）daily_push_cron.log 的 TypeError 块系 12-09 旧复发、12-18 close_scan 成功块在后零新发；`ops.intent-execution-chain-gap`（RC=5）无新证据。
+④ **universe-weekly-refresh（10244d4d）12-19 06:00 自然 run 验收 ✅**：logs/universe_weekly.log 全绿——indices 4/4 / basic rc=0 / liq rc=0 / l1l2 rc=0 / csv_fill rc=0，补拉 1880 成功 0 失败（537s），「会话重登 @300/@600/@1200/@1500」节点后零 Bad fd/网络接收错误（计数 0），WEEKLY_REFRESH_DONE 1142s。cron list 状态已回 ok。挂账的 `err.dist-io-no-timeout` 4→5 第 5 实证验收点、eof-busy-loop 第 3 实证验收点**提前闭环**（本该 12-19 06:00，实际 04:00 已跑完）；status=error 残留系 12-12/12-18 旧失败计数，非新失败。
+⑤ **data-lake-daily-incremental（7e014e28）12-18 error(2x) 定性**：17:45 与 18:35 重试两腿全败，logs/data_lake_incremental.log 显示 `[BS] 物理口旁路连接失败 Connection refused` ×6 段 + `网络接收错误` 登录失败 → baostock 服务端整窗拒绝（与 12-09 IP 封禁、12-12 限流同域的会话层拒止，非本仓代码缺陷；12-19 05:26 增量修复 commit 2b4d951 已接 retry 自愈，或属同窗服务端波动）——**瞬态/上游拒止定性，不入新条、不 bump**，挂 12-21（周一）17:45 自然 run 验收；若同签名再犯（物理口旁路 refused + 登录全败）→ 按服务端封禁路径升级（长退避/换出口），并复核与 ip-blacklist 条的机制边界。特高压出海-周复盘报告（6cd3fcb4）为 12-12 已定性瞬态（SSL EOF，fail-safe 正确），下周六自然 run 观察维持。
+⑥ **Pattern-Key 查重**：本轮新增 0 个新 key（仅补 stub 引用既有家族 key）；全库 5 组已注记共享计数（runtime.failure / ops.silent-orchestrator / exec.timeout-orphan-child / data.datasource-failover / ops.intent-execution-chain-gap）+ 提交集家族（git.targeted-commit-swept-prestaged）复核无未登记重复。
+⑦ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
+⑧ **红线核对**：cron list 实跑（06:00 窗，本 job running 属预期）——error 行 3 job（universe-weekly-refresh 10244d4d ④已验收回 ok / data-lake-daily-incremental 7e014e28 ⑤已定性 / 特高压出海-周复盘报告 6cd3fcb4 ⑤瞬态维持）全部在列 = 真 job 非历史误报；`openclaw_session_sweep` 仍不存在于 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
+⑨ **本周总结滚动（12-13~12-19）**：新晋升 1 条（git.targeted-commit-swept-prestaged RC=3，12-19 → AGENTS.md「Git 提交集纪律」+ commit_intent_guard 门禁 + 0e8 接线）；RC bump 1 处（12-18 targeted-commit 1→2）；新入账 5 条（12-18 批 4 + 本轮 stub 1）；验证点闭环 2 处（heartbeat 白天恢复销案 12-17 / dist-io-no-timeout 验收提前闭环 12-19）；pending 恒 0。12-18 晚五项修复（登录顺序/标记活性探针/原子写/--help 早返回/增量自愈）均带契约与验收证据在盘，验收自然 run 待下周对照。
