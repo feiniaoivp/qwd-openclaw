@@ -422,6 +422,20 @@ def main():
     if not r["success"]:
         print("⚠️ 台账出现基线外重复落盘 → RC 计数可能被污染（不阻断流水线）...")
 
+    # 步骤 0e8: 提交集意图门禁（2026-12-19 新增）
+    # 背景：git.targeted-commit-swept-prestaged 同主题「提交集超出意图」已第 3 次实证
+    # （11-05 索引连坐 13 文件 / 12-18 00:30 误卷 28 文件 / 12-19 00:39 误卷同文件他人 hunk）。
+    # 关键：12-19 第 3 次实证直接暴露原防法本身有害 —— `git commit -- <paths>` 的 git 语义
+    # 是「提交工作区中这些路径的当前内容，**绕过暂存区**」，会把他人未暂存 hunk 一并卷入。
+    # 本门禁静态扫描仓库脚本里的危险提交写法（路径式提交 / commit -a / add -A / --amend），
+    # 棘轮：存量仅报告、新增才 fail。防「下一个人把这条规约再写错一次」。
+    print("\n🚦 步骤 0e8/9: 提交集意图门禁 (commit_intent_guard.py)")
+    r = run_script("../scripts/commit_intent_guard.py", timeout=120)
+    results["commit_intent"] = r
+    if not r["success"]:
+        print("⚠️ 仓库内出现基线外新增的危险提交写法（路径式提交/commit -a/add -A/--amend）"
+              "→ 提交集可能超出意图（不阻断流水线）...")
+
     # 步骤 0f: 静默异常吞噬门禁（2026-09-28 新增，AST 静态秒级，棘轮模式）
     # 背景：cron_health_check.py 的 `except Exception` 只走 log.debug，
     # 把 gateway HTTP API 404 静默吞掉 10 天，监控全盲还报"正常"。

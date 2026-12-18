@@ -1222,9 +1222,21 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 - **根因**: `git commit` 提交的是整个索引，不是「刚 add 的那个文件」；
   本仓多会话并行 + 150+ 未提交项，索引状态不可假设干净。
 - **修复**: 无需回滚（均为可再生/历史产物，git 历史可恢复，功能无损）；如实披露。
-- **规约**: 多会话工作区做定向提交前，先 `git status --porcelain` 看已暂存区（第一列非空行）；
-  有残留时用 `git commit -- <paths>`（路径限定）或 `git restore --staged` 清场后再提交。
-- **计数**: RC=2（第 2 实证 2026-12-18 00:30，12-18 维护 bump：model-perf sentry 提交 fe7f811 误卷 28 个无关文件，自查发现后 reset --soft 回退、重提 6150c28 仅含 3 文件 dashboard/state/当日 model_perf json。机制变体注记：本次混入路径涉 symlink 别名（data/runtime→. 双路径同物）+ `git add -f` 绕过 .gitignore 的混入面，与 11-05 预暂存连坐机制不完全同型，但同主题「提交集超出意图」且共享同一防治（定向提交 `git commit -- <paths>` 路径限定 + 提交前 porcelain 核对），故合并计数不另立新条；RC=2 观察轨，再犯即达 promote 阈值，候选规则=上述规约升 AGENTS.md）。
+- **规约**: 🔴 **2026-12-19 已改写（原规约失效）**——多会话工作区做定向提交的正确做法是：
+  ① `git status --porcelain` 看已暂存区（第一列非空行）；② `git restore --staged .` 或 `git reset` **清空暂存区**；
+  ③ `git add -- <我的路径>`（只 add 我的）；④ **核对 `git diff --cached --stat`** 确认暂存区内容 == 意图；
+  ⑤ 用**不带路径参数**的 `git commit`（提交的是暂存区，不是工作区）。
+  ❌ **禁用 `git commit -- <paths>`**：git 语义是「提交工作区中这些路径的当前内容，**绕过暂存区**」，
+  会把他人在同文件的未暂存改动一并卷入——2026-12-19 第 3 次实证即栽在此处
+  （见 ERR-20261219-CommitPathsBypassesIndex）。
+  同文件多人并行改动时的正确做法：`git apply --cached` 只暂存自己的 hunk，核对后普通 `git commit`。
+- **计数**: RC=3（第 3 实证 2026-12-19 00:39，** promote 阈值已达** → 必须转结构性修复：禁用 `git commit -- <paths>` 写法 + 新增提交集门禁）。
+  第 3 次实证机制 = `git commit -- <paths>` **绕过暂存区**导致同文件他人未暂存 hunk 被卷入
+  （误提交 portfolio_core.py 的 T-1 容忍度功能改动 28 行；自查发现后 `git reset --soft HEAD~1` →
+  `git reset` 清空暂存区 → `git apply --cached` 只暂存自己的注释 hunk → 普通 `git commit` 重提，
+  最终 0582611 仅 13 行注释、他人改动完整留在工作区未暂存）。
+  历史：第 1 次 2026-11-05（索引连坐 13 文件）、第 2 次 2026-12-18 00:30（误卷 28 文件，symlink 别名 + `git add -f` 混入面）。
+  **三次机制不同但同主题「提交集超出意图」**；防法从「路径限定」改为「清空暂存区 + add 精确路径 + 核对暂存区 + 普通 commit」。
 
 ## ERR-20261105-RuntimeMigrationSplitBrain
 - **日期**: 2026-11-05

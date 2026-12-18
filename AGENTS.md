@@ -1087,6 +1087,55 @@ Filesystem MCP 已配置，允许访问以下目录（基于最小权限原则�
 5. **按需搜索** — 使用 filesystem 工具搜索文件时，先确认范围（路径 + 通配符）避免无畏扫描
 6. **文件归类提醒** — Downloads 是临时区，Projects 和 workspace 是持久区。定期整理
 
+### 🔴 Git 提交集纪律（2026-12-19 升格，RC=3 promote 结构性修复）
+
+> **为什么强制**：同主题「提交集超出意图」已第 3 次实证
+> （11-05 索引连坐 13 文件 / 12-18 00:30 误卷 28 文件 / 12-19 00:39 误卷同文件他人 hunk）。
+> **第 3 次实证直接推翻了原防法**——旧规约推荐的 `git commit -- <paths>` 本身就有害，
+> 它是 git 的「工作区路径级快照提交」，**绕过暂存区**，会把同文件他人未暂存 hunk 一并卷入。
+> 本仓多会话并行（同一文件常有多人改动），该写法是误卷的直接成因，不能当防法用。
+
+**正确流程（不可省略任何一步）：**
+
+```bash
+# 1) 看清楚：暂存区是否干净 + 工作区有哪些改动
+git status --porcelain
+# 2) 清空暂存区（多会话并行时索引必有他人残留）
+git restore --staged .  ||  git reset
+# 3) 只 add 我的路径
+git add -- <我的路径>
+# 4) 核对暂存区内容 == 意图（必须看 --stat 确认无他人文件混入）
+git diff --cached --stat
+# 5) 普通提交（**不带任何路径参数**）
+git commit -m "..."
+```
+
+**同文件多人并行改动**（我只想提交自己的 hunk）：
+
+```bash
+git diff -- <file> > /tmp/all.diff          # 拆出 hunk，构造仅含自己 hunk 的 patch
+git apply --cached /tmp/my_hunk.patch      # 只把这一块放进暂存区
+git diff --cached --stat                   # 核对
+git commit -m "..."                        # 普通提交
+```
+
+**禁用清单（零容忍）：**
+
+| 禁用写法 | 危害 |
+|---|---|
+| `git commit -- <paths>` | **绕过暂存区**，提交工作区当前内容 → 卷走他人未暂存 hunk |
+| `git commit -a` / `--all` | 自动暂存所有已跟踪文件改动 → 卷走他人改动 |
+| `git add -A` / `git add .` | 自动暂存全仓 → 卷走他人改动 |
+| `git commit --amend` | 改写已发布历史，多会话并行下高危 |
+
+**自证要求**：每次提交后必须跑 `git log -1 --oneline` + `git show --stat HEAD`
++ `git status --porcelain`，确认提交集 == 意图且他人改动仍留在工作区。
+**禁止预写未发生的 commit hash 或结果。**
+
+**门禁**：`scripts/commit_intent_guard.py`（退出码 0/1，静态扫描仓库脚本里的危险提交写法，
+棘轮模式：存量仅报告、新增才 fail；含未跟踪新文件扫描）
+已接入每周六 `analysis/weekly_full_pipeline.py` 步骤 0e8。
+
 ### 安全检查
 
 Filesystem MCP 的传输协议是 **stdio**（无网络依赖），连接稳定快速。如果工具调用失败：
