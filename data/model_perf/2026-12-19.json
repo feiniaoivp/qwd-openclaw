@@ -1,7 +1,7 @@
 {
   "date": "2026-12-19",
   "provider": "amd-direct",
-  "generated_at": "2026-12-19T15:30:41.231026",
+  "generated_at": "2026-12-19T18:30:40.715271",
   "stats": [
     {
       "log_file": "openclaw-2026-12-19.log",
@@ -120,7 +120,8 @@
         "nvidia-2/minimaxai/minimax-m3.1-flash|rate_limit": 2,
         "amd-direct/DeepSeek-V4.1-Flash|context_overflow": 2,
         "deepseek/deepseek-chat|timeout": 1,
-        "amd-radeon/GLM-5.3-Flash|rate_limit": 1
+        "amd-radeon/GLM-5.3-Flash|rate_limit": 1,
+        "amd-radeon/GLM-5.3-Flash|timeout": 1
       },
       "transport_failures": {},
       "fail_reason_model": {
