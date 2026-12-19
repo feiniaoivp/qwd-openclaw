@@ -1,0 +1,81 @@
+{
+  "date": "2026-12-20",
+  "provider": "amd-direct",
+  "generated_at": "2026-12-20T00:30:41.050006",
+  "stats": [
+    {
+      "log_file": "openclaw-2026-12-20.log",
+      "total_decisions": 1,
+      "success": 1,
+      "fail": 0,
+      "cancelled": 0,
+      "rated_decisions": 1,
+      "success_rate_pct": 100.0,
+      "decisions": {
+        "candidate_succeeded": 1
+      },
+      "reasons": {
+        "unknown": 1
+      },
+      "models": {
+        "GLM-5.3-Flash": 1
+      },
+      "lanes": {
+        "cron-nested": 1
+      },
+      "hourly": {
+        "00": {
+          "success": 1,
+          "fail": 0,
+          "cancelled": 0,
+          "other": 0
+        }
+      },
+      "model_stats": {
+        "GLM-5.3-Flash": {
+          "success": 1,
+          "fail": 0
+        }
+      },
+      "candidate_provider_breakdown": {
+        "amd-direct|candidate_succeeded": 1
+      },
+      "recent_errors": [
+        {
+          "time": "2026-12-20T00:21:12.981+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4.1-Flash",
+          "error": "Error",
+          "cause": "?"
+        },
+        {
+          "time": "2026-12-20T00:21:36.323+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4.1-Flash",
+          "error": "Error",
+          "cause": "?"
+        },
+        {
+          "time": "2026-12-20T00:22:00.128+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4.1-Flash",
+          "error": "Error",
+          "cause": "?"
+        },
+        {
+          "time": "2026-12-20T00:22:25.035+08:00",
+          "type": "provider-error",
+          "model": "DeepSeek-V4.1-Flash",
+          "error": "Error",
+          "cause": "?"
+        }
+      ],
+      "error_count": 4,
+      "upstream_failures": {
+        "amd-direct/DeepSeek-V4.1-Flash|rate_limit": 4
+      },
+      "transport_failures": {},
+      "fail_reason_model": {}
+    }
+  ]
+}
