@@ -1,6 +1,6 @@
 # Model Performance Dashboard — amd-direct（含 amd-radeon 别名）
 
-更新时间: 2026-12-20 01:30:41
+更新时间: 2026-12-20 02:30:39
 追踪日期: 2026-12-20
 
 ## 📊 openclaw-2026-12-20.log
@@ -22,6 +22,7 @@
 | provider/model | 原因 | 次数 |
 |---|---|---|
 | amd-direct/DeepSeek-V4.1-Flash | rate_limit | 4 |
+| nvidia/z-ai/glm-5.3-flash | timeout | 1 |
 
 ### Transport 层失败（连接被掐/断开，区别于上游 5s 无响应 timeout）
 
