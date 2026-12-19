@@ -1954,3 +1954,12 @@ Triage this entry: if the error was real and non-obvious, keep it and fill in th
 ⑦ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
 ⑧ **红线核对**：cron list 实跑（06:00 窗，本 job running 属预期）——error 行 3 job（universe-weekly-refresh 10244d4d ④已验收回 ok / data-lake-daily-incremental 7e014e28 ⑤已定性 / 特高压出海-周复盘报告 6cd3fcb4 ⑤瞬态维持）全部在列 = 真 job 非历史误报；`openclaw_session_sweep` 仍不存在于 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
 ⑨ **本周总结滚动（12-13~12-19）**：新晋升 1 条（git.targeted-commit-swept-prestaged RC=3，12-19 → AGENTS.md「Git 提交集纪律」+ commit_intent_guard 门禁 + 0e8 接线）；RC bump 1 处（12-18 targeted-commit 1→2）；新入账 5 条（12-18 批 4 + 本轮 stub 1）；验证点闭环 2 处（heartbeat 白天恢复销案 12-17 / dist-io-no-timeout 验收提前闭环 12-19）；pending 恒 0。12-18 晚五项修复（登录顺序/标记活性探针/原子写/--help 早返回/增量自愈）均带契约与验收证据在盘，验收自然 run 待下周对照。
+
+## [2026-12-20 每日维护 · 自查（零晋升 / 零 bump / 零新入账，周日零事件维护日）]
+① **零 RC bump / 零新晋升**：RC≥3 家族 14 个防治规则 grep 逐一复核全在位（AGENTS.md/TOOLS.md 锚点 14/14 命中，含 12-19 新晋升「Git 提交集纪律」）；30 天窗口无同签名新复发；观察条（api.wrapper-param-drift RC=2 / cron.exec-env-inherits-proxy-domestic-poison RC=2 等）零新证据。
+② **data-lake-daily-incremental（7e014e28，error 2x 维持）验收未到期**：logs/data_lake_incremental.log mtime 12-18 18:38 零新 run（周日非交易日，job cron 45 17 * * 1-5 不排程）→ 12-19 维护轮「baostock 服务端整窗拒止」定性维持，挂 12-21（周一）17:45 自然 run 验收；无再犯不入账。
+③ **baostock 会话层零新事件**：data_source_sentry 12-20 04:29 tick「login success!」；data/runtime/baostock_blacklist.json last_seen 仍 12-11 17:30，无新封禁。
+④ **Pattern-Key 查重**：全库无未登记重复（12-19 查重后零新增条目；5 组共享计数注记 + 提交集家族维持）。
+⑤ **pending 检查**：grep Status/待审字段全库 pending 残留 0。
+⑥ **红线核对**：cron list 实跑（06:00 窗，本 job running 属预期）——error 行仅 data-lake-daily-incremental（7e014e28，②已定性挂验收）全部在列 = 真 job 非历史误报；`openclaw_session_sweep` 仍不存在于 job 列表 → 历史误报维持仅 warn，未新增条目、未转发。
+⑦ **本周总结滚动（12-14~12-20）**：新晋升 1 条（git.targeted-commit-swept-prestaged RC=3，12-19 → AGENTS.md「Git 提交集纪律」+ commit_intent_guard + 周流水线 0e8，85979e4）；RC bump 3 处（12-14 sentry-predicate 3→4 / 12-17 dist-io-no-timeout 4→5 / 12-18 targeted-commit 1→2）；新入账 7 条（12-14×2 / 12-16×2 / 12-18×2 / 12-19 stub×1）；验证点闭环 3 处（heartbeat 静默期销案 12-17 / universe-weekly 全绿提前闭环 dist-io + eof-busy 12-19 / ip-blacklist 观察结 12-19）；pending 恒 0。
