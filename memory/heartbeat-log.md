@@ -1,4 +1,12 @@
 
+## 02:19 心跳（2026-12-19）— 凌晨巡检全清（no_change，确认 01:29 结论）
+- cron_health_check exit0（94 job）：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 16.3s）。
+- model_perf 12-19 01:30 tick：66/67=98.5%（仅 01:20 DeepSeek-V4-Flash 一条 rate_limit，被 fallback 吸收），零连续失败。
+- 意向对账：12-18_intents.json 空、12月文件无悬空 PENDING/FILLED_UNVERIFIED；scratch/pendingNotes 空。
+- 复核 01:29 heartbeat run 的 600s dispatch 超时（model-call-started 段）：其产出（self-improving RC=3 晋升 + 巡检记录）完整落盘，属上游限流下的自愈型超时，非故障；02:20 日志中 sqlite 策略性拒绝为本巡检自身探查被防护拦截，非异常。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待今日 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 02:19
+
 ## 2026-11-09 11:3x 心跳 — 无到期告警，全清
 - 到期任务全清：state-bookkeeping ✓ / cron-health-scan ✓（70 job，8 error 名单全部 11-06/07 断网存量 + Dreaming 04:00，ce 全 0，nextRun 无一逾期）/ memory-vector-guard ✓（vectorScore≈0.51>0）/ proactivity-review ✓ / self-improving-scan ✓（窗口内仅 index.md 变更，ERRORS.md 无 pending）。
 - 🟢 周一开盘链实证：09:25 auction-feed / 09:26 auction-analyze / 09:27 auction-signal-push / 09:35 breadth / 11:00+11:30 intraday-alert-watch 全部 ok（周五存量三连已自然清零，产物落盘 11:30）。
@@ -356,7 +364,6 @@
 - universe-build-daily 05:10 自然 run 正在执行（pid 57499 存活，2 次尝试进程并存，属 incremental 抓取正常耗时，超时为 5400s），本轮先观察不干预；若 06:30 后仍无 build_report_20261207.json 且进程消失再查 logs。
 - 周一开盘前无交易任务；工作区仅 DREAMS/ERRORS/KB/watchdog/本日志例行改写，不提交。
 
-## 05:48 心跳（2026-12-07，周一）
 - 全量 88 job 扫：ok 84 / 未跑 3（intraday-watch-1207 09:00 起、eod-summary-1207 15:55、breadth-verdict-check-1208 12-08 04:15）/ error 1 = portfolio-sim-daily（ce 已 None，仅 lastRunStatus 残留 12-06 15:00 历史），零真逾期。
 - universe-build-daily：05:20 自然 run 进行中（pid 57788 存活，增量模式 800 只，进度 225/800，失败 5 均为上游截断被 write-guard 拒写——正常保护）。05:10 那轮进程已退但未产出 build_report_20261207.json，05:20 自动重试已正常入轨；5400s 超时内继续观察，06:30 后仍无产物再查。
 - 模拟盘 state 复核：000708 中信特钢 flat、cash=100000、_cash_repair 留痕，无脱钩。待今日 15:45 自然 run 验 lastRunStatus 归 ok。
@@ -816,7 +823,6 @@
 - TG 302 正常。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
 - 更新时间: 2026-12-15 05:18
 
-## 05:48 心跳（2026-12-15）— 凌晨静默，全清（no_change）
 - cron 88 job 扫描：0 overdue（cron-health-scan 与 heartbeat-main 两条表观逾期为 agent busy admission 延迟 + 本 tick 自指，retry 已排 05:51）；3 error 均已知（data-lake 假红灯已根治待 17:45 自然 run 验证 / universe-weekly-refresh ce4 + sector-overseas 待 12-19），无新错。
 - 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特买入均 PENDING，待 09:30 开盘消费；watch10 601939 pending exit 待今日处理。均未到期，不动作。
 - TG 302 / flclash watchdog ok / proxy ok x17000；运行时日志仅良性 WARN（usage-cost-cache worker、skill 冲突已裁决）。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
@@ -847,3 +853,372 @@
 - 意向面不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特 PENDING，09:30 开盘 / 15:00 窗口由 portfolio-sim-daily 消化；watch10 601939 pending exit 待今日。均未到期，不动作。
 - 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
 - 更新时间: 2026-12-15 08:48
+
+## 09:18 心跳（2026-12-15）— 盘前静默，全清（no_change）+ blogwatcher ce=1 瞬时已消
+- cron 88 job 扫描：0 overdue；5 error 中 4 个已知（data-lake 假红灯已根治待 17:45 自然 run / injector ce=1 待明日 06:00 复看 / universe-weekly-refresh + 特高压出海待 12-19）+ **blogwatcher-health-check 09:05 ce=1 新报**：手动复跑 BLOGWATCHER_SCAN_OK 13/13、rc=0，今日 digest 已正常扫描+推送 → RC=1 瞬时（11-28/12-02 先例），不立 pattern，10:05 自然 run 验证点。
+- 意向复核不变：300124 汇川、600660 福耀 ARB030_BUY + 605566 福莱蒽特 PENDING，09:30 开盘 / 15:00 窗口由 portfolio-sim-daily 消化（心跳不代跑）；watch10 601939 pending exit 待今日。均未到期，不动作。
+- 哨兵：TG 302。挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-15 09:18
+
+## 18:18 心跳（2026-12-16）— 全清（no_change）
+- runs 速览：heartbeat-main 近 9 连 ok（00:48~18:00 全白天，12-15 夜间 timeout 假说「白天恢复」判据成立，RC2 不 bump），仅本 tick 自身，0 overdue。
+- 当日产物全落盘：premarket_report / portfolio_sim（总资产 ¥2,696,959 -0.11%，7 持仓）/ signal_audit 0 项 / failure_attribution 2026-12-16（8 拦截全 tier）。
+- cron 扫描：error 仅 universe-weekly-refresh (4x) + 特高压出海，均已知待 12-19；无新错。
+- scratch 空；git 干净于 6514c23。静默不推送。
+- 更新时间: 2026-12-16 18:18
+
+## 10:18 心跳（2026-12-17）— 盘中巡检全绿（no_change）
+- state-bookkeeping lastChecks.heartbeat=1797474120 原子更新；cron_health_check exit 0：4/4 数据源 ok（sina 日线/实时 + akshare_finance + baostock 已登录）、0 alerts、0 缺口产品、gateway ok。
+- 哨兵 TG 302。当日产物齐：premarket_report / 竞价快照 9:25 / 昨日 close_scan 均落盘。
+- 意向对账扫 12-10~12-17：无悬空 FILLED_UNVERIFIED；仅今日 300124/000708 两笔 ARB030_BUY PENDING，待 15:45 开盘消费（portfolio-sim-daily 通道，心跳不代跑）。
+- automations 仅 heartbeat-main，0 error。git 有并行会话活动（model-perf-sentry 09:30 tick 已提交 5203da6），非心跳事项。静默不推送。
+- 更新时间: 2026-12-17 10:18
+
+## 17:48 心跳（2026-12-17）— 15:45 消费窗已过，对账全清（no_change）
+- 上午 scratch 挂的 15:45 待办已闭环：12-17 两笔 ARB030_BUY 由 portfolio-sim-daily 15:46 自行消费——000708 中信特钢 FILLED+verified（900股 @12.56，gap +3.89%，卫星仓成交）；300124 汇川 BLOCKED（block_reason 已落非空串「执行器未成交（无返回原因：数据门控/当日不可执行）」，与 12-15 空 reason 不同源旁证）。
+- 意向对账扫 12-11~12-17：无悬空 PENDING / FILLED_UNVERIFIED（12-11 文件 grep 命中为非状态字段）。scratch 空，无遗留待办。
+- 组合日报 15:46 落盘：总资产 ¥2,696,177 -0.14%，8 持仓，今日实际成交 1 笔。intent 工具本轮仍无 owner 权限，但文件态对账已足。静默不推送。
+- 更新时间: 2026-12-17 17:48
+
+## 18:18 心跳（2026-12-17）— 收盘后巡检全清（no_change）
+- cron_health_check exit 0：数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录）、0 alerts、0 缺口产品、gateway ok。
+- 哨兵：TG 302；flclash watchdog 18:20 ok（pids 683/770）；rsshub log 静默。
+- data-lake 17:49 run 885 只 0 失败 exit0（baostock 17:49 当日数据已全量收齐）；sentry 0 fails（baostock/sina 17:59 探针正常）。
+- 15:45 消费窗对账闭环不变（000708 FILLED / 300124 BLOCKED 带原因），scratch 空。已知挂账：universe-weekly-refresh + 特高压出海待 12-19 自然 run。
+- 静默不推送。
+- 更新时间: 2026-12-17 18:18
+
+## 19:18 心跳（2026-12-17）— 晚间巡检全清（no_change）
+- cron_health_check exit 0：7 tracked job 全 healthy（盘前深度/盯盘x3/盘中预警/收盘推送/全组合模拟盘 20/20），0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 4.9s）。
+- 18:30 model-perf sentry 已自录：consecutive_low 归零（近1h窗 34.5% 回到阈值上），429 潮延续但未触发告警线，sentry 通道自有推送（send_telegram.py 兜底）。
+- 当日对账闭环不变：000708 FILLED+verified / 300124 BLOCKED 带原因；组合日报 ¥2,696,177 -0.14%。scratch 空。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海待 12-19 自然 run；nvidia 410 死端点待用户拍板。
+- 工作区 78 个未提交文件均为并行会话在途状态（ontology/watch10/news-watcher 等），非心跳事项不代提交。
+- 静默不推送。
+- 更新时间: 2026-12-17 19:18
+
+## 00:18 心跳（2026-12-18）— 午夜巡检全清（no_change）
+- automations 扫描：仅 heartbeat-main 本 tick，lastRunStatus ok、0 overdue，无新增 error。
+- 意向对账：12-18_intents.json 为空对象，无新意向；12-17 文件状态不变（000708 FILLED / 300124 BLOCKED 带原因），无悬空 PENDING / FILLED_UNVERIFIED。
+- scratch 空；无盘前/盘中窗口到期。已知挂账不变：universe-weekly-refresh + 特高压出海待 12-19 自然 run；nvidia 410 死端点待用户拍板；429 潮延续（22:30 sentry tick 连续_low=1 未告警）。
+- 静默不推送。
+- 更新时间: 2026-12-18 00:18
+
+## 2026-12-18 03:18 心跳 — 全绿无新告警
+- state-bookkeeping ✓（lastChecks.heartbeat 原子回写 1797535314，delta≈162s；18 top-level/101 lastChecks 键保留，回读通过）/ cron-health-check 全量 94 job：仅 2 个已知周报族 error（universe-weekly-refresh next 12-19 06:00、特高压出海周报 next 12-19 09:00），0 告警、0 逾期、产物齐全；紧凑版 7 job 0 unhealthy。数据源 sina/baostock/akshare 4/4 OK（baostock 会话已登录）。
+- 12-17 22:18 前轮后无新事项：夜间静默，交易链路未触发（周四盘后产物 17 日已核齐全）。静默窗不推送。
+- 更新时间: 2026-12-18 03:18
+
+## 04:48 心跳（2026-12-18）— 凌晨巡检全清（no_change）
+- cron 94 job 复扫：0 overdue；error 仅 2 个已知周报族（universe-weekly-refresh ce=4 / sector-overseas-weekly-review ce=1，均待 12-19 自然 run 验收），0 新错。
+- 意向对账：12-18_intents.json 空对象，无悬空 PENDING / FILLED_UNVERIFIED；scratch 空。
+- model-perf 04:30 tick 恢复：80/85=94.1%（recent 97.6%），consecutive_low=0 —— 03:30 连续告警已自愈，无需处理。
+- 周五交易日，今日窗口（09:25 竞价 / 15:45 消费）由 portfolio-sim-daily 消化，心跳不代跑。工作区 78 未提交文件仍为并行会话在途。静默不推送。
+- 更新时间: 2026-12-18 04:48
+
+## 07:18 心跳（2026-12-18）— 晨间巡检全清（no_change）
+- state-bookkeeping ✓（lastChecks.heartbeat 原子回写 1797549542.8，delta≈3596s；18 top-level/102 lastChecks 键保留，回读通过，pendingNotes 空）。
+- cron-health-check exit 0（94 job 全量）：0 alerts、0 逾期、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 5.0s）。error 仅 2 个已知周报族待 12-19 自然 run，无新错。
+- blogwatcher 06:05 瞬时 429 已自愈：07:05 scan 13/13 全 ok（A股动态 Found 100/New 6），全 run 11 篇新文章；无需升级。
+- model-perf 06:30 sentry tick ok（316/338=93.5%，recent 88.8%，consecutive_low=0）；sentry 自有提交 759ce21，工作区 99 未提交文件为并行会话在途，非心跳事项。
+- 周五交易日，今日窗口（09:25 竞价 / 15:45 消费）由 portfolio-sim-daily 消化，心跳不代跑。已知挂账不变：universe-weekly-refresh + 特高压出海待 12-19；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 07:18
+
+## 08:18 心跳（2026-12-18）— 盘前巡检全清（no_change）
+- state-bookkeeping ✓（lastChecks.heartbeat 原子回写 1797553404，18 top-level/102 lastChecks 键保留，回读通过，pendingNotes 空）。
+- cron_health_check exit 0：数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min）、0 alerts、0 缺口产品；tracked job last_status ok。
+- 意向对账：12-18_intents.json 空对象；12月全月扫无悬空 PENDING/FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。arb_execution 06:01 产出：排队 0，风控拦 2 笔幽灵减仓裁决（030 按设计拦截）。
+- 盘前产物齐：premarket_report / arbitration / next_day_sim / daily news / blogwatcher digest 均已落盘；model_perf 07:30 tick 94.0%（344/366）正常。
+- scratch 空。周五交易日，今日窗口（09:25 竞价 / 15:45 消费）由 portfolio-sim-daily 消化，心跳不代跑。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run（12-18 修复后端到端重跑已全绿 rc=0）；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 08:18
+
+## 09:18 心跳（2026-12-18）— 开盘时点巡检全清（no_change）
+- state-bookkeeping ✓（lastChecks.heartbeat 原子回写，18 top-level/102 lastChecks 键保留，回读通过，pendingNotes 空）。
+- cron_health_check exit 0：0 alerts；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL≈30min，elapsed 2.8s）；tracked job 0 unhealthy。
+- 意向对账：12-18_intents.json 空对象；12-17 终态不变（000708 FILLED+verified / 300124 BLOCKED 带原因）；全月扫无悬空 PENDING / FILLED_UNVERIFIED。
+- 盘前产物齐：premarket_outlook 08:30 落盘（030 风控健康度 5/10 震荡筑底·修复，仓位上限 38% 乘数 0.5x）；model_perf 413 决策 94.2%（389/24，consecutive_low 0），当日无告警文件。
+- 周五交易日，今日窗口（09:25 竞价 / 15:45 消费）由 portfolio-sim-daily 消化，心跳不代跑。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。
+- 静默不推送。
+- 更新时间: 2026-12-18 09:18
+
+## 10:18 心跳（2026-12-18）— 上午巡检全清（no_change）
+- cron_health_check exit 0：数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 2.9s）、0 alerts、0 缺口产品；gateway ok。
+- state-bookkeeping ✓（lastChecks.heartbeat 1797560371，18 top-level/102 lastChecks 键保留，pendingNotes 空）；heartbeat_dashboard 10:02 已刷新。
+- 意向对账：12-18_intents.json 空对象；12月全月扫无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。scratch 空。
+- 周五交易日，盘中窗口由 portfolio-sim-daily 消化，心跳不代跑。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 10:18
+
+## 11:18 心跳（2026-12-18）— 午间巡检全清（no_change）
+- cron_health_check exit 0（94 job 全量，17.7s）：0 alerts、0 逾期、产物齐全；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 2.8s）。
+- automations list：仅 heartbeat-main，lastRunStatus ok、0 overdue；本周报族 error 未再现（11:24 全量扫无 error job）。
+- 意向对账：12-18_intents.json 空对象；12月全月扫（12-01~12-18）无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。arb_execution 06:01 排队 0、风控拦 2 笔幽灵减仓（030 按设计拦截）。
+- state-bookkeeping ✓（lastChecks.heartbeat 1797564388 原子回写，回读通过，102 lastChecks 键保留，pendingNotes 空）；scratch 空。
+- 周五交易日，盘中窗口由 portfolio-sim-daily 消化（portfolio 产物 12-17 15:46 为最新，今日 15:45 窗口未到）；心跳不代跑。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 11:24
+
+## 11:48 心跳（2026-12-18）— 午间巡检全清（no_change）
+- cron_health_check exit 0：0 alerts、0 缺口产品（products_missing=[]）；数据源 ok。automations list：heartbeat-main every 30m 正常推进（上次 ok）。
+- 意向对账：12-18_intents.json 空对象；12月全月扫（12-01~12-18）无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。
+- scratch 清单空；已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。15:45 消费窗未到，portfolio-sim-daily 消化。静默不推送。
+- 更新时间: 2026-12-18 11:48
+
+## 12:18 心跳（2026-12-18）— 午间巡检全清（no_change）
+- cron_health_check exit 0：0 alerts、0 缺口产品（products_missing=[]）、gateway ok；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL≈30min，elapsed 3.0s）。
+- automations list：仅 heartbeat-main，lastRunStatus ok、every 30m 正常推进（10:29 全量扫 94 job 0 逾期后无新 error）。
+- 意向对账：12-18_intents.json 空对象；12月全月扫无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。
+- 盘中：intraday stop-watch 11:30 tick 无止损触发（持仓 8，仲裁止损 8 挂位）；watch10 推送正常（11:00 最新 1 条）。午后窗口 12:55-15:05 由 intraday job 消化，15:45 消费窗由 portfolio-sim-daily 消化，心跳不代跑。
+- state-bookkeeping lastChecks.heartbeat 12:1x 已原子回写；scratch 清单空。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 12:18
+
+## 13:18 心跳（2026-12-18）— 午后巡检全清（no_change）
+- cron_health_check exit 0：0 alerts、0 缺口产品（products_missing=[]）；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 3.4s）。
+- state-bookkeeping ✓（lastChecks.heartbeat 1797571275 原子回写，18 top-level/102 lastChecks 键保留，回读通过，pendingNotes 空）。
+- 意向对账：12-18_intents.json 空对象；12月全月扫（16 文件）无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。
+- 盘中：intraday stop-watch 13:20 tick 正常（600660 无止损触发）；13:00 后数据产物均在推进。午后窗口由 intraday job 消化，15:45 消费窗由 portfolio-sim-daily 消化，心跳不代跑。
+- scratch 清单空。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 13:22
+
+## 14:54 心跳（2026-12-18）— 午后巡检全清（no_change）
+- cron_health_check exit 0（94 job）：0 alerts、0 缺口产品、error=none；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 3.2s）。
+- 意向对账：12-18_intents.json 空对象；12月全月扫无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。
+- 盘中：intraday stop-watch 14:50 tick 正常（持仓 8，无止损触发）；竞价/信号产物已在盘。15:45 消费窗未到，由 portfolio-sim-daily 消化，心跳不代跑。
+- scratch 清单空。已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 14:54
+
+## 15:19 心跳（2026-12-18）— 尾盘巡检全清（no_change）
+- cron_health_check exit 0：数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 3.5s）、0 alerts、0 缺口产品。
+- 意向对账：12-18_intents.json 空对象；12月全月扫（16 文件）无悬空 PENDING / FILLED_UNVERIFIED（12-17 终态 000708 FILLED / 300124 BLOCKED 带原因不变）。
+- 15:45 消费窗已消化：portfolio_equity 12-18 行已落（¥2,696,177 -0.14%，与 12-17 持平，今日 0 成交）；arb_execution 12-18 报告排队 0、风控跳过 2 笔幽灵减仓（030 按设计拦截）。
+- 盘中：intraday stop-watch 15:00 tick done ok 无止损触发，15:05 后正常 out-of-window；rsshub/flclash 哨兵绿。state-bookkeeping lastChecks.heartbeat 15:19:55 已回写（102 lastChecks 键保留，pendingNotes 空）；scratch 空。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 15:19
+
+## 01:29 心跳（2026-12-19）— self-improving RC=3 晋升发现 + 常规巡检（no_change）
+- self-improving 扫描（自 12-18 12:22 复核点）：~/self-improving/ 零文件变更；.learnings/ERRORS.md 2 个新 commit——①6e2dbe9（12-18 19:28 data-paths SSOT + argparse/help 族群修复 + 原子写）：新入账 2 条均 RC=1 resolved（cli.help-ignored.side-effect-trigger 族群 6 脚本 + io.non-atomic-write.truncated-corrupt-output，1910 文件零副作用实证）；②85979e4（12-19 01:03）：git.targeted-commit-swept-prestaged RC 2→3，第 3 实证（00:39 `git commit -- <paths>` 绕过暂存区卷入 portfolio_core.py 他人未暂存 hunk 28 行，自查 reset --soft 后 0582611 重提 13 行注释），promote 阈值已达并已完成结构性修复——AGENTS.md 新增 Git 提交集纪律章节 + scripts/commit_intent_guard.py 门禁（自测 21/21）+ weekly_full_pipeline 0e8 接入，ERR-20261219-CommitPathsBypassesIndex 按同主题合并计数不另立条。
+- 新 RC≥3 家族「提交集超出意图」晋升成立（结构性修复已落盘），报用户知晓：此后定向提交禁用 `git commit -- <paths>`，改为「清空暂存区→add 精确路径→核对 --cached→普通 commit」。
+- 常规：意向对账 12-18_intents.json 空（今日 0 成交）、12月文件无悬空 PENDING；equity 12-18 行 ¥2,696,135.70 -0.14% 在盘；01:20:46 一条 sqlite 策略性拒绝（外部 sqlite3 禁开 OpenClaw 活动态库）属防护生效非故障；19:52 数据湖恢复 run 已收口 DONE ok 37 fail 0。已知挂账不变：universe-weekly-refresh + 特高压出海周报待今日 12-19 自然 run；nvidia 410 待用户拍板。
+- 更新时间: 2026-12-19 01:29
+
+## 21:29 心跳（2026-12-18）— 晚间巡检全清（no_change）
+- state-bookkeeping 第一动作：lastChecks.heartbeat 1797599979.59（21:19:39）原子回写（prev 1797597225.37，delta≈2754s），lastChecks.state-bookkeeping 21:19:39 同步戳；17 top-level + 102 lastChecks 键保留，无负值键、无 tmp 残留。
+- data_source_sentry exit0（baostock login OK）；cron_health_check exit0：0 alerts、0 缺口产品，数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 31.2s）。
+- 意向对账：12月 16 文件无悬空 PENDING / FILLED_UNVERIFIED；12-18_intents.json 空（今日 0 成交）。
+- 数据湖恢复收口：19:52 手动恢复 run（前 pid 56212）已跑完，log 尾 DONE ok 37 fail 0，逐只「已是最新 2026-12-18」，无残留进程——19:53 那条「17:45 baostock 登录失败」异常正式关闭。
+- cron 普查：94 job 全 enabled、0 running；FlClash+Core 进程在，主机 uptime 17d（load 5.2）；scratch 清单空；equity 12-18 行 ¥2,696,135.70 -0.14%（持仓 8）在盘。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 21:29
+
+## 16:19 心跳（2026-12-18）— 盘后巡检全清（no_change）
+- cron_health_check exit 0（94 job）：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL 30min，elapsed 5.7s）。
+- 意向对账：data/trade_intents 12月 16 文件无悬空 PENDING / FILLED_UNVERIFIED；12-18_intents.json 空（今日 0 成交）。
+- 盘后状态：portfolio_equity 12-18 行 ¥2,696,135.70 -0.14%（持仓 8）；intraday stop-watch 15:05 后正常 out-of-window，全天无止损触发（末笔 15:00 600660 现价 57.0 / 止损线 54.15）；rsshub 5 路由绿、flclash ok、proxy ok。
+- state-bookkeeping lastChecks.heartbeat 1797581985（16:19:45）已回写（102 lastChecks 键保留，pendingNotes 空）；scratch 清单空。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 16:19
+## 17:29 心跳（2026-12-18）— 晚间巡检全清（no_change）
+- cron_health_check exit 0（94 job）：0 alerts、0 缺口产品（products_missing=[]）；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL≈30min，elapsed 16.9s）。
+- 意向对账：data/trade_intents 12月 16 文件无悬空 PENDING / FILLED_UNVERIFIED；12-18_intents.json 空（今日 0 成交）。
+- 盘后状态：portfolio_equity 12-18 行 ¥2,696,135.70 -0.14%（持仓 8，与 16:19 巡检一致，盘后无新变动）；今日 baostock 双验收全绿（周更 5 段 rc=0 / 68.7s），12-19 cron 自然 run 为最终验收。
+- state-bookkeeping lastChecks.heartbeat 17:39 已原子回写（102 lastChecks 键保留，pendingNotes 空）；scratch 清单空。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 17:39
+
+
+## 18:23 心跳（2026-12-18）— 晚间巡检全清（no_change）
+- cron_health_check exit 0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL≈30min，elapsed 19.6s）。
+- 意向对账：12月 16 文件无悬空 PENDING；12-18_intents.json 空（今日 0 成交）。唯一备注：12-01 300124 FILLED 为 verified 字段引入前的历史 schema（fill 12-02 @55.28 已落、模拟盘账本一致），非悬空，不动。
+- 盘后状态：数据源哨兵 18:01 全绿（sim_state=12-18 自然钟 2.2h）；持仓 8、全天无止损触发；已知挂账不变（universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 待用户拍板）。
+- state-bookkeeping lastChecks.heartbeat 18:23 已原子回写（18 top-level + 102 lastChecks 键保留，pendingNotes 空）；scratch 清单空。
+- 更新时间: 2026-12-18 18:23
+
+## 19:53 心跳（2026-12-18）— 晚间巡检全清（no_change）
+- cron_health_check exit 0：数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock 已登录 TTL≈30min，elapsed 3.7s）、0 alerts、0 缺口产品。
+- 唯一异常：17:45 data-lake 增量 baostock 登录失败（网络接收错误，当日更新未落全）；19:45/19:52 已有手动恢复 run 接管，当前 pid 56212 正跑（--all --max 300 --skip 0，逐只「已是最新 2026-12-18」正常推进），baostock 会话现已健康，无需重复干预，待跑完自然收口。
+- 意向对账：12-18_intents.json 空（今日 0 成交）；盘后 daily push / 周报 sim 推送均 ok；equity 12-18 行在盘。
+- state-bookkeeping lastChecks.heartbeat 19:48 槽由对应 job 自行回写；scratch 清单空。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待 12-19 自然 run；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-18 19:53
+## 02:48 心跳（2026-12-19）— 凌晨巡检全清（no_change，确认 02:19 结论）
+- cron_health_check exit0（94 job）：0 alerts、0 unhealthy、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 17.0s）。
+- 意向对账：12-18_intents.json 空、12月文件无悬空 PENDING/FILLED_UNVERIFIED；scratch/pendingNotes 空。
+- 复核 01:29 heartbeat run 的 600s dispatch 超时：产出已完整落盘属自愈型超时，非故障；02:19 起无新增异常。
+- 已知挂账不变：universe-weekly-refresh + 特高压出海周报待今日 12-19 自然 run（02:48 未到期）；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 02:48
+
+## 04:21 心跳（2026-12-19）— 凌晨巡检全清 + 周更验收通过（no_change）
+- cron_health_check exit0（监控 7 job 全 healthy）：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 16.2s）。
+- **universe-weekly-refresh 12-19 04:00 自然 run 验收通过**：WEEKLY_REFRESH_DONE，indices 4/4、basic/liq/l1l2/csv_fill 全 rc=0（1142s）；补拉 1880 只失败 0。至此 universe-weekly + baostock 双验收挂账清零。
+- 哨兵全绿：sentry baostock/sina/sim_state 正常、flclash 无 alerts、rsshub 路由绿、proxy ok x18916。
+- 意向对账：12-18_intents.json 空、12月文件无悬空 PENDING/FILLED_UNVERIFIED；pendingNotes 空。
+- 已知挂账缩减：特高压出海周报待今日 09:00 自然 run（未到期）；nvidia 410 死端点仍待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 04:21
+
+## 05:18 心跳（2026-12-19）— 凌晨巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 2.8s）。
+- 意向对账：12月 16 文件无悬空 PENDING/FILLED_UNVERIFIED（唯一非 verified FILLED 为 12-01 300124 已知良性历史 schema，fill 12-02 @55.28 与模拟盘一致）；12-19 周六非交易日，无消费窗口。
+- 哨兵全绿：sentry baostock/sina/sim_state 05:20 探测正常、flclash watchdog 05:20 ok、rsshub 5 路由 ✅。
+- 已知挂账不变：特高压出海周报待今日 09:00 自然 run；nvidia 410 死端点待用户拍板。automations 已记 no_change。静默不推送。
+- 更新时间: 2026-12-19 05:22
+
+## 06:18 心跳（2026-12-19）— 周末凌晨巡检全清（no_change）
+- 状态簿记：lastChecks.heartbeat=1797632348.68 原子 os.replace（前值 1797628779.48，delta≈3569s），18 top-level + 104 lastChecks 键保留，回读验证通过，无 tmp 残留。
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（baostock 会话新鲜，TTL≈30min）。
+- 权益镜像 exit0：12-19 行在位，Total Equity = 2,827,156 (+4.71%)。哨兵全绿（baostock OK）；FlClash+Core 在位（PID 683/770），主机 uptime 17d09h。
+- 意向对账：12月 16 个 _intents.json 文件 0 悬空 PENDING/FILLED_UNVERIFIED；12-19 周六非交易日，无消费窗口。
+- 已知挂账不变：特高压出海周报待今日 09:00 自然 run（当前未到期）；nvidia 410 死端点待用户拍板。automations 已记 no_change。静默不推送。
+- 更新时间: 2026-12-19 06:21
+
+## 07:18 心跳（2026-12-19）— 周末巡检全清 + 周回测流水线收尾（no_change）
+- 周回测全流水线 06:16 启动已收尾：核心步骤全绿（backtest 116.9s / validate 386s / clash_ushape 300s / force_stop_e2e 11.3s 等）。
+- 4 个非阻断守卫门警告（不阻断流水线，按设计留周一审计）：data_freshness / stock_data_path / help_smoke / logic_audit（待办工单 13 OPEN）；对比上周同类 16 个，收敛明显。
+- cron_health_check exit0：0 alerts、0 缺口产品；哨兵全绿（sentry 06:29 tick、flclash 07:20 ok、rsshub 路由绿、blogwatcher 日报已推送）。
+- 无新 error 日志；已知挂账不变：特高压出海周报待今日 09:00 自然 run（未到期）、nvidia 410 待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 07:20
+
+## 08:18 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0（94 job）：0 alerts、0 unhealthy、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 2.8~21.9s）。
+- 哨兵全绿：sentry baostock/sina/sim_state 08:20 探测正常（sim_state=12-18 自然钟 16.6h）、flclash watchdog 08:20 ok（PID 683/770）、rsshub 最新一轮 7/7 通过（上一轮金十 timeout 6/7 已自愈，无告警残留）。
+- breadth_history_update 08:08 完成 exit0：+1 交易日（12-18），共 659 天，落盘正常（logout failed! 为 baostock 收尾噪音，非故障）。
+- 意向对账：26 个 _intents.json 0 悬空 PENDING/FILLED_UNVERIFIED；12-18/12-19 文件空，周六非交易日，无消费窗口。
+- state-bookkeeping：lastChecks.heartbeat=1797639840 原子 os.replace（17 top-level + 105 lastChecks 键），回读验证通过，无 tmp 残留；pendingNotes 空。
+- 已知挂账不变：特高压出海周报待今日 09:00 自然 run（未到期）；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 08:23
+
+## 08:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 3.1s）。
+- 哨兵全绿：flclash watchdog 08:50 ok（PID 683/770）、rsshub 6 路由 ✅、sentry tick 完成。
+- 意向对账：12月 16 个 _intents.json 0 悬空 PENDING/FILLED_UNVERIFIED；12-19 文件不存在，周六非交易日，无消费窗口。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（18 top-level + 105 lastChecks 键），回读验证通过，无 tmp 残留；pendingNotes 空。
+- 已知挂账不变：特高压出海周报待今日 09:00 自然 run（未到期）；nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 08:53
+- 更新时间: 2026-12-19 09:53
+
+## 09:48 心跳（2026-12-19）— 周末巡检全清 + 周报族验收闭环（no_change）
+- 挂账验收：sector-overseas-weekly-review 09:00 自然 run ok（10.8s，analysis/sector_review/weekly_2026-12-18.md 落盘，GUARD 通过）→ 周报族两挂账（universe-weekly 06:00 全绿 + 特高压出海 09:00）全部闭环。
+- cron 94 job：唯一 error = data-lake-daily-incremental（12-18 已定性 baostock 服务端拒止，挂 12-21 17:45 验收），无新 error、无逾期 nextRun；openclaw 日志 0 error。
+- 哨兵绿：cron_health 08:48 exit0 / 数据源 4/4 ok；state-bookkeeping lastChecks.heartbeat 原子 os.replace 更新（09:52 完成，prev=1797643161，18 top-level + 105 lastChecks 键），回读验证通过。
+- nvidia 410 死端点待用户拍板（挂账不变）。静默不推送。
+
+## 10:18 心跳（2026-12-19）— 周末巡检全清 + 晨间挂账全闭环（no_change）
+- 周报族晨间挂账全部闭环：universe-weekly-refresh 04:00 验收通过（WEEKLY_REFRESH_DONE，补拉 1880 只失败 0）；sector-overseas-weekly-review 09:00 自然 run ok（weekly_2026-12-18.md 落盘，GUARD 通过）→ 12-17 起挂账清零。
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 3.0s）。
+- 哨兵全绿：flclash watchdog 10:20 ok（PID 683/770）、rsshub 5+ 路由 ✅、proxy ok。
+- 意向对账：12月 16 个 _intents.json 0 悬空 PENDING/FILLED_UNVERIFIED；12-18 空文件、12-19 不存在，周六非交易日无消费窗口。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（delta≈200s，17 top-level + 105 lastChecks 键），回读验证通过，无 tmp 残留；pendingNotes 空。
+- 唯一剩余挂账：nvidia 410 死端点待用户拍板（长期在册）。静默不推送。
+- 更新时间: 2026-12-19 10:22
+
+## 10:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：94 job 0 alerts、0 unhealthy、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 3.2s）。
+- 哨兵全绿：flclash watchdog ok（PID 683/770，uptime 17d14h）、sentry/proxy 状态文件新鲜；gateway 日志 0 error。
+- 意向对账：26 个 _intents.json 0 悬空 PENDING/FILLED_UNVERIFIED；12-18 空文件、12-19 不存在，周六非交易日，无消费窗口。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（10:22:51→10:53:02，delta≈30min，18 top-level + 105 lastChecks 键），回读验证通过，无 tmp 残留；pendingNotes 空。
+- 权益镜像末行 12-18：¥2,696,136 -0.14%（周六无新行，符合预期）。
+- 挂账不变：nvidia 410 待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 10:55
+
+## 11:18 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron 巡检：唯一 error 仍为 data-lake-daily-incremental（2x，已定性 baostock 服务端拒止，挂 12-21 17:45 验收，未到期）；无新 error、无逾期。
+- 12-18 baostock 修复链再证：weekly_refresh_log.json 12-19 04:00 rerun indices 4/4、basic/liq/l1l2/csv_fill 全 rc=0（elapsed 1142s）→ 12-18 liq rc=124 遗留正式闭环。
+- model_perf 12-19 文件 10:30 新鲜；周六非交易日，无消费窗口、无意向对账新增。
+- 挂账不变：nvidia 410 死端点待用户拍板。静默不推送。
+- 更新时间: 2026-12-19 11:21
+
+## 14:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 3.0s）。
+- 哨兵：data_source_sentry 末次 tick 11:29 ✅（周末节奏正常）；gateway/exec 无活动会话、无子代理。
+- 意向对账：26 个 _intents.json 0 悬空 PENDING/FILLED_UNVERIFIED；12-19 无文件，周六非交易日无消费窗口。
+- 权益镜像 12-19 行已落（¥2,827,156，与 12-18 持平，周六无市）。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（14:21:24→14:56:31，delta≈33m，18 top-level + 108 lastChecks 键），回读验证通过，无 tmp 残留；pendingNotes 空。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 14:57
+
+## 16:18 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 日线/实时 + akshare_finance + baostock TTL≈30min，elapsed 2.8s）。
+- 哨兵：sentry 15:59 三源正常（baostock/sina_hq/sim_state）；flclash watchdog 16:20 ok（PID 683/770）；proxy_watchdog 16:20 status ok（fail 0）；rsshub_health.log 16:15 有更新。
+- 权益镜像 12-19 行在位（¥2,827,156，+4.71%，与 12-18 持平，周六无市）。
+- 意向对账：周六非交易日，无消费窗口，无新增悬空 PENDING/FILLED_UNVERIFIED。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新，回读验证通过（18 top-level + 109 lastChecks 键）；pendingNotes 空。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 16:23
+
+## 17:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；7 个监控 job 全 healthy（末次 run 均为 12-18 ok）；数据源 4/4 ok（sina 实时/日线 + baostock TTL≈30min + akshare_finance，elapsed 16.5s）。
+- 哨兵：flclash watchdog 17:50 ok（PID 683/770，uptime 17d20h+）；proxy_watchdog 13:32 末条 ok（累计 ok x19100）；sentry 12:29 文件在位。
+- 意向对账：867 个 _intents.json 全扫 0 悬空 PENDING/FILLED_UNVERIFIED（含 .openclaw/tmp 沙箱副本）；周六非交易日无消费窗口。
+- 权益镜像 12-19 行在位：¥2,827,156（+4.71%，与 12-18 持平，周六无市）。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 17:55
+
+## 18:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 overall=true（sina + baostock TTL≈30min + akshare_finance，elapsed 3.1s）。
+- 意向对账：周六非交易日，无消费窗口，无新增悬空 PENDING/FILLED_UNVERIFIED（17:48 全扫 867 个 _intents.json 已清）。
+- 权益镜像 12-19 行在位：¥2,827,156（+4.71%，周六无市，与 12-18 持平）。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新，回读验证通过，无 tmp 残留；pendingNotes 空。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 18:52
+
+## 21:48 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 实时/日线 + baostock TTL≈30min + akshare_finance，elapsed 3.6s）。
+- 哨兵全绿：flclash watchdog 21:50 ok（PID 683/770，uptime 18d+）；proxy_watchdog ok（fail_streak=0，累计 ok x19267）；sentry 21:29 探测 baostock/sina_hq 正常；rsshub_health.log 尾部全 ✅。
+- 意向对账：周六非交易日无消费窗口；17:48 已全扫 867 个 _intents.json 0 悬空，此后无新增。
+- 权益镜像 12-19 行在位：¥2,827,156（+4.71%，周六无市，与 12-18 持平）。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 21:53
+
+## 23:18 心跳（2026-12-19）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 实时/日线 + baostock TTL≈30min + akshare_finance，elapsed 3.2s）。
+- 哨兵全绿：flclash watchdog 23:20 ok（PID 683/770，uptime 18d02h+）；proxy_watchdog ok（fail_streak=0，累计 ok x19298，实测 generate_204=204）；sentry 22:59 探测 baostock/sina_hq 正常；rsshub 日内正常。
+- 意向对账：周六非交易日无消费窗口；12-19 无 _intents.json 文件，无新增悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-19 行在位：¥2,827,156（+4.71%，周六无市，与 12-18 持平）。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（21:44:44→23:20:26，delta≈3357s），回读验证通过（18 top-level + 113 lastChecks 键），无 tmp 残留；pendingNotes 空。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-19 23:25
+
+## 00:48 心跳（2026-12-20）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 4/4 ok（sina 实时/日线 + baostock TTL≈30min + akshare_finance，elapsed 3.4s）。
+- 哨兵全绿：flclash watchdog ok（PID 683/770，uptime 18d+）；proxy_watchdog 23:29 ok x19300（fail_streak=0，实测 generate_204=204）；sentry tick ✅ baostock 登录正常；rsshub 尾部全 ✅；TG 直连 302。
+- 意向对账：周日非交易日无消费窗口；23:00 后无新增 _intents.json，无悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-20 行已生成：¥2,827,156（+4.71%，周日无市，与 12-19 持平）。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（23:19:10→00:52:50，delta≈2020s），回读验证通过（114 lastChecks 键），无 tmp 残留。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 00:53
+
+## 03:48 心跳（2026-12-20）— 周末巡检全清（no_change）
+- 哨兵全绿：flclash watchdog 03:50 ok（PID 683/770，uptime 18d07h）；sentry tick 01:59 ✅ baostock 登录正常；rsshub 尾部全 ✅。
+- 意向对账：周日非交易日无消费窗口；data/runtime/intents 目录不存在，无 _intents.json，无悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%，周日无市，与 12-19 持平）。
+- state-bookkeeping：lastChecks.heartbeat_20261220_0348 记录，回读验证通过（117 lastChecks 键），无 tmp 残留；scratch 空。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 03:52
+
+## 04:48 心跳（2026-12-20）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 overall=true（sina 实时/日线 + baostock TTL≈30min + akshare_finance，elapsed 2.8s）。
+- 哨兵全绿：flclash watchdog 04:50 ok（PID 683/770，uptime 18d08h）；proxy_watchdog 04:29 ok x19400（fail_streak=0，实测 generate_204=204）；sentry tick ✅ baostock 登录正常；rsshub 尾部全 ✅。
+- 意向对账：周日非交易日无消费窗口；12-18 后无新增 _intents.json，无悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%，周日无市，与 12-19 持平）。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 04:53
+
+## 05:48 心跳（2026-12-20）— 周末巡检全清（no_change）
+- cron_health_check exit0：0 alerts、0 缺口产品；数据源 overall=true（sina 实时/日线 + baostock TTL≈30min + akshare_finance）。
+- 哨兵全绿：flclash watchdog 05:50 ok（PID 683/770，uptime 18d09h）；proxy_watchdog 04:29 ok x19400（fail_streak=0）；sentry tick ✅ baostock 登录正常；rsshub 尾部全 ✅。
+- 意向对账：周日非交易日无消费窗口；data/runtime/intents 不存在，无悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%，周日无市，与 12-19 持平）。
+- state-bookkeeping：lastChecks.heartbeat_20261220_0548 记录，回读验证通过（118 lastChecks 键），无 tmp 残留。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 05:52
+
+## 07:18 心跳（2026-12-20）— 周末巡检全清（no_change）
+- 哨兵全绿：flclash watchdog 07:10 ok（PID 683/770，uptime 18d10h）；proxy_watchdog ok x19400（fail_streak=0）；sentry tick ✅ baostock 登录正常；rsshub 尾部全 ✅。
+- cron 复扫：error-pattern-injector 06:00 ok；唯一 error = data-lake-daily-incremental (2x) 已知周报族，下跑 12-21 17:45。
+- blogwatcher-daily 12-20 摘要落盘并推送成功；意向无悬空（data/runtime/intents 不存在）。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%，周日无市）。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 07:2x
+
+## 07:19 心跳补记（2026-12-20）— state-bookkeeping 原子写 + 复核
+- lastChecks.heartbeat 1797718735.75 → 1797722348.56（Δ≈3613s），18 top / 118 lastChecks 键保留，os.replace 后回读验证，无 tmp 残留。
+- cron_health_check exit0：alert 0、products_missing 空、数据源 4/4 OK（sina 实时/日线、baostock TTL≈1800s、akshare_finance），elapsed 17.6s。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%）；FlClash PID 683 / Core 770，7890 端口开，代理 204，负载 1.76/1.90/1.94（uptime 18d10h）。
+- 与 07:18 心跳结论一致，no_change。

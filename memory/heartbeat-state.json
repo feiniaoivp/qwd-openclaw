@@ -1,6 +1,6 @@
 {
   "lastChecks": {
-    "heartbeat": 1797295890.4035132,
+    "heartbeat": 1797722348.556044,
     "heartbeat_20261126_1042": 1795660969,
     "data_freshness_audit": 1797031264.65918,
     "promotion_guard_check": 1813750000,
@@ -8,8 +8,8 @@
     "memory-vector-guard": 1795431719,
     "proactivity-review": 1796159956,
     "self-improving-scan": 1795431719,
-    "state-bookkeeping": 1797189795.648118,
-    "heartbeatIso": "2026-12-15T08:48+08:00",
+    "state-bookkeeping": 1797602081.9489658,
+    "heartbeatIso": "2026-12-20T00:52:50+08:00",
     "proactivity": "2026-11-21 18:39",
     "self-improving": "2026-11-21 18:39",
     "blogwatcher_feed_repair": 1795868648,
@@ -99,73 +99,32 @@
     "heartbeat_20261215_0518": 1797283138,
     "heartbeat_20261215_0548": 1797285028.930418,
     "heartbeat_20261215_0648": 1797288640.828939,
-    "heartbeat_20261215_0818": 1797294001.5919318
+    "heartbeat_20261215_0818": 1797294001.5919318,
+    "heartbeat_20261215_0918": 1797297480.5919318,
+    "heartbeat_20261218_0648": 1797547886.298153,
+    "heartbeat_20261218_2149": 1797602081.9489658,
+    "heartbeat_20261219_0248": 1797619985,
+    "heartbeat_20261219_0818": 1797639840.1077719,
+    "heartbeat_20261219_1248": 1797655941.1490638,
+    "heartbeat_20261219_1418": 1797661368.811899,
+    "heartbeat_20261219_1421": 1797661383.953372,
+    "heartbeat_20261219_1548": 1797666739.936481,
+    "heartbeat_20261219_1648": 1797670451.526065,
+    "heartbeat_20261219_1848": 1797677474.158463,
+    "heartbeat_20261219_2148": 1797688391.344088,
+    "heartbeat_20261219_2218": 1797690284.93075,
+    "heartbeat_20261220_0048": 1797699170.3994591,
+    "heartbeat_20261220_0148": 1797702746.720983,
+    "heartbeat_20261220_0248": 1797706243.3823948,
+    "heartbeat_20261220_0348": 1797709835.0484428,
+    "heartbeat_20261220_0548": 1797717074.9406888,
+    "heartbeat_20261220_0718": 1797722392.702998
   },
   "notes": {
-    "auction_signal_push_error": {
-      "ts": 1793015539,
-      "verdict": "resolved",
-      "detail": "10-23 line82-83 修复后，周一 10-26 09:27 自然 run ok（推送0条交集→TG ok=True，ce=0），线上验证通过，正式销案（session-state 2026-10-26 09:40）。"
-    },
-    "evening_brief_timeout_20261026": {
-      "ts": 1793015539,
-      "verdict": "resolved",
-      "detail": "daily-evening-brief-push 19:35 首跑 600s 超时（model-call-started, nvidia/glm-5.3-flash）→ 自动重试 19:46 ok（292s, pushed=true, message_id=3589, guard=pass, amd-radeon/Gemma-4-31B-IT）。晚报已送达，RC=1 瞬时不立 pattern。"
-    },
-    "error_pattern_injector_patchfail_20261101": {
-      "ts": 1793659335,
-      "verdict": "resolved",
-      "detail": "11-02 06:00 自然 run 再错 → ce=2，验证点触发即查源完成。session dd773d9c 实核根因：①apply_patch 用了 git-diff 头(---/+++)被拒（合法格式须 *** Update File:）；②sed -i 缺 macOS 的 -i 参数。随后模型自愈改用 edit 工具，ERRORS.md [Promoted] 注记与 AGENTS.md 更新均已实际落盘（当前文件 grep 确证，无半截 patch，ERR-20261101-C01 pending 也已标 resolved）。数据面零损伤，仅 run 状态被工具错误污染。验证点：11-03 06:00 自然 run——ok 即销案；再错(RC=3)升级告警。修复建议留用户拍板：给该 job prompt 加一句「改文件一律用 edit 工具，禁用 apply_patch」。已挂 08:00 后晨报提醒，静默窗不推送。【11-03 06:3x 心跳·销案】error-pattern-injector 11-03 06:00 自然 run lastRunStatus=ok（cron list 实测 lastRunAtMs=1793656800045，ce 无累积）→ RC=2 验证点通过，正式销案。修复建议（job prompt 加『改文件一律用 edit 工具，禁用 apply_patch』）仍留 08:00 晨报供用户拍板。"
-    },
-    "dreaming_daily_report_timeout_20261102": {
-      "ts": 1793743046,
-      "verdict": "resolved",
-      "detail": "Dreaming Daily Report(a8c18aed) 11-02 连续两跑 timeout：04:00 首跑错 + 04:30 重试 05:00:19 挂（dur 1784698ms≈payload timeoutSeconds=1800 上限），错误文本「Agent couldn't generate a response」，consecutiveErrors=2。当日产物 memory/dreaming/daily-report-2026-11-02.md 未落盘（实核最新仍为 11-01 版，无半截文件）。payload 无模型 pin（走默认链），历史成功跑约 19min，贴近 1800s 上限属结构性余量不足。RC=2 未达立 pattern 线（RC≥3），file-only delivery=none 无用户面冲击，静默窗不告警。验证点：11-03 04:00 自然 run——ok 且报告落盘则销案（并建议后续会话把 timeoutSeconds 提到 2400+ 或 pin 稳定模型，留用户拍板）；再错（RC=3）则升级告警并查默认模型链当日健康度。10-27 日报缺口补扫同口径仍待用户决定，不重复挂账。 【11-03 04:3x 心跳·RC=3 升级】04:00 自然 run 再 timeout（dur=1800s 打满，last phase model-call-started），ce=3，daily-report-2026-11-03.md 未落盘（最新仍 11-01）。查默认模型链（当日日志实证）：run 起步即 queued_behind_active_work，04:03 lane 层 FailoverError: LLM request timed out（~210s），当日仅见 Gemma-4-31B-IT 调用记录，03:04/03:06 亦有 failover decision 事件 → 默认链凌晨慢/挂是复现根因，结构性（连续 3 日同签名）。cron 已自动排 04:35 backoff 重试（下一心跳可见结果）。delivery=none 无用户面冲击，静默窗不推送；已挂 08:00 晨报升级告警：建议 timeoutSeconds 1800→2400+ 或 pin 稳定模型（用户拍板），并结转 10-27/11-02/11-03 三日报告缺口决定是否手动补跑。 【11-03 05:0x 心跳·ce=4，11-03 报告已捞回】04:35 backoff 重试同样 1800s timeout（dur=1800389ms，phase model-call-started），ce=4。但重试轮在超时前 05:04 已成功落盘 daily-report-2026-11-03.md（25.9KB，内容正常、自述 04:35 重试轮）→ 11-03 报告缺口已补；11-02 补档文件未写成（缺口保留），10-27 缺口照旧。根因定性不变（凌晨默认模型链结构性超时）。08:00 晨报事项微调：①timeoutSeconds→2400+ 或 pin 稳定模型（不变）；②缺口补跑范围收窄为 10-27 / 11-02 两日（11-03 已自愈出报告，移出清单）。静默窗继续不推送。【11-04 05:5x 心跳·销案】11-04 04:00 自然 run lastRunStatus=ok（cron list 实测 lastRunAtMs=1793736000044，ce 无累积），daily-report-2026-11-04.md 已落盘（24.2KB，04:22）→ 验证点通过，正式销案。timeoutSeconds→2400+/pin 稳定模型的修复建议已于 11-03 08:4x 晨报转达，仍待用户拍板，不重复挂账。11-02 缺口保留在补跑清单。"
-    },
-    "morning_brief_delivered_20261102": {
-      "ts": 1793578412,
-      "verdict": "delivered",
-      "detail": "08:1x 心跳已向用户推送两项 RC=2 晨报（error-pattern-injector / Dreaming Daily Report），承诺销账。共同验证点 11-03 早间自然 run。"
-    },
-    "rsshub_health_timeout_20261102": {
-      "ts": 1793624298,
-      "verdict": "resolved",
-      "detail": "rsshub-health-check(539cc4df, */30m) 20:30 跑 timeout（60.3s 上限，last phase model-call-started），ce=1。RC=1 瞬时不立 pattern（同 10-26 晚报超时自愈先例）。该 job 已在跑（下一窗 21:00），11-03 心跳若 ce≥2 再升级。 【11-02 21:41 心跳】21:00 自然 run 已恢复（lastRunStatus 非 error），RC=1 瞬时自愈，销案。"
-    },
-    "dreaming_morning_report_delivered_20261103": {
-      "ts": 1793666675,
-      "verdict": "delivered",
-      "detail": "08:4x 心跳晨报已推送：①Dreaming Daily Report RC=3 升级告警（timeoutSeconds→2400+ 或 pin 稳定模型，待拍板）；②缺口补跑收窄为 11-02 单日（实核 daily-report-2026-10-27.md 实际存在于盘 27.9KB，10-27 缺口口径作废，仅剩 11-02 缺失）；③error-pattern-injector 已销案，修复建议（job prompt 加『改文件一律用 edit 工具，禁用 apply_patch』）待拍板。cron 57 job 扫描：除 Dreaming Daily Report lastRunStatus=error（04:35 重试轮，11-03 报告已落盘）外干净。memory 向量层健康 vectorScore≈0.68。"
-    },
     "intraday_alert_message_too_long_20261104": {
       "ts": 1793857560,
       "verdict": "watching (RC≥3 复现，待 08:00 后升级推送)",
       "detail": "intraday-alert-watch / -pm 11-03 11:30 与 14:30 run 失败根因实核：TG API 400 \"message is too long\" → 11-03 盘中预警全部未送达用户（用户面冲击，非纯状态污染）。ce=4（跨两 job 同签名），昨日全天无自愈机会（收盘后不触发）。脚本 scripts/push_intraday_alerts.py build_message 无长度截断/分片，send_message 单次直发。修复候选（用户拍板）：①build_message 超 3800 字截断+落盘引用；②按预警条数分片多次 send_message。验证点：今日 09:00/09:30 自然 run——若 11-04 预警再超长则 ce=5 持续丢报。04:00 后已出静默窗，晨报推送。【11-04 09:1x 心跳】09:00 自然 run lastRunStatus=ok（cron list 实测 lastRunAtMs=1793754000048，ce 清零）→ 首验证点通过，TG 超长未复现；09:30 二验在下一心跳核，二验 ok 建议销案（修复方案仍待用户拍板，已转达不重复挂账）。 【11-05 07:4x 心跳·PM 复现实锤】cron runs 实核：intraday-alert-watch-pm 11-04 13:00 + 14:30 两跑均 error，签名同为 TG 400 \"message is too long\"（14:30 那跑叠加直连/7890 代理网络抖动，但最终固定 IP 通道已连通、仍被 400 拒）→ 11-04 午后预警全部未送达，命中预设「再超长则持续丢报」升级线。AM job 11-04 09:00–11:30 全 ok（当日 AM 内容未超限，属内容依赖非结构自愈）。根因/修复候选不变（build_message 截断或分片，用户拍板，已转达）。今日 13:00 PM run 预计仍可能丢报。静默窗（07:4x）不推送，挂 08:00 后晨报事项首条升级告警。【11-05 13:4x 心跳】今日 13:00/13:30 PM run cron list 实测 ok、ce=0，TG 超长未复现（13:00 验证点通过；根因未修，数据量依赖型风险仍在，待拍板不变，不再挂账）。"
-    },
-    "news_announcement_watcher_瞬时_20261104": {
-      "ts": 1793743046,
-      "verdict": "resolved",
-      "detail": "news-announcement-watcher 11-03 15:58 run error（lastError: Process fresh-ridge failed，dur 68.8s，ce=1）。RC=1 瞬时不立 pattern（先例：10-26 晚报超时自愈 / 11-02 rsshub 自愈）。工作日 09:00 起恢复调度，验证点今日 09:02 自然 run，ce≥2 再查源。静默窗不告警。【11-04 05:5x 心跳·销案】11-04 05:12 提前调度 run lastRunStatus=ok（lastRunAtMs=1793740454793，ce 无累积）→ RC=1 瞬时自愈，销案（先例：10-26 晚报 / 11-02 rsshub）。"
-    },
-    "injector_edit_errors_20261104": {
-      "ts": 1793831137,
-      "verdict": "resolved",
-      "detail": "11-04 06:00「Edit ERRORS.md failed」ce=1 RC=1。验证点 11-05 06:00 自然 run ok（cron list 06:2x 实测 status=ok、ce=0、lastRun 06:16）→ 正式销案。"
-    },
-    "intraday_pm_escalation_pushed_20261105": {
-      "ts": 1793841325,
-      "verdict": "delivered",
-      "detail": "09:0x 心跳（08:00 后首轮）已按承诺向用户升级推送：11-04 午后 intraday-alert-watch-pm 再因 TG 400 message too long 丢报（第 3 日同签名），今日 13:00 PM run 前修复 build_message（截断/分片）可止损，待用户拍板。AM job 今 09:00 run ok。pendingNotes 销账。"
-    },
-    "eghost_network_down_20261106": {
-      "ts": 1794028340,
-      "verdict": "resolved (网络已恢复)",
-      "detail": "11-06 14:4x 心跳实核：本机 EGRESS 完全不可用——api.telegram.org TLS SSL_ERROR_SYSCALL(curl 35)，127.0.0.1:7890 代理端口无监听(lsof 空)，google 000，仅 baidu 200；环境变量仍指 7890(OPENCLAW_PROXY_ACTIVE=1)。受影响 job 自 09:27 起全线 error：auction-signal-push(ce1)、market-breadth-open-scan(ce1)、intraday-alert-watch(ce5)、intraday-alert-watch-pm(ce4: 13:00/14:30 均丢报)；另有 rsshub-health-check ce4 为 LLM 60199ms 超时(与网络同源)。今日盘中预警实际未送达用户（含 13:00/14:30 下午场）。已升级推送：需用户恢复本地代理(7890)或直连能力，恢复后重跑 intraday 推送补发。 【11-06 15:09 心跳·复确】cron list 实扫仍 5 job error（同 14:4x 清单，rsshub ce5）；15:09 复测 api.telegram.org=000、google=000、7890 无监听 → 网络仍未恢复。今日收盘前 PM 14:30 为最后一次盘中推送（已丢）。新增风险：明日 09:27 auction / 09:35 breadth / 09:00 起 AM intraday 将在网络不恢复时继续全线丢报。不重复升级，仅复确。 【11-06 17:09 心跳·三度复确】网络仍全挂：api.telegram.org=000、google=000、7890 无监听。cron list 实测受影响清单微调：rsshub-health-check 17:04 自然 run 已回 ok（自愈移出）；新增 legu-activity-daily-capture 15:10 run error（时段与断网吻合，推定同源）→ 现 5 error（auction/breadth/intraday AM+PM/legu），ce 均已清零或低。新风险：今晚 19:35 daily-evening-brief-push 若网络不恢复将同样丢报（用户面），19:35 前恢复代理可止损。明日开盘链路风险不变。继续不重复升级，仅复确+新风险预告。 【11-06 17:41 心跳·四度复确】网络仍全挂：api.telegram.org=000、google=000、7890 无监听。cron list 实扫受影响清单不变（5 error：auction/breadth/intraday AM+PM/legu，ce 均 0）。向量层健康 vectorScore≈0.53。今晚 19:35 晚报丢报风险预告不变。无新事项，不重复升级。 【11-06 18:09 心跳·五度复确】网络仍全挂：api.telegram.org=000、google=000、7890 无监听。无新事项，不重复升级；19:35 晚报丢报风险预告不变（已两次预告，用户侧等代理恢复）。 【11-07 04:2x 心跳·六度复确】04:1x 复测 api.telegram.org=000、7890 无监听 → 仍全挂。新事实：11-06 19:35 daily-evening-brief-push 实际 run ok（晚报已送达，19:3x 存在恢复窗口，随后再次断开）。cron 5 job error 全部 ce=0（auction/breadth/intraday AM+PM/legu + quant-backtest/portfolio-weekly/news-monitor-afternoon/daily-a-share-push 等同窗口 job），为 11-06 断网历史污染非新错误。周末无开盘链路任务，受影响 job 下一 run 全部在周一（52h+ 后）；rsshub 04:00 run error(ce=0，RC=1 瞬时先例继续观察)。明日风险线=周一 09:00 前恢复代理/直连，否则开盘链路复现 11-06 全线丢报。静默窗不重复升级。Dreaming 11-07 日报已落盘（04:00 自然 run 正常）。 【11-07 05:1x 心跳·七度复确】复测 api.telegram.org=000、7890 无监听 → 仍全挂。凌晨无新开盘链路任务，无新受影响 job；晚报已于 11-06 19:3x 恢复窗口送达。风险线不变：周一 09:00 前恢复代理/直连，否则开盘链路复现 11-06 全线丢报。静默窗不重复升级。 【11-07 05:4x 心跳·八度复确】复测 api.telegram.org=000、7890 无监听 → 仍全挂。cron list 实扫 9 job error 全为 11-06 断网历史污染（清单不变，无新受影响 job）；向量层健康 vectorScore≈0.54。风险线不变：周一 09:00 前恢复代理/直连，否则开盘链路复现 11-06 全线丢报。静默窗不重复升级。 【11-07 09:09 心跳·九度复确+新丢报】09:0x 复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫新增 2 个今日 error（同断网签名，非新根因）：①weekly-review-trading 06:00 run error（📄 复盘报告本体已落盘 memory/2026-11-07-weekly-review.md 内容正常，仅 TG 推送 3 重试+直连/7890/固定IP 三通道全 curl 35 失败 → 周六周报未送达）；②blogwatcher-daily-scan 06:51 run error（扫描/聚合作品正常，logs/blogwatcher_scan.log 尾实证仅推送段 curl 35 失败 → 晨报资讯未送达）。数据面零损伤，纯投递层损失；网络恢复后可补发周报+blogwatcher 晨报。向量层健康 vectorScore≈0.49。ERRORS.md 无 pending，self-improving 02:40 后零变更。风险线不变：周一 09:00 前恢复代理/直连。 【11-07 09:4x 心跳·十度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫 11 job error 全为 11-06 断网历史污染（清单不变含周报/blogwatcher，ce 均 0，无新受影响 job），无 nextRun 过期滞留。风险线不变：周一 09:00 前恢复代理/直连。不重复升级。 【11-07 10:4x 心跳·十一度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫 65 job：11 error 全为 11-06 断网历史污染（清单不变，ce 均 0），nextRun 无过期滞留。明日周日无开盘链路，风险线不变：周一 09:00 前恢复代理/直连。不重复升级。 【11-07 12:0x 心跳·十二度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫 65 job：11 error 全为 11-06 断网历史污染（清单不变，ce 均 0），nextRun 无过期滞留。明日周日无开盘链路任务。风险线不变：周一 09:00 前恢复代理/直连，否则开盘链路复现 11-06 全线丢报。不重复升级。 【11-07 13:0x 心跳·十三度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。memory-vector-guard 健康 vectorScore≈0.54。自 12:0x 复确以来无新受影响 job、无 nextRun 过期滞留。明日周日无开盘链路任务。风险线不变：周一 09:00 前恢复代理/直连。不重复升级。 【11-07 17:0x 心跳·十四度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫 65 job：11 error 全为 11-06 断网历史污染+今晨 06:00/06:51 周报/blogwatcher 推送失败（清单不变，ce≤1，无新受影响 job），nextRun 无过期滞留。向量层健康 vectorScore≈0.54。明日周日无开盘链路任务。风险线不变：周一 09:00 前恢复代理/直连。不重复升级。 【11-07 18:3x 心跳·十五度复确】复测 api.telegram.org=000、google=000、7890 无监听 → 仍全挂。cron list 实扫 65 job：11 error 清单不变（11-06 断网污染+周报/blogwatcher 推送失败，intraday AM ce5/PM ce4 为 11-06 累积非新错），无新受影响 job，nextRun 无过期滞留。向量层健康 vectorScore≈0.54。今晚无晚报（daily-evening-brief-push 下 run 在周一 19:35，lastStatus=ok）。明日周日无开盘链路任务。风险线不变：周一 09:00 前恢复代理/直连。不重复升级。 【11-08 02:09 心跳·恢复确认】复测 api.telegram.org=302、google=200（curl 直连成功；代理 7890 仍无监听但直连通路已恢复） → EGRESS 已可用，正式销案。cron 实扫 66 job：11 error 全为 11-06/11-07 断网历史污染（清单不变，ce 均 0，无新错误）， 受影响 job 下一 run 均在周一（开盘链路 09:00 起），届时自然 run 自愈并验证投递。 遗留：11-07 周报（memory/2026-11-07-weekly-review.md 已落盘）与 blogwatcher 晨报仅推送未送达，数据面完好—— 是否补发挂 08:00 后首轮心跳提醒用户拍板（静默窗 02:09 不推送）。"
-    },
-    "net_recovered_resend_pushed_20261108": {
-      "ts": 1794102527,
-      "verdict": "delivered",
-      "detail": "09:46 心跳（08:00 后首轮）已推送简短销账确认：EGRESS 恢复（TG=302 实测）+ 11-07 21:56 恢复窗口补推 7/7 完成 + 周一开盘链路风险解除。cron 实扫 67 job：10 error 全为 11-06/07 断网历史污染（ce 均 0，blogwatcher-daily-scan 已因今晨 06:51 正常 run 自愈移出清单），nextRun 无逾期。向量层健康 vectorScore≈0.53。"
     },
     "heartbeat_20261120_2110": {
       "ts": 1795180334,
@@ -385,48 +344,22 @@
       "ts": 1796566744,
       "verdict": "watching",
       "detail": "portfolio-sim-daily(b954c808) 12-06 15:00 run exit1，equity_guard H1 cash bucket 解耦 000708 中信特钢 (cash-本金)-total_pl=-11917.44 超 50 容差；20:53 已改链 sim→guard→tier_settle→sync_stops 并手动全链 exit0。验证点 12-07 15:45 自然 run 清零。12-07 00:18 心跳复确：ce 仍=1（自然 run 未到期），TG 302 正常，0 overdue。"
+    },
+    "heartbeat_20261216_0118": {
+      "ts": 1797355559.660938,
+      "verdict": "no_change (300124 BLOCKED 空 reason 已定位: 持仓中买入意向良性拦截)",
+      "detail": "01:18 心跳：state-bookkeeping lastChecks.heartbeat=1797355144.36 os.replace 原子更新（prev 1797351603.69, delta≈3541s）；18 top-level/101 lastChecks 键保留，回读通过，tmp 清理。cron 88 job 0 error 0 overdue；TG=302。锚点核销：12-14 文件 5 卖单+605566 买入全 FILLED、12-15 600660 买入 FILLED@57.0 → 全部消费完毕。300124 12-15 ARB030_BUY BLOCKED 空 reason 根因实核：组合持仓 300 股(entry 55.28)，auto_executor 已持仓买入走 execute_trade 隐式 return(None,None)→BLOCKED 空 msg，防重复建仓属设计内良性拦截；block_reason 留空为已知透明度缺口（execute_trade 三处静默 return），不修码，留观。data-lake 17:45 与周报族 12-19 锚点由对应 job 自行验证。静默窗不推送。"
+    },
+    "heartbeat_20261217_1738": {
+      "ts": 1797500255.993556,
+      "verdict": "no_change",
+      "detail": "17:38 心跳：state-bookkeeping lastChecks.heartbeat=1797499919.60 os.replace 原子更新（prev 1797495829.50, delta≈4090s）；18 top-level/101 lastChecks 键保留，回读通过。cron 88 job：81 ok + 4 suppressed + 1 running(self) + 2 error，均沿用已知周报族签名——universe-weekly-refresh error 4x（next 12-19 06:00）、特高压出海-周复盘 新浪行情 SSL（next 12-19 09:00）；nextRun 无逾期。TG=302 正常。静默（无新告警），与 14:18 状态一致不推送。"
     }
   },
-  "lastCheckIso": "2026-12-15T05:18+08:00",
+  "lastCheckIso": "2026-12-20 05:50:58",
   "pendingNotes": {},
-  "updatedAt": 1797283227.097122,
+  "updatedAt": "2026-12-20 05:50:58",
   "history": [
-    {
-      "t": 1794244338,
-      "task": "heartbeat-run-start"
-    },
-    {
-      "t": 1794253239,
-      "task": "heartbeat-run-start"
-    },
-    {
-      "t": 1794302011,
-      "task": "heartbeat-run-start"
-    },
-    {
-      "t": 1796149130,
-      "task": "heartbeat-run-start"
-    },
-    {
-      "ts": 1796149495,
-      "result": "ok",
-      "note": "12-02 02:20: disabled duplicate watchlist-data-lake cron (same script+schedule, ce=2); quant_push timeout-fallback fix d056298; 12-01 backtest actually completed; news_push outer/inner timeout observation"
-    },
-    {
-      "ts": 1796170754,
-      "result": "ok",
-      "note": "12-02 08:18 heartbeat: 84 jobs, 2 errors both known pre-fix 12-01 runs (news-monitor-afternoon timeout / quant-backtest restart-abort); nextRun not overdue"
-    },
-    {
-      "ts": 1796172588,
-      "result": "no_change",
-      "note": "12-02 08:48 heartbeat: 84 jobs, only 2 known-verified errors (kicked by 12-01 runs, already handled/resend at 08:18); net ok; no new work"
-    },
-    {
-      "ts": 1796178000,
-      "result": "no_change",
-      "note": "12-02 10:18 heartbeat: 84 jobs, same 2 known-verified 12-01 errors, no overdue nextRun, no new work"
-    },
     {
       "ts": 1796181560,
       "result": "no_change",
@@ -516,21 +449,26 @@
       "ts": 1797171907.5349052,
       "result": "no_change",
       "note": "12-13 22:18 heartbeat: Sunday non-trading. 3 stale errors all no-action: watch10-intraday-push ce=1 (12-11 Sina SSL EOF transient, next 12-14 09:00); universe-weekly-refresh ce=4 (12-12 SIGTERM pre-fix; script STEP_TIMEOUTS patch + manual data refresh 12-12 20:11, verify 12-19); sector-overseas-weekly-review ce=1 (12-12 Sina SSL EOF; weekly_2026-12-11.md backfilled 12-13 08:30). Net TG=302. 0 overdue. 12-11 arb queued sells intent 12-14, no action today."
+    },
+    {
+      "ts": 1797670451.5260649,
+      "result": "no_change",
+      "note": "12-19 16:48 heartbeat: Saturday quiet window recheck. Gateway log window 16:23-16:53: no new errors; only 16:30 amd-radeon GLM-5.3-Flash ECONNRESET->failover timeout WARN in another cron session (known absorbed transient family, RC=1). Sentinels green per 16:23 run; no intents (non-trading Saturday). Backlog unchanged (nvidia 410 user decision; data-lake verify Mon 12-21 17:45). No delta vs 16:18 run."
+    },
+    {
+      "ts": 1797672188,
+      "result": "no_change",
+      "note": "12-19 17:21 heartbeat: lastChecks.heartbeat=1797672004.36 atomic os.replace (prev 1797670451.53, delta≈1553s), 18 top + 110 lastChecks keys preserved, read-back verified, no tmp residue. cron_health_check exit0: 0 alerts, 0 missing products, sources 4/4 OK (sina×2/baostock TTL≈30min/akshare_finance). Equity tracker exit0: 12-19 row in place, Total Equity 2,827,156 (+4.71%). FlClash+Core up (PIDs 683/770), port 7890 open, proxy 204, host uptime 17d20h45m, load 2.98/3.14/2.81 low-steady, 0 alerts. Quiet run."
+    },
+    {
+      "ts": 1797702746.720983,
+      "result": "no_change",
+      "note": "01:48 心跳：cron_health_check exit0（94 job 0 alerts、0 missing products、数据源 4/4 OK sina×2/baostock ttl 1800/akshare_finance）；今日 gateway 日志仅已知签名（429 限流被 fallback 链吸收 attempt3 成功 + exec completion-delivery-failed cron-run-ended 良性）；rsshub 全绿、flclash watchdog ok（pids 683/770, uptime 18d5h）；周六夜非交易时段，intents/盘中链路无检查义务；scratch 空。静默不推送。"
     }
   ],
   "runs": 3,
   "heartbeat_final": 1796286053,
   "recentChecks": [
-    {
-      "ts": 1796455141,
-      "result": "no_change",
-      "note": "12-05 15:18 heartbeat: 85 jobs, 0 errors, 0 overdue nextRun; Saturday, no trading-session checks"
-    },
-    {
-      "ts": 1796455164,
-      "result": "no_change",
-      "note": "12-05 15:18 heartbeat: 85 jobs, 0 error, 0 overdue; weekend, no trading jobs."
-    },
     {
       "ts": 1796517000,
       "result": "no_change",
@@ -625,9 +563,44 @@
       "ts": 1797031264659,
       "result": "no_change",
       "note": "12-12 07:2x heartbeat: cron 0 alerts, data 4/4 OK, net healthy; Saturday non-trading"
+    },
+    {
+      "ts": 1797561216.5742831,
+      "result": "done",
+      "note": "12-18 10:29 heartbeat: lastChecks.heartbeat=1797561022.05 atomic-updated via os.replace (prev 1797560371.18, delta ~651s); 18 top-level + 102 lastChecks keys preserved, read-back verified, pendingNotes empty. Cron scan 94 jobs: 0 overdue>2 intervals; errors = self 10:18 run timeout (model-call-started, failure notice delivered, this run recovered) + 2 known weekly retries (universe-weekly-refresh consec=4, sector-overseas-weekly-review consec=1, both scheduled Sat 12-19). Quiet routine run, no new alert."
+    },
+    {
+      "ts": 1797571506.49476,
+      "result": "done",
+      "note": "12-18 13:18 heartbeat: lastChecks.heartbeat=1797571160.08 atomic-updated via os.replace (prev 1797567545.80, delta ~3614s); 18 top-level + 102 lastChecks keys preserved, read-back verified. cron-health-check exit0: 0 alerts, 0 missing products, data sources 4/4 OK (sina/baostock/akshare), gateway ok. Cron scan 94 jobs: 0 overdue>2h; errors only 2 known weekly retries (universe-weekly-refresh SIGTERM next 12-19 06:00, sector-overseas-weekly-review exit1 next 12-19 09:00). TG direct 200, proxy 204, flclash watchdog 13:20 ok, sentry tick ok. Quiet routine run, no new alert."
     }
   ],
   "heartbeatLog": [
+    {
+      "ts": 1797634235.5,
+      "result": "no_change",
+      "note": "12-19 06:48 heartbeat: 30min follow-up after 06:18 full sweep; cron_health_check exit0 (0 alerts, 0 missing products, data 4/4 OK sina/baostock/akshare, baostock TTL~30min); no 12-19_intents.json (Saturday non-trading, no consumption window), Dec files clean; scratch empty; automations view heartbeat-main ok. Pending unchanged: sector-overseas weekly 09:00 run, nvidia 410 user decision. Quiet."
+    },
+    {
+      "ts": 1797535314.0148458,
+      "result": "no_change",
+      "note": "12-18 03:18 heartbeat: lastChecks.heartbeat atomic-updated (prev 1797535151.03, delta 162s); cron-health-check full scan 94 jobs: only 2 known weekly-family errors (universe-weekly-refresh next 12-19 06:00 / sector-overseas-weekly next 12-19 09:00), 0 alerts, 0 overdue, products OK; compact scan 7 jobs 0 unhealthy; data sources sina/baostock/akshare 4/4 OK; night quiet, nothing new since 22:18 run."
+    },
+    {
+      "ts": 1797535287318.047,
+      "result": "no_change",
+      "note": "12-18 03:2x state-bookkeeping heartbeat: lastChecks.heartbeat atomic-updated (prev 1797533436.38, delta ~1714s); 18 top-level + 101 lastChecks keys preserved. cron 97 jobs: 0 overdue; only known weekly-family errors (universe-weekly-refresh ce4, 特高压出海-周复盘 ce1, both retry Sat 12-19); sentinels green (flclash 03:20 ok, proxy 204 ok, rsshub feeds ✅, data-source-sentry tick ok); no new error logs in last 60min; pendingNotes empty. Friday ~03:20 quiet window, no trading-session checks due."
+    },
+    {
+      "ts": 1797517348944.9128,
+      "result": "no_change",
+      "note": "12-17 22:18 heartbeat: lastChecks.heartbeat atomic-updated (prev 1797517163.49, delta 185s); cron 94 job: 92 ok, 2 known weekly-family errors (universe-weekly-refresh ce4 next 12-19 / sector-overseas-weekly ce1 next 12-19), 0 overdue; sentinels green (sentry tick, flclash 22:20 ok, rsshub quiet); evening no trading-session activity; nothing new since 17:48 run."
+    },
+    {
+      "ts": 1797477925573.058,
+      "result": "no_change",
+      "note": "12-17 11:25 heartbeat: lastChecks.heartbeat=1797477925.57 atomic-updated (delta ~3477s); 18 top-level + 101 lastChecks keys preserved. cron 88 jobs: 0 unhealthy, 0 alerts, data sources sina/baostock/akshare all ok. intraday-watch 11:20 done ok no stop-loss; watch10 pushes ok (11:20, 1 条); sentry 0 errors today; flclash/rsshub logs quiet. pendingNotes empty."
+    },
     {
       "ts": 1796813536365,
       "result": "done",
@@ -679,28 +652,33 @@
       "note": "12-07 12:18 state-bookkeeping: 88 jobs, ok / error 1 = portfolio-sim-daily (12-06 15:00 历史残留 ce=1, 链已改, next 15:45 验清零), 零逾期; 盘中 AM 链路(09:27 竞价/09:35 breadth/11:30 intraday) 全 ok"
     },
     {
-      "ts": 1796627951,
-      "result": "no_change",
-      "note": "12-07 15:18 state-bookkeeping: 88 jobs, ok / error 1 = portfolio-sim-daily (12-06 15:00 历史残留, 链已改, next 15:45 验清零), 零逾期; 盘中链路 11:30 intraday ok"
+      "ts": 1797561216.5742831,
+      "result": "done",
+      "note": "12-18 10:29 heartbeat: lastChecks.heartbeat=1797561022.05 atomic-updated via os.replace (prev 1797560371.18, delta ~651s); 18 top-level + 102 lastChecks keys preserved, read-back verified, pendingNotes empty. Cron scan 94 jobs: 0 overdue>2 intervals; errors = self 10:18 run timeout (model-call-started, failure notice delivered, this run recovered) + 2 known weekly retries (universe-weekly-refresh consec=4, sector-overseas-weekly-review consec=1, both scheduled Sat 12-19). Quiet routine run, no new alert."
     },
     {
-      "ts": 1796631547,
+      "ts": 1797602081.9489658,
       "result": "no_change",
-      "note": "12-07 16:18 state-bookkeeping: 87 jobs, 0 errors, 0 overdue; portfolio-sim-daily 15:45 自然 run ok (ce 清零, 12-06 残留销案); 收盘链路 15:30-16:15 全 ok (analytics/research/sector/market-context/universe/fib/watch10-nav/state-db-sync/data-source-sentry/cron-health/failure-attribution/proxy-watchdog)"
+      "note": "21:49 心跳：data-lake 17:45 cron error 复核为 wrapper 重试链 exit 码假红——手动接力 run 20:29 已 DONE ok 37 fail 0，SSOT 37 只 12-18 全覆盖、无缺文件；cron 94 job 仅已知周报族(universe-weekly/特高压周复盘 next 12-19 04:00/09:00)与 blogwatcher 21:05 RC=1 瞬时 429(12/13, 中国财经证券)signature；今日 intents 空、无悬空；哨兵/rsshub 全绿。scratch 空，静默不推送。"
     },
     {
-      "ts": 1796676480,
+      "ts": 1797661383.953372,
       "result": "no_change",
-      "note": "12-08 04:48 heartbeat: 86 jobs, 0 errors, 0 overdue; blogwatcher-health-check 04:05 自然 run 已 ok(ce=0) 瞬时自愈; 待修#8 close_scan 湖新鲜度地板修复待 12-08 18:36 收盘首扫实证; git 已推 83d62f4(plan-intents 人类意向可消费) + ead8f2a"
+      "note": "12-19 14:20 heartbeat: 30min follow-up. cron_health_check exit0: 0 alerts, 0 missing, data_sources 4/4 OK (sina×2/baostock ttl 1800s/akshare_finance), 7 monitored jobs all healthy, 0 overdue. Equity tracker: 12-19 Total 2,827,156 (+4.71%). FlClash PIDs 683/770, 7890 open, proxy 204, uptime 17d17h44m, load 2.57/2.93/2.62. Saturday non-trading; no trading-session checks."
     },
     {
-      "ts": 1797017103823,
+      "ts": 1797697538.1599832,
       "result": "no_change",
-      "note": "12-12 03:20 heartbeat: 7 jobs all healthy, 0 alerts, data sources 4/4 OK (sina/baostock/akshare); Saturday non-trading; watch10 12-11 14:50 transient sina SSL EOF self-recovered (job health 1.0)."
+      "note": "12-20 00:18-00:24 heartbeat: lastChecks.heartbeat=1797697150.2 atomic os.replace (prev 1797693626.21, delta≈3524s), 18 top + 113 lastChecks keys preserved, read-back ok, no tmp residue. cron_health_check exit0 00:21: 94 jobs, 0 alerts, 0 missing products, data sources 4/4 OK (sina×2/baostock ttl 1800/akshare_finance). daily_equity_tracker exit0: 12-20 row Total Equity 2,827,156 (4.71%). FlClash+Core up (683/770), proxy 302 TG/200 GH, uptime 18d3h48m load 1.83/1.97/2.29. Quiet run."
     }
   ],
-  "heartbeatIso": "2026-12-14T10:18+08:00",
+  "heartbeatIso": "2026-12-19T17:23+08:00",
   "recentResults": [
+    {
+      "ts": 1797535287.318047,
+      "result": "no_change",
+      "note": "12-18 03:2x state-bookkeeping heartbeat: lastChecks.heartbeat atomic-updated (prev 1797533436.38, delta ~1714s); 18 top-level + 101 lastChecks keys preserved. cron 97 jobs: 0 overdue; only known weekly-family errors (universe-weekly-refresh ce4, 特高压出海-周复盘 ce1, both retry Sat 12-19); sentinels green (flclash 03:20 ok, proxy 204 ok, rsshub feeds ✅, data-source-sentry tick ok); no new error logs in last 60min; pendingNotes empty. Friday ~03:20 quiet window, no trading-session checks due."
+    },
     {
       "ts": 1797276002.392122,
       "result": "no_change",
@@ -760,12 +738,27 @@
       "ts": 1796678856,
       "result": "blocked",
       "note": "12-08 05:18 heartbeat: 待修#10 新增——cron-heartbeat-scan(a5df9450, 1h) 04:55 槽位未放行，nextRunAtMs 固定 04:55:26 已逾期 30min+；日志 05:02 cron admission remains deferred；04:55 同槽 universe-build-daily 当时串行执行中，之后内存/压缩重负载(sessions.compact 437s、4h force-run 夜间轮次)——疑该槽次被一次性丢弃、下一槽 05:55 才重算。另外 universe-build-daily 05:10 已 ok、rsshub 05:25 ok；87 job 0 error。待 05:55 观察 cron-health-scan 是否按 13min 规则补跑，若连续两槽丢弃再查调度器 admission 逻辑。"
+    },
+    {
+      "ts": 1797561216.5742831,
+      "result": "done",
+      "note": "12-18 10:29 heartbeat: lastChecks.heartbeat=1797561022.05 atomic-updated via os.replace (prev 1797560371.18, delta ~651s); 18 top-level + 102 lastChecks keys preserved, read-back verified, pendingNotes empty. Cron scan 94 jobs: 0 overdue>2 intervals; errors = self 10:18 run timeout (model-call-started, failure notice delivered, this run recovered) + 2 known weekly retries (universe-weekly-refresh consec=4, sector-overseas-weekly-review consec=1, both scheduled Sat 12-19). Quiet routine run, no new alert."
     }
   ],
-  "last_run": "2026-12-15T08:18+08:00",
-  "lastHeartbeatAtMs": 1797267383358.1929,
-  "lastCheckAtMs": 1797294001591.932,
+  "last_run": "2026-12-18 03:21",
+  "lastHeartbeatAtMs": 1797474151130.963,
+  "lastCheckAtMs": 1797663391086,
   "_log": [
+    {
+      "ts": 1797535287.318047,
+      "result": "no_change",
+      "note": "12-18 03:2x state-bookkeeping heartbeat: lastChecks.heartbeat atomic-updated (prev 1797533436.38, delta ~1714s); 18 top-level + 101 lastChecks keys preserved. cron 97 jobs: 0 overdue; only known weekly-family errors (universe-weekly-refresh ce4, 特高压出海-周复盘 ce1, both retry Sat 12-19); sentinels green (flclash 03:20 ok, proxy 204 ok, rsshub feeds ✅, data-source-sentry tick ok); no new error logs in last 60min; pendingNotes empty. Friday ~03:20 quiet window, no trading-session checks due."
+    },
+    {
+      "ts": 1797477925.5730581,
+      "result": "no_change",
+      "note": "12-17 11:25 heartbeat: lastChecks.heartbeat=1797477925.57 atomic-updated (delta ~3477s); 18 top-level + 101 lastChecks keys preserved. cron 88 jobs: 0 unhealthy, 0 alerts, data sources sina/baostock/akshare all ok. intraday-watch 11:20 done ok no stop-loss; watch10 pushes ok (11:20, 1 条); sentry 0 errors today; flclash/rsshub logs quiet. pendingNotes empty."
+    },
     {
       "ts": 1797294001.5919318,
       "result": "no_change",
@@ -785,6 +778,16 @@
       "ts": 1797281411.014388,
       "result": "no_change",
       "note": "12-15 04:48 heartbeat: sentinels green (TG 302, rsshub ok, flclash ok 04:40, proxy ok x17000, no new errors since 04:18); intents PENDING (300124/600660 ARB030_BUY + 605566 buy, watch10 601939 exit) due from 09:30/15:00, not yet due; known backlog unchanged (nvidia 410, universe-weekly ce4 next 12-19, data-lake verify 17:45)."
+    },
+    {
+      "ts": 1797547886.298153,
+      "result": "no_change",
+      "note": "06:48 心跳：06:00-06:09 盘前链路自证全绿（dual/next_day_sim/trade_plan/premarket_report/signal_audit + reports/arb_execution_2026-12-18 均落盘）；今日意向队列为空（12-17 仲裁无新增，汇川连续两日 BLOCKED 后队列侧不再重试，人工补单 gap 红线已在 trade_plan 注明）；仲裁执行接线 0 排队 + 2 幽灵裁决跳过（600030/300014，与 12-17 相同非新增）；signal_audit 高危 1 项（000987 持仓矛盾）与昨日同源非新增；openclaw 日志 03:18 后无新 cron error（仅模型 fallback WARN 已吸收、busy 会话 compaction 噪音）。TG 昨 17:48 验证 302 正常。静默窗不推送。"
+    },
+    {
+      "ts": 1797561216.5742831,
+      "result": "done",
+      "note": "12-18 10:29 heartbeat: lastChecks.heartbeat=1797561022.05 atomic-updated via os.replace (prev 1797560371.18, delta ~651s); 18 top-level + 102 lastChecks keys preserved, read-back verified, pendingNotes empty. Cron scan 94 jobs: 0 overdue>2 intervals; errors = self 10:18 run timeout (model-call-started, failure notice delivered, this run recovered) + 2 known weekly retries (universe-weekly-refresh consec=4, sector-overseas-weekly-review consec=1, both scheduled Sat 12-19). Quiet routine run, no new alert."
     }
   ],
   "lastHeartbeatMs": 1797286873389,
