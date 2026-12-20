@@ -31,6 +31,17 @@ DATA_DIR = os.path.join(WORKSPACE, "data", "stock_data")
 # data/universe/daily(weekday 17:45 写，可靠)，stock_data(Sat 06:00 fill_universe 写，单点)兑底。
 # 故真实滞后 = 两湖都滞后；stock_data 单湖滞后但 universe/daily 已 fresh → 降为 WARN(非 ERROR)。
 UNIVERSE_DAILY_DIR = os.path.join(WORKSPACE, "data", "universe", "daily")
+# 2026-12-18 新增：基准池（第三湖）——analysis/data_paths.py → BASELINE_STOCK_DATA_DIR
+# 消费者 analysis/alpha_beta_attr.py 读的是这个目录（与 data/stock_data 是**两个不同的
+# inode 的独立目录**，不是软链）。它**没有 universe/daily 兜底**，且此前完全不在本守卫检查
+# 范围内 → 实测 2026-12-18 该湖 42/54 停在 2026-12-11，守卫却报 exit 0（假绿）。
+# 写入方 scripts/refresh_stock_data.py（周更），故阈值取 3 个交易日（容忍周一/周二早于
+# 下一次周六刷新时的正常 lag 1-2，同时能抓住“整周没刷新”）。
+# 路径 SSOT（2026-12-18）：基准池目录不再硬编码
+from analysis.data_paths import BASELINE_STOCK_DATA_DIR as BASELINE_DIR
+BASELINE_MAX_LAG_DAYS = 3
+# 已知的 baostock 无数据标的（B股），不计入基准池新鲜度
+BASELINE_KNOWN_NO_DATA = {"900925"}
 # 2026-11-14 修正：原监控 data/sim_state.json 是 08-02 旧全组合模拟盘遗留孤儿文件
 # （全仓无写入方，停 11-04 误报滞后10d）；生产模拟盘 state = portfolio_sim_state.json
 # （portfolio_core.STATE_FILE，每日 15:40 cron 写）。与 data_source_sentry 对齐。
@@ -109,6 +120,61 @@ def check_csv_freshness():
     return errors, warnings
 
 
+def _baseline_file(sym: str) -> str:
+    """定位基准池 CSV：命名格式 `{code}_{名称}.csv`（兼容 `{code}.csv`）。"""
+    import glob
+    hits = sorted(glob.glob(os.path.join(BASELINE_DIR, f"{sym}_*.csv")))
+    if hits:
+        return hits[0]
+    plain = os.path.join(BASELINE_DIR, f"{sym}.csv")
+    return plain if os.path.exists(plain) else ""
+
+
+def check_baseline_pool_freshness():
+    """2026-12-18 新增：检查基准池（analysis/data_paths.py → BASELINE_STOCK_DATA_DIR，
+    alpha_beta_attr 的真实数据源）。
+
+    严重度：ERROR（该湖无 universe/daily 兜底，滞后 → 因子分析静默用旧数据）。
+    返回 (errors, warnings)。
+    """
+    errors, warnings = [], []
+    if not os.path.isdir(BASELINE_DIR):
+        return [f"基准池目录缺失: {BASELINE_DIR}"], warnings
+
+    now = datetime.now()
+    tdays = get_trading_days()
+    expected = _expected_csv_date(now, tdays)
+    print(f"🔍 检查基准池新鲜度... ({BASELINE_DIR}, 关注池: {len(WATCHLIST)} 只, 应≥{expected})")
+
+    def _lag(d):
+        if d is None or expected is None:
+            return None
+        ds = d.strftime("%Y-%m-%d")
+        return sum(1 for t in tdays if ds < t <= expected) if ds < expected else 0
+
+    missing, stale = [], []
+    for sym, name in WATCHLIST.items():
+        if sym in BASELINE_KNOWN_NO_DATA:
+            continue
+        path = _baseline_file(sym)
+        if not path:
+            missing.append(f"{name}({sym}) [基准池缺文件]")
+            continue
+        last, err = _csv_last_date(path)
+        if err:
+            errors.append(f"{name}({sym}) [基准池 {err}]")
+            continue
+        lag = _lag(last)
+        if lag is not None and lag >= BASELINE_MAX_LAG_DAYS:
+            stale.append(f"{name}({sym}) [基准池滞后 {lag} 交易日(最新 {last:%Y-%m-%d}), 应≥{expected}]")
+
+    if missing:
+        errors.append(f"基准池缺文件 {len(missing)} 只: {missing[:5]}")
+    if stale:
+        errors.append(f"基准池滞后≥{BASELINE_MAX_LAG_DAYS} 交易日 {len(stale)} 只: {stale[:5]}")
+    return errors, warnings
+
+
 def check_state_freshness():
     """检查模拟盘状态文件更新时间（2026-11-16：滞后按交易日计，复用 data_source_sentry._sim_state_stale；
     原 24h 自然钟阈值每周一/节后上午误报——写入方只在交易日 15:40 写）"""
@@ -121,12 +187,13 @@ def check_state_freshness():
 
 def main():
     csv_errors, csv_warnings = check_csv_freshness()
+    baseline_errors, _ = check_baseline_pool_freshness()
     state_stale = check_state_freshness()
 
-    all_errors = csv_errors + state_stale
+    all_errors = csv_errors + baseline_errors + state_stale
 
     if all_errors:
-        print("🔴 [DATA_STALE_ALERT] 检测到关键数据滞后（关键路径 universe/daily 或模拟盘）：")
+        print("🔴 [DATA_STALE_ALERT] 检测到关键数据滞后（关键路径 universe/daily / 基准池 / 模拟盘）：")
         for item in all_errors:
             print(f" - {item}")
         sys.exit(1)  # 触发 cron 告警
@@ -136,7 +203,7 @@ def main():
             print("🟡 [DATA_STALE_WARN] stock_data 兑底湖滞后（universe/daily 已 fresh，非关键）：")
             for item in csv_warnings:
                 print(f" - {item}")
-        print("✅ 关键数据源（universe/daily + 模拟盘）新鲜。")
+        print("✅ 关键数据源（universe/daily + 基准池 + 模拟盘）新鲜。")
         sys.exit(0)
 
 if __name__ == "__main__":

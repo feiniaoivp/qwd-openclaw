@@ -13,6 +13,7 @@ import analysis.bs_session as bss
 import baostock as bs
 import pandas as pd
 from datetime import datetime, timedelta
+from analysis.safe_write import backup_atomic_write
 
 LIQ = os.path.join(WORKSPACE, "data", "universe", "liquidity_cache.json")
 start = (datetime.now() - timedelta(days=45)).strftime("%Y-%m-%d")
@@ -61,11 +62,11 @@ with bss.baostock_batch_lock():
         if (i + 1) % 150 == 0:
             cache["fetched_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
             cache["amounts"] = amounts
-            json.dump(cache, open(LIQ, "w"), ensure_ascii=False)
+            backup_atomic_write(LIQ, cache, ensure_ascii=True)
             print(f"  进度 {i+1}/{len(todo)} 成功 {n_ok} {time.time()-t0:.0f}s", flush=True)
     cache["fetched_at"] = datetime.now().strftime("%Y-%m-%d %H:%M")
     cache["amounts"] = amounts
-    json.dump(cache, open(LIQ, "w"), ensure_ascii=False)
+    backup_atomic_write(LIQ, cache, ensure_ascii=True)
 
 ok = sum(1 for v in amounts.values() if v.get("avg_amount_20d"))
 print(f"=====REBUILD_DONE===== 有效 {ok}/{len(amounts)} | 本轮恢复 {n_ok} | {time.time()-t0:.0f}s", flush=True)

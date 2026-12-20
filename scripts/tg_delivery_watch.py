@@ -20,6 +20,7 @@ import json
 import subprocess
 import time
 from datetime import datetime
+from analysis.safe_write import backup_atomic_write
 
 OUT = os.path.join(WORKSPACE, "data", "secrets", "tg_delivery_watch.json")
 LOG_GW = f"/tmp/openclaw/openclaw-{datetime.now().strftime('%Y-%m-%d')}.log"
@@ -72,7 +73,7 @@ def main():
     if len(hist) > 200:
         hist = hist[-200:]
     tmp = OUT + ".tmp"
-    json.dump(hist, open(tmp, "w"), ensure_ascii=False, indent=1)
+    backup_atomic_write(tmp, hist, indent=1, ensure_ascii=True)
     os.replace(tmp, OUT)
 
     n_alert = len(entry["alerts"])

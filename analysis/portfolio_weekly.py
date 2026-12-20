@@ -339,7 +339,7 @@ def format_md(rep):
     L = []
     m, zh = rep["main"], rep["zh"]
     L.append(f"# 模拟盘周报 {rep['monday']} ~ {rep['week_end']}")
-    L.append(f"生成: {rep['generated_at']} | 数据源: portfolio_equity.csv / portfolio_sim_trades.json / zhonglian_state.json / zhonglian_trades.json / 逐日 *_portfolio_sim.md + *_dual.md")
+    L.append(f"生成: {rep['generated_at']} | 数据日期: {rep['week_end']} | 数据源: portfolio_equity.csv / portfolio_sim_trades.json / zhonglian_state.json / zhonglian_trades.json / 逐日 *_portfolio_sim.md + *_dual.md")
     L.append("")
 
     L.append("## ① 全组合模拟盘（参考本金 270 万）")

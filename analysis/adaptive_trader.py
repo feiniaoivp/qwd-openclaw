@@ -122,6 +122,7 @@ def load_strategy_map() -> dict:
 BEST_STRATEGY_MAP = load_strategy_map()
 
 STRATEGY_LABELS = {
+    # Core strategies
     "bollinger": "📊 布林带+ATR",
     "kdj_cci": "🎯 KDJ+RSI(均值回归)",
     "ema_obv": "📈 EMA+OBV",
@@ -131,6 +132,24 @@ STRATEGY_LABELS = {
     "ema_adaptive_vol": "⚡ EMA自适应量价",
     "turtle": "🐢 海龟突破(唐奇安20/10)",
     "ml_rf": "🤖 ML-RF方向分类",
+    
+    # Quant-research template aliases -> core strategies
+    "factor-timing": "📉 因子择时(MACD)",
+    "factor-hmm": "📉 因子择时HMM(MACD)",
+    "factor-crowding": "🎯 因子拥挤度(KDJ)",
+    "volatility": "📊 波动率布林带",
+    "volatility-garch": "📊 波动率GARCH(布林带)",
+    "stat-arb": "🐢 统计套利(海龟)",
+    "statistical-arbitrage": "🐢 统计套利(海龟)",
+    "alternative-data": "📈 另类数据(EMA+OBV)",
+    "alt-data": "📈 另类数据(EMA+OBV)",
+    "esg": "📈 ESG策略(EMA+OBV)",
+    "crypto": "📉 加密货币(MACD)",
+    "portfolio-optimization": "⚡ 组合优化(自适应)",
+    "topological": "⚡ 拓扑优化(自适应)",
+    "ml-deep": "🤖 深度学习(EMA+OBV)",
+    "momentum": "💹 动量(EMA12/26)",
+    "ml": "🤖 机器学习(EMA+OBV)",
 }
 
 DEFAULT_STRATEGY = "ema_cross"
@@ -211,7 +230,7 @@ def calc_support_resistance(df: pd.DataFrame, lookback: int = 60) -> dict:
         vol_profile = pd.cut(recent["close"], bins=bin_edges, labels=False)
         vol_by_bin = recent.groupby(vol_profile)["volume"].sum()
         if not vol_by_bin.empty:
-            poc_bin = vol_by_bin.idxmax()
+            poc_bin = int(vol_by_bin.idxmax())
             poc_price = (bin_edges[poc_bin] + bin_edges[poc_bin + 1]) / 2
         else:
             poc_price = (high + low) / 2
@@ -474,6 +493,64 @@ def signal_bull_trend(df: pd.DataFrame, symbol: Optional[str] = None) -> dict:
         'key_indicators': f'EMA10{ema10:.2f} EMA20{ema20:.2f} EMA60{ema60:.2f} OBV{obv:.0f}',
         'atr': atr.get('ATR14'), 'atr_stop': atr_stop, 'fib_tp': fib_tp,
         'indicators': {'ema_trend': ema_trend, 'vol': vol, 'atr': atr, 'fib': fib},
+    }
+
+
+def signal_turtle(df: pd.DataFrame, symbol: Optional[str] = None) -> dict:
+    """
+    策略：海龟突破(唐奇安20/10) → 唐奇安通道突破 + 成交量 + ATR止损
+    买入：价格突破20日高点 + 放量
+    卖出：跌破10日低点 或 ATR止损触发
+    """
+    sr = calc_support_resistance(df)
+    vol = calc_volume_analysis(df)
+    ema_trend = calc_ema_trend(df)
+    atr = calc_atr_stops(df)
+    fib = calc_fibonacci_confluence(df, sr)
+    
+    cur_price = float(df["close"].iloc[-1])
+    prev_close = float(df["close"].iloc[-2])
+    change_pct = round((cur_price / prev_close - 1) * 100, 2)
+    
+    # 唐奇安通道：20日高点/10日低点
+    high_20 = df["high"].rolling(20).max().iloc[-1]
+    low_10 = df["low"].rolling(10).min().iloc[-1]
+    
+    action, reason = "持有", "无信号"
+    
+    # 突破20日高点 + 放量
+    breakout_up = cur_price > high_20 and vol["volume_expand"]
+    # 跌破10日低点
+    breakdown = cur_price < low_10
+    
+    if breakout_up:
+        action = "🟢买入"
+        reason = f"突破20日高点¥{high_20:.2f} + 放量(ratio={vol['vol_ratio']:.1f})"
+    elif breakdown:
+        action = "🔴卖出"
+        reason = f"跌破10日低点¥{low_10:.2f}"
+    
+    # ATR止损
+    atr_stop = atr.get("stop_long")
+    
+    # 斐波那契扩展止盈
+    fib_tp = {}
+    if action == "🟢买入" and fib.get("confluence"):
+        wave_high = sr["resistance_strong"]
+        wave_low = sr["support_strong"]
+        wave_range = wave_high - wave_low
+        if wave_range > 0:
+            targets = {}
+            for level in [1.0, 1.272, 1.618, 2.618]:
+                targets[f"fib_{level}"] = round(wave_high + wave_range * (level - 1.0), 2)
+            fib_tp = {"entry": round(cur_price, 2), "targets": targets, "alloc": [0.3, 0.4, 0.2, 0.1]}
+    
+    return {
+        "action": action, "reason": reason, "price": round(cur_price, 2),
+        "change_pct": change_pct,
+        "key_indicators": f"唐奇安20/10 高{high_20:.2f}/低{low_10:.2f} ATR{atr.get('ATR14',0):.2f}",
+        "atr": atr.get("ATR14"), "atr_stop": atr_stop, "fib_tp": fib_tp,
+        "indicators": {"sr": sr, "vol": vol, "ema": ema_trend, "atr": atr, "fib": fib},
     }
 
 
@@ -847,6 +924,7 @@ def signal_ema_adaptive_vol(df: pd.DataFrame, symbol: Optional[str] = None) -> d
 
 
 SIGNAL_FUNCS = {
+    # Core strategies
     "bollinger": signal_bollinger_atr,
     "kdj_cci": signal_kdj_cci,
     "ema_obv": signal_ema_obv,
@@ -854,6 +932,25 @@ SIGNAL_FUNCS = {
     "macd": signal_macd,
     "bull_trend": signal_bull_trend,
     "ema_adaptive_vol": signal_ema_adaptive_vol,
+    "turtle": signal_turtle,
+    
+    # Quant-research template aliases -> core signal functions
+    "factor-timing": signal_macd,
+    "factor-hmm": signal_macd,
+    "factor-crowding": signal_kdj_cci,
+    "volatility": signal_bollinger_atr,
+    "volatility-garch": signal_bollinger_atr,
+    "stat-arb": signal_turtle,
+    "statistical-arbitrage": signal_turtle,
+    "alternative-data": signal_ema_obv,
+    "alt-data": signal_ema_obv,
+    "esg": signal_ema_obv,
+    "crypto": signal_macd,
+    "portfolio-optimization": signal_ema_adaptive_vol,
+    "topological": signal_ema_adaptive_vol,
+    "ml-deep": signal_ema_obv,
+    "momentum": signal_ema_cross,
+    "ml": signal_ema_obv,
 }
 
 

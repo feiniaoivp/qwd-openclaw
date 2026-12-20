@@ -47,6 +47,17 @@ def _last_trade_day(days_back=1):
     return d.strftime("%Y-%m-%d")
 
 
+def _to_bs_code(sym: str) -> str:
+    """6 位裸码 → baostock 前缀码（沪 sh / 深 sz / 北 bj）。"""
+    if sym.startswith(("6", "9")):
+        return f"sh.{sym}"
+    if sym.startswith(("0", "3")):
+        return f"sz.{sym}"
+    if sym.startswith(("4", "8")):
+        return f"bj.{sym}"
+    raise ValueError(f"无法推断交易所前缀: {sym}")
+
+
 def _bs_login_with_retry(max_attempts: int = 3):
     """2026-12-12: 改走 bs_session.ensure_login（单例会话 + 黑名单退避 + 物理口旁路）。
     退避期内 ensure_login 直接返回 False（不发起必然失败的登录），此处快速失败而非硬熬。"""
@@ -106,10 +117,16 @@ def main(stale_only: bool = False, as_of: str = None):
     n_since_login = 0
 
     def _pull(sym, bs, start):
-        bs_code = ("sh." if sym.startswith("6") else "sz.") + sym
-        rs = bs.query_history_k_data_plus(
+        # 🔴 2026-12-18 修复：原先裸调 bs.query_history_k_data_plus —— 绕过 bs_session 的
+        # EOF 空转守卫 / net_guard 超时 / 会话死亡自愈三道防线（12-04 挂死同族根因）。
+        # 改为走 bs_session.query_history_k_data_plus_retry（自带超时+重登+会话死亡自愈）。
+        # bj. 前缀支持（北交所）——原硬编码只认 6/0 系，8/4 系会拼错代码。
+        bs_code = _to_bs_code(sym)
+        rs = _bs_session.query_history_k_data_plus_retry(
             bs_code, "date,open,high,low,close,volume,amount,turn",
             start_date=start, end_date=as_of, frequency="d", adjustflag="2")
+        if rs is None:
+            return [], "NETWORK_FAIL", "查询返回 None（重试耗尽）"
         rows = []
         while rs.error_code == "0" and rs.next():
             rows.append(rs.get_row_data())

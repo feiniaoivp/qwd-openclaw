@@ -26,6 +26,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
 
 sys.path.insert(0, os.path.join(WORKSPACE, "scripts"))
 import migrate_to_sqlite as mig  # noqa: E402
+from analysis.safe_write import backup_atomic_write
 
 _SCHEMA = """
 CREATE TABLE structural_fix_tickets (
@@ -69,8 +70,7 @@ def main():
         os.makedirs(os.path.dirname(tickets_file), exist_ok=True)
 
         def _write(tickets):
-            with open(tickets_file, "w", encoding="utf-8") as f:
-                json.dump({"tickets": tickets}, f, ensure_ascii=False)
+            backup_atomic_write(tickets_file, {'tickets': tickets}, ensure_ascii=False)
 
         # 1) SFT + AUDIT 都能写入
         _write([_SFT, _AUDIT])

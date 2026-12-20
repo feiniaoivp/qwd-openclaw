@@ -376,9 +376,10 @@ def process_announcement(item: Dict, source_file: str) -> Optional[Dict]:
         "detected_at": datetime.now().isoformat(),
     }
     
-    # 记录去重
-    dedup_state[title_hash] = {"ts": now_ts, "count": 1}
-    
+    # 注意：采集阶段不写去重记录。若在此写入，同一轮推送会被 filter_dedup 误判为
+    # "24h 内已推送"而全部吞掉（count 会变为 2 但从未真正推送）。去重记录改在
+    # 推送成功后写入（见 push_announcements），推送失败则不记录，保留重试机会。
+
     return announcement
 
 
@@ -497,7 +498,7 @@ def scan_all_new_files() -> List[Dict]:
 
 
 def filter_dedup(announcements: List[Dict]) -> List[Dict]:
-    """推送前按去重状态过滤（采集阶段会先写入 dedup_state，因此不能依赖采集时的判断）"""
+    """推送前按去重状态过滤（去重记录在推送成功后写入）"""
     now_ts = time.time()
     out = []
     seen = set()
@@ -515,8 +516,13 @@ def filter_dedup(announcements: List[Dict]) -> List[Dict]:
     return out
 
 
-def push_announcements(announcements: List[Dict]):
-    """批量推送公告到 Telegram"""
+def push_announcements(announcements: List[Dict], positions_before: Optional[Dict[str, int]] = None):
+    """批量推送公告到 Telegram
+
+    positions_before: 本轮扫描开始前的文件位置快照。推送失败/异常的公告所在文件
+    回滚到快照位置，下一轮重扫重试（已成功推送的由 dedup 去重，不会重发）。
+    否则 positions 已在扫描时推进并随 save_state 落盘，失败的公告会被永久吞掉。
+    """
     if not announcements:
         return
 
@@ -529,19 +535,36 @@ def push_announcements(announcements: List[Dict]):
     severity_order = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
     announcements.sort(key=lambda x: severity_order.get(x["severity"], 99))
     
+    failed_files: set = set()
     for ann in announcements:
         try:
             message = format_push_message(ann)
             result = send_with_retry(message, parse_mode="HTML", max_retries=3, retry_delay=2)
             if result.get("ok"):
                 log.info(f"✅ 推送成功: {ann['name']}({ann['code']}) - {ann['label']}")
+                # 推送成功后才记录去重（24h 内不重复推送）；失败不记录，保留重试机会
+                push_hash = hashlib.md5(f"{ann['code']}:{ann['title']}".encode()).hexdigest()[:16]
+                dedup_state[push_hash] = {"ts": time.time(), "count": 1}
             else:
                 log.error(f"❌ 推送失败: {ann['name']} - {result.get('error')}")
+                failed_files.add(ann.get("source_file", ""))
         except Exception as e:
             log.error(f"推送异常: {ann['name']} - {e}")
+            failed_files.add(ann.get("source_file", ""))
         
         # 避免触发 Telegram 限流
         time.sleep(0.5)
+
+    # 失败公告所在文件回滚到本轮扫描前位置：下轮重扫重试，成功者由 dedup 去重
+    if failed_files and positions_before is not None:
+        for name in failed_files:
+            if not name:
+                continue
+            key = str(RAW_DIR / name)
+            target = positions_before.get(key, 0)
+            if file_positions.get(key, 0) > target:
+                file_positions[key] = target
+                log.info(f"↩️ 回滚文件位置待重试: {name}")
     
     save_state()
 
@@ -550,11 +573,12 @@ def run_once():
     """单次扫描模式（用于回测/补推）"""
     log.info("🔍 单次扫描模式启动...")
     load_state()
+    positions_before = dict(file_positions)
     announcements = scan_all_new_files()
     
     if announcements:
         log.info(f"📢 发现 {len(announcements)} 条重大公告")
-        push_announcements(announcements)
+        push_announcements(announcements, positions_before)
     else:
         log.info("📭 无新增重大公告")
     
@@ -572,10 +596,11 @@ def run_daemon():
     load_state()
     
     # 启动时做一次全量扫描（处理启动期间可能遗漏的）
+    positions_before = dict(file_positions)
     initial_anns = scan_all_new_files()
     if initial_anns:
         log.info(f"🔄 启动补扫: 发现 {len(initial_anns)} 条历史公告")
-        push_announcements(initial_anns)
+        push_announcements(initial_anns, positions_before)
     
     log.info("⏳ 进入监听循环...")
     
@@ -592,7 +617,8 @@ def run_daemon():
                 (10 <= hour <= 11) or
                 (hour == 11 and minute <= 30) or
                 (13 <= hour <= 14) or
-                (hour == 15 and minute == 0)
+                (hour == 15 and minute == 0) or
+                (19 <= hour <= 20)
             )
             
             if not is_trading:
@@ -600,10 +626,11 @@ def run_daemon():
                 time.sleep(55)
                 continue
             
+            positions_before = dict(file_positions)
             announcements = scan_all_new_files()
             if announcements:
                 log.info(f"🔔 实时检测到 {len(announcements)} 条重大公告")
-                push_announcements(announcements)
+                push_announcements(announcements, positions_before)
                 
     except KeyboardInterrupt:
         log.info("👋 收到停止信号，保存状态并退出...")

@@ -334,6 +334,21 @@ def is_trading_day(): ...
 > `from analysis.service import get_trading_days`（2026-10-22 第五轮新增，
 > 返回 YYYY-MM-DD 字符串列表；此前 chip_freshness 自调 sina 日历属第二份获取路径，已收敛）。
 
+### 🔴 日期-星期引用纪律（2026-12-13 用户确认）
+
+> **为什么强制**：2026-12-13 我在一次会话里 3 处把日期-星期对错位——把周六 12-12 当周五（误查"周五 12-12 漏跑"）、把下周一算成 12-15（实为 12-14）、以为 data-lake 缺口含 12-12（实为周末非交易日）。系统日历（epoch、CST +0800、交易日历 SSOT）全部正确，错的是我口头推算的星期。
+
+**任何涉及"今天是星期几 / 下周一 / 某天是不是交易日 / 某次 cron 该不该跑"的结论，先跑 SSOT 核对，禁止凭直觉推算：**
+
+```bash
+# 权威核对今天
+python3 -c "from analysis.service import is_trading_day; from datetime import date; print(date.today().strftime('%F %A'), '交易日' if is_trading_day() else '非交易日')"
+# 权威核对某天星期/是否交易日
+python3 -c "from analysis.service import is_trading_day; print('12-12:', '交易日' if is_trading_day('2026-12-12') else '非交易日')"
+```
+
+判断"某 cron 该不该在某天跑"先对照排程表达式（如 `45 17 * * 1-5` = 周一至五），别把周末当"漏跑"。
+
 ### 门禁（自动校验，2026-10-22 落地）
 
 ```bash

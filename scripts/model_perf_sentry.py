@@ -25,6 +25,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "scripts"), os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 # 网络超时兜底（本脚本主要读本地文件，但保留铁律）
 try:
@@ -284,8 +285,7 @@ def load_state() -> dict:
 def save_state(state: dict) -> None:
     os.makedirs(os.path.dirname(STATE_FILE), exist_ok=True)
     tmp = STATE_FILE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(state, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(tmp, state, indent=2, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 
@@ -411,8 +411,7 @@ def generate_dashboard(all_stats: list[dict], date_str: str) -> None:
 
     content = "\n".join(lines)
     tmp = DASHBOARD_MD + ".tmp"
-    with open(tmp, "w") as f:
-        f.write(content)
+    backup_atomic_write_text(tmp, content)
     os.replace(tmp, DASHBOARD_MD)
     print(f"✅ Dashboard 已更新: {DASHBOARD_MD}")
 
@@ -444,8 +443,7 @@ def main():
         "stats": all_stats,
     }
     tmp = out_file + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(payload, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(tmp, payload, indent=2, ensure_ascii=False)
     os.replace(tmp, out_file)
     print(f"✅ 统计已落盘: {out_file}")
 

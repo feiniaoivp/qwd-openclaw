@@ -52,6 +52,7 @@ os.makedirs(CORPUS_DIR, exist_ok=True)
 
 # ── 交易日 SSOT ───────────────────────────────────────────
 from analysis.service import is_trading_day  # noqa: E402
+from analysis.safe_write import backup_atomic_write
 
 
 # ── KB 解析 ──────────────────────────────────────────────
@@ -250,8 +251,7 @@ def save_corpus(chunks: list[dict], vecs: np.ndarray):
         "embed_model": EMBED_MODEL,
         "kb_path": KB_PATH,
     }
-    with open(META_PATH, "w", encoding="utf-8") as f:
-        json.dump(meta, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(META_PATH, meta, indent=2, ensure_ascii=False)
 
 
 def incremental_update() -> dict:

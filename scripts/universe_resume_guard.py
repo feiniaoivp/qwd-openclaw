@@ -22,14 +22,14 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 
 def _write_log(payload):
     """把 universe 周更日志写到临时路径，返回 (path, cleanup)。"""
     tmpdir = tempfile.mkdtemp(prefix="uni_resume_", dir=os.path.join(WORKSPACE, ".openclaw", "tmp"))
     path = os.path.join(tmpdir, "weekly_refresh_log.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False)
+    backup_atomic_write(path, payload, ensure_ascii=False)
     return path, tmpdir
 
 

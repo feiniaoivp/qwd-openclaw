@@ -1,42 +1,123 @@
 {
- "000157": "ema_obv",
- "000400": "ema_cross",
- "000708": "ema_adaptive_vol",
- "000987": "bollinger",
- "002028": "bollinger",
- "002130": "kdj_cci",
- "002156": "turtle",
- "002270": "ema_obv",
- "002318": "bollinger",
- "002335": "macd",
- "002413": "ema_cross",
- "002466": "ema_cross",
- "300014": "ema_obv",
- "300124": "turtle",
- "300285": "macd",
- "300719": "ema_cross",
- "300748": "kdj_cci",
- "600030": "macd",
- "600036": "macd",
- "600089": "bollinger",
- "600160": "ema_obv",
- "600312": "kdj_cci",
- "600346": "macd",
- "600406": "ema_obv",
- "600570": "ema_adaptive_vol",
- "600584": "macd",
- "600660": "macd",
- "601061": "ema_obv",
- "601066": "kdj_cci",
- "601100": "ema_cross",
- "601179": "ema_obv",
- "601995": "macd",
- "603308": "ema_cross",
- "605566": "kdj_cci",
- "688981": "macd",
- "300199": "kdj_cci",
- "300470": {
-  "strategy": "kdj_cci",
-  "bucket": "satellite"
- }
+  "000400": "ema_cross",
+  "002028": "bollinger",
+  "002130": "kdj_cci",
+  "002270": "ema_obv",
+  "600089": "bollinger",
+  "600312": "kdj_cci",
+  "600406": "ema_obv",
+  "601179": "ema_obv",
+  "300199": "kdj_cci",
+  "600030": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  },
+  "601066": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  },
+  "600036": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "601995": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "000987": {
+    "strategy": "bollinger",
+    "bucket": "satellite"
+  },
+  "600584": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "688981": {
+    "strategy": "kdj_cci",
+    "bucket": "satellite"
+  },
+  "002156": {
+    "strategy": "kdj_cci",
+    "bucket": "satellite"
+  },
+  "002413": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "300014": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "002466": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "300285": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "603308": {
+    "strategy": "ema_adaptive_vol",
+    "bucket": "satellite"
+  },
+  "300124": {
+    "strategy": "ema_adaptive_vol",
+    "bucket": "satellite"
+  },
+  "601100": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "002318": {
+    "strategy": "macd",
+    "bucket": "satellite"
+  },
+  "300719": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "002335": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "600660": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "600570": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "605566": {
+    "strategy": "bollinger",
+    "bucket": "satellite"
+  },
+  "000157": {
+    "strategy": "bollinger",
+    "bucket": "satellite"
+  },
+  "601061": {
+    "strategy": "ema_obv",
+    "bucket": "satellite"
+  },
+  "600160": {
+    "strategy": "turtle",
+    "bucket": "satellite"
+  },
+  "600346": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  },
+  "000708": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  },
+  "300748": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  },
+  "300470": {
+    "strategy": "ema_cross",
+    "bucket": "satellite"
+  }
 }

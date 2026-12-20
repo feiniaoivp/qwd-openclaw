@@ -19,6 +19,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 
 def main():
@@ -42,15 +43,9 @@ def main():
         os.makedirs(os.path.join(tmpdir, "universe"), exist_ok=True)
         uni_log = os.path.join(tmpdir, "universe", "weekly_refresh_log.json")
         now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
-        with open(uni_log, "w", encoding="utf-8") as f:
-            json.dump({"date": now_str,
-                       "steps": {"indices": "4/4", "basic": "rc=0",
-                                 "aborted": "concurrent_baostock_conflict_at_basic"}},
-                      f, ensure_ascii=False)
+        backup_atomic_write(uni_log, {'date': now_str, 'steps': {'indices': '4/4', 'basic': 'rc=0', 'aborted': 'concurrent_baostock_conflict_at_basic'}}, ensure_ascii=False)
         # pipeline 记录：慢步骤全成功 → _load_resume_record 应返回 'clean'
-        with open(os.path.join(tmpdir, "weekly_pipeline_2026-12-18.json"), "w", encoding="utf-8") as f:
-            json.dump({"date": datetime.now().strftime("%Y-%m-%d"),
-                       "steps": {k: {"success": True} for k in wf.RESUME_SKIP_KEYS}}, f)
+        backup_atomic_write(os.path.join(tmpdir, 'weekly_pipeline_2026-12-18.json'), {'date': datetime.now().strftime('%Y-%m-%d'), 'steps': {k: {'success': True} for k in wf.RESUME_SKIP_KEYS}}, ensure_ascii=True)
 
         wf._UNIVERSE_LOG = uni_log
         sys.argv = ["weekly_full_pipeline.py", "--resume", "latest"]
@@ -67,10 +62,7 @@ def main():
         print("✅ 场景A 通过：原缺口已闭环（universe 被中止时 resume 会自动补跑）")
 
         # 场景 B: universe 全部成功 → 不应补跑
-        with open(uni_log, "w", encoding="utf-8") as f:
-            json.dump({"date": now_str,
-                       "steps": {"indices": "4/4", "basic": "rc=0", "liq": "rc=0",
-                                 "l1l2": "rc=0", "csv_fill": "rc=0"}}, f, ensure_ascii=False)
+        backup_atomic_write(uni_log, {'date': now_str, 'steps': {'indices': '4/4', 'basic': 'rc=0', 'liq': 'rc=0', 'l1l2': 'rc=0', 'csv_fill': 'rc=0'}}, ensure_ascii=False)
         calls.clear()
         rc = wf.main()
         uni_calls = [c for c in calls if "universe_weekly_refresh" in c["script"]]
@@ -81,10 +73,7 @@ def main():
         print("✅ 场景B 通过：全成功时不重复补跑")
 
         # 场景 C: universe 补跑失败 → 不阻断 pipeline（rc 仍 0）
-        with open(uni_log, "w", encoding="utf-8") as f:
-            json.dump({"date": now_str,
-                       "steps": {"aborted": "concurrent_baostock_conflict_at_liq"}},
-                      f, ensure_ascii=False)
+        backup_atomic_write(uni_log, {'date': now_str, 'steps': {'aborted': 'concurrent_baostock_conflict_at_liq'}}, ensure_ascii=False)
 
         def failing_run_script(script, args=None, timeout=600):
             calls.append({"script": script})

@@ -345,7 +345,11 @@ def _write_outputs(date: str, result: dict):
 
 def render_brief(result: dict) -> str:
     d = result.get("date", "?")
-    lines = [f"🔁 情绪反转检测 {d}（{result.get('rule_version', '')}）", ""]
+    lines = [
+        f"🔁 情绪反转检测 {d}（{result.get('rule_version', '')}）",
+        f"数据日期: {result.get('data_date') or d}",
+        "",
+    ]
     if result.get("skipped"):
         lines.append(f"⏭️ {result['skipped']}")
         return "\n".join(lines) + "\n"

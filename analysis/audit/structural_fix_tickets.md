@@ -1,6 +1,6 @@
 # 🎫 结构性修复工单看板
 
-_更新: 2026-12-19 00:25 | 共享源: `data/failure_cases/structural_fix_tickets.json` | OPEN/进行中 7 / 总 19_
+_更新: 2026-12-19 06:17 | 共享源: `data/failure_cases/structural_fix_tickets.json` | OPEN/进行中 7 / 总 19_
 
 > 本看板由 `scripts/logic_audit_board_render.py` 从共享 JSON 全量渲染。两个生产者（error_attribution / logic_audit_guard）各自只覆盖自己那一段会造成看板互相擦除，故产物以本渲染器为准。
 

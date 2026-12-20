@@ -15,6 +15,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 PERF_DIR = os.path.join(WORKSPACE, "data", "model_perf")
 OUT_MD = os.path.join(WORKSPACE, "analysis", "dashboards", "model_perf_weekly_review.md")
@@ -117,8 +118,7 @@ def main():
 
     md = "\n".join(lines)
     os.makedirs(os.path.dirname(OUT_MD), exist_ok=True)
-    with open(OUT_MD, "w") as f:
-        f.write(md)
+    backup_atomic_write_text(OUT_MD, md)
     print(md)
     print(f"\n已落盘: {OUT_MD}")
 

@@ -10,6 +10,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 DATA_PATH = os.path.join(WORKSPACE, "data", "universe", "score_rows_3d.pkl")
 OUT_PATH = os.path.join(WORKSPACE, "analysis", "distribution_audit_report.md")
@@ -100,8 +101,7 @@ def run_audit():
     report.append(f"Suggested **Tail_Decay Threshold**: `{final_threshold:.2f}`")
     report.append("Logic: When Delta S exceeds this value, the distribution becomes 'steep', and the lottery effect of K16-K30 collapses. In these scenarios, contracting Top-K to 15 is recommended.")
 
-    with open(OUT_PATH, 'w', encoding='utf-8') as f:
-        f.write("\n".join(report))
+    backup_atomic_write_text(OUT_PATH, '\n'.join(report))
     
     print(f"✅ Report saved to {OUT_PATH}")
 

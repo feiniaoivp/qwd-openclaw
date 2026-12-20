@@ -30,6 +30,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 SCORE_PATH = os.path.join(WORKSPACE, "data", "universe", "score_rows_3d.pkl")
 CHIP_PATH = os.path.join(WORKSPACE, "data", "universe", "chip_backtest_series.pkl")
@@ -134,8 +135,7 @@ def main():
     rep.append("- Δ 在 ±10bp 内 → 无操作意义，维持现状（chip 只展示不拦截）")
     rep.append("- Δ < -10bp → 反向证据，cost_bias 高位在这些 regime 反而是动量信号")
 
-    with open(OUT_MD, 'w', encoding='utf-8') as f:
-        f.write("\n".join(rep))
+    backup_atomic_write_text(OUT_MD, '\n'.join(rep))
     print(f"✅ 报告已落盘 {OUT_MD}")
     return res
 

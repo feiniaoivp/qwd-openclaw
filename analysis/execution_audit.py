@@ -473,7 +473,10 @@ def _write_outputs(date: str, result: dict):
 
 def render_brief(result: dict) -> str:
     d = result.get("date", "?")
-    lines = [f"📋 执行审计 {d}", ""]
+    # ⚠️ 数据日期真源 = 信号基底（前一交易日收盘日报），不是运行当天
+    # （execution_audit 审的是「昨天信号今天该不该执行」，价格/信号基底均为 prev_trading_day）
+    data_date = result.get("signal_basis", {}).get("prev_trading_day") or d
+    lines = [f"📋 执行审计 {d}", f"数据日期: {data_date}", ""]
     if result.get("error"):
         lines.append(f"❌ {result['error']}")
         return "\n".join(lines) + "\n"

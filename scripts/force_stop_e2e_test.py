@@ -38,6 +38,7 @@ os.environ["BACKTEST_MODE"] = "1"
 
 import analysis.portfolio_core as pc
 import analysis.auto_executor as ae
+from analysis.safe_write import backup_atomic_write, backup_atomic_write_text
 
 # 🔴 生产路径隔离（2026-12-06 实证补全）：只重定向三 FILE 不够 ——
 #   ① ae.INTENTS_DIR 是 import 时定值的模块常量 → 仍写生产意向目录
@@ -71,14 +72,20 @@ def _append_trade_always(trade):
             print(f"⚠️ 测试台账读取失败: {e}")
             log = []
     log.append(trade)
-    with open(pc.TRADES_FILE, "w", encoding="utf-8") as f:
-        json.dump(log, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(pc.TRADES_FILE, log, indent=2, ensure_ascii=False)
 
 
 pc.append_trade = _append_trade_always
 
 VERBOSE = "-v" in sys.argv
 RES = []
+
+# 成交状态双轨（12-18 修正）：生产代码存在两种「已成交」状态——
+#   FILLED_UNVERIFIED = 引擎已按执行日开盘价生成成交并写入模拟盘，但尚未对账
+#   FILLED            = 对账后确认台账有实成交
+# 12-12 本测试只认单一 FILLED → 状态双轨后 T6/T7 断言误报失败。
+# 与 analysis/test_auto_executor_e2e.py 等既有测试口径一致（in 双轨）。
+FILLED_STATUSES = ("FILLED", "FILLED_UNVERIFIED")
 
 
 def check(name, cond, detail=""):
@@ -173,7 +180,7 @@ def t6_ttl_exempt():
            "position_plan": {}, "max_age_days": 5}
     act, msg = ae.consume_pending_for_symbol(ctx, "600001", "测试股", pos, df, "2026-12-05",
                                              audit_entry={"guards": {}}, strat="ema_cross")
-    check("T6 超龄止损意向不过期且成交", act == "SELL" and intent["status"] == "FILLED",
+    check("T6 超龄止损意向不过期且成交", act == "SELL" and intent["status"] in FILLED_STATUSES,
           f"act={act} status={intent['status']}")
     check("T6 以今日开盘价成交", pos["shares"] == 0, f"shares={pos['shares']}")
 
@@ -193,8 +200,7 @@ def t7_plan_block_intent():
     plan_fp = os.path.join(d, "2099-01-01_trade_plan.md")
     created = False
     try:
-        with open(plan_fp, "w", encoding="utf-8") as f:
-            f.write("## 硬拦截\n禁卖：全池\n")
+        backup_atomic_write_text(plan_fp, '## 硬拦截\n禁卖：全池\n')
         created = True
         intent = {"name": "测试股", "action": "卖出", "reason": pc.FORCE_STOP_REASON, "price": 9.0,
                   "status": "PENDING", "force_stop": True, "type": "STOP_LOSS"}
@@ -206,7 +212,7 @@ def t7_plan_block_intent():
                "position_plan": {}, "max_age_days": 5}
         ae.consume_pending_for_symbol(ctx, "600001", "测试股", pos, df, "2099-01-01",
                                       {"guards": {}}, "ema_cross")
-        check("T7 计划禁卖不拦止损意向", intent["status"] == "FILLED" and pos["shares"] == 0,
+        check("T7 计划禁卖不拦止损意向", intent["status"] in FILLED_STATUSES and pos["shares"] == 0,
               f"status={intent['status']} shares={pos['shares']}")
         # 对照：普通卖出意向会被计划取消
         i2 = {"name": "测试股", "action": "卖出", "reason": "MACD死叉", "price": 9.0, "status": "PENDING"}
@@ -251,7 +257,7 @@ def t8_rearm():
         it = intents.get("600001") or {}
         # 找不到（已被消费并 flush 到当日文件）也视为通过：核心断言是持仓被清或形成止损意向
         check("T8 再武装：形成止损意向或已清仓",
-              bool(it.get("force_stop")) or it.get("status") == "FILLED" or state["positions"]["600001"]["shares"] == 0,
+              bool(it.get("force_stop")) or it.get("status") in FILLED_STATUSES or state["positions"]["600001"]["shares"] == 0,
               f"intent={ {k: it.get(k) for k in ('action','status','type')} } shares={state['positions']['600001']['shares']}")
         check("T8 再武装不残留 _stop=True 且持仓在（即未空转）",
               not (state["positions"]["600001"].get("_stop") and state["positions"]["600001"].get("position")),

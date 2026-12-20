@@ -21,6 +21,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 STATE_FILE = os.path.join(WORKSPACE, "data", "flclash_watchdog_state.json")
 PANIC_GLOB = "/Library/Logs/DiagnosticReports/*.panic"
@@ -57,8 +58,7 @@ def load_state():
 
 def save_state(s):
     tmp = STATE_FILE + ".tmp"
-    with open(tmp, "w") as f:
-        json.dump(s, f, ensure_ascii=False, indent=1)
+    backup_atomic_write(tmp, s, indent=1, ensure_ascii=False)
     os.replace(tmp, STATE_FILE)
 
 

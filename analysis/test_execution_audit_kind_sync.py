@@ -26,6 +26,7 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
 
 sys.path.insert(0, os.path.join(WORKSPACE, "scripts"))
 import migrate_to_sqlite as mig  # noqa: E402
+from analysis.safe_write import backup_atomic_write
 
 _SCHEMA = """
 CREATE TABLE execution_audit (
@@ -91,8 +92,7 @@ def main():
 
         day_file = os.path.join(tmp, "data", "execution_audit", "execution_audit_2026-12-14.json")
         os.makedirs(os.path.dirname(day_file), exist_ok=True)
-        with open(day_file, "w", encoding="utf-8") as f:
-            json.dump(_DAY, f, ensure_ascii=False)
+        backup_atomic_write(day_file, _DAY, ensure_ascii=False)
 
         conn = mig.get_connection()
         n = mig.migrate_execution_audit(conn)
@@ -136,9 +136,7 @@ def main():
         conn.commit()
         ti_file = os.path.join(tmp, "data", "trade_intents", "2026-12-14_intents.json")
         os.makedirs(os.path.dirname(ti_file), exist_ok=True)
-        with open(ti_file, "w", encoding="utf-8") as f:
-            json.dump({"300124": {"name": "汇川技术", "action": "买入", "status": "FILLED",
-                                  "created_at": "2026-12-14T15:40:41"}}, f, ensure_ascii=False)
+        backup_atomic_write(ti_file, {'300124': {'name': '汇川技术', 'action': '买入', 'status': 'FILLED', 'created_at': '2026-12-14T15:40:41'}}, ensure_ascii=False)
         mig.migrate_trade_intents(conn)
         conn.commit()
         ti_rows = conn.execute("SELECT date,symbol,action,status FROM trade_intents").fetchall()

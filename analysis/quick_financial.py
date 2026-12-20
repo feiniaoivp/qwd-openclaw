@@ -3,22 +3,19 @@ import akshare as ak
 import signal
 import time
 from datetime import datetime
+import os
+import sys
 
-WATCHLIST = [
-    ('600030', '中信证券'), ('601066', '中信建投'), ('600036', '招商银行'),
-    ('601995', '中金公司'), ('000987', '越秀资本'),
-    ('600584', '长电科技'), ('688981', '中芯国际'), ('002156', '通富微电'),
-    ('002413', '雷科防务'),
-    ('300014', '亿纬锂能'), ('002466', '天齐锂业'), ('601865', '福莱特'),
-    ('300285', '国瓷材料'), ('603308', '应流股份'), ('300124', '汇川技术'),
-    ('601100', '恒立液压'), ('002318', '久立特材'), ('300719', '安达维尔'),
-    ('002335', '科华数据'), ('300748', '金力永磁'),
-    ('002180', '奔图科技'), ('300847', '中船汉光'),
-    ('600160', '巨化股份'), ('600346', '恒力石化'),
-    ('000708', '中信特钢'),
-    ('600660', '福耀玻璃'), ('600570', '恒生电子'), ('605566', '福莱蒽特'),
-    ('000157', '中联重科'), ('601061', '中信金属'),
-]
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 关注池从 SSOT 派生（analysis/fib_extension_scan.WATCHLIST）
+# 2026-12-18 收敛：原为硬编码 30 只，缺 000400/002028/002130/002270/300199/300470 等 7 只
+from analysis.fib_extension_scan import WATCHLIST as _WATCHLIST_SSOT
+
+WATCHLIST = [(code, name) for code, name in _WATCHLIST_SSOT.items()]
 
 def bs_code(pure):
     if pure.startswith('6') or pure.startswith('9'): return 'sh.' + pure

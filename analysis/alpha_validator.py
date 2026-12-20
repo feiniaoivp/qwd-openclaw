@@ -367,7 +367,11 @@ def compute_orthogonality(factor_panel: pd.DataFrame) -> OrthogonalityReport:
         corr_sum = corr_sum + day_corr.fillna(0.0)
         corr_cnt = corr_cnt + day_corr.notna().astype(int)
     cnt = corr_cnt.replace(0, np.nan)
-    corr_matrix = (corr_sum / cnt).astype(float)
+    # 2026-12-18: 去掉冗余 .astype(float)。corr_sum 为 float64、cnt 为 Int64→NaN float，
+    # 两者相除结果已是 float64（已数值/dtype/index/columns 全等验证）。
+    # 原写法被 astype_ratchet_guard 判为新增裸转——它作用于 pandas 运算结果而非外部数据，
+    # 无「外部空串 ValueError」风险；去除后同时满足棘轮规约。
+    corr_matrix = corr_sum / cnt
 
     # 上三角（不含对角线）统计
     mask = np.triu(np.ones(corr_matrix.shape), k=1).astype(bool)

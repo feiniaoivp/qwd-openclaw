@@ -24,6 +24,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 CAND_PATH = os.path.join(WORKSPACE, "data", "universe", "candidates_daily.json")
 SEED_PATH = os.path.join(WORKSPACE, "data", "universe", "seed_pool.json")
@@ -115,8 +116,7 @@ def main():
     # 审计留痕
     audit = {"date": today, "sent_at": datetime.now().isoformat(),
              "ok": ok, "candidates": len(json.load(open(CAND_PATH, encoding="utf-8")).get("candidates", []))}
-    with open(os.path.join(AUDIT_DIR, f"l4_push_{today}.json"), "w", encoding="utf-8") as f:
-        json.dump(audit, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(os.path.join(AUDIT_DIR, f'l4_push_{today}.json'), audit, indent=2, ensure_ascii=False)
     print(f"{'✅' if ok else '❌'} L4 盘前核验推送: ok={ok} → l4_push_{today}.json")
     sys.exit(0 if ok else 1)
 

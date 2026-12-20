@@ -1,4 +1,12 @@
 import os, re, sys, json
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
+
 WS = "/Users/duguke/.openclaw/workspace"
 SIDE_EFFECT = ("execute_trade", "append_trade", "append_equity_snapshot", "save_state")
 # 生产路径符号：模块常量（import 时定值）与函数内 WORKSPACE 派生路径
@@ -54,7 +62,7 @@ def main():
                     if f.endswith(".py") and scan(os.path.join(p, f)):
                         cur.append(os.path.relpath(os.path.join(p, f), WS))
         os.makedirs(os.path.dirname(BASELINE_FILE), exist_ok=True)
-        json.dump(sorted(cur), open(BASELINE_FILE, "w"), indent=2)
+        backup_atomic_write(BASELINE_FILE, sorted(cur), ensure_ascii=True)
         print(f"📌 基线已重建（{len(cur)} 个存量）: {sorted(cur)}")
         return 0
     files = []

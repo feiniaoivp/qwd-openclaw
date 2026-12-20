@@ -13,7 +13,7 @@ alpha/beta/净敞口归因 —— 适配自 frank-quant/ai-trading-videos EP007 
                 资金曲线无名义敞口字段,无字段 = 直说没有,不脑补)
 
 与原版(frank-quant EP007 scripts/alpha_beta.py)的差异:
-  - 基准从 Freqtrade feather 改为等权关注池(/Users/duguke/stock_data/*.csv)或指定 CSV
+  - 基准从 Freqtrade feather 改为等权关注池(基准池 CSV，路径见 analysis/data_paths.py)或指定 CSV
   - 年化 ×252(A股),原版 ×365(加密)
   - 原件保留在 external/frank-quant-EP007/scripts/ 供溯源
 
@@ -48,7 +48,8 @@ for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-STOCK_DATA = os.getenv("STOCK_DATA", "/Users/duguke/stock_data")
+# 路径 SSOT（2026-12-18）：基准池目录不再硬编码，统一走 analysis.data_paths
+from analysis.data_paths import BASELINE_STOCK_DATA_DIR as STOCK_DATA
 MIN_T = 30  # OLS 显著性最低共同交易日数
 
 
@@ -83,14 +84,23 @@ def load_benchmark_from_csv(path):
 
 
 def load_benchmark_pool(stock_dir):
-    """等权关注池基准:全部 stock_data/*.csv 日收益等权均值(与 EP007「20币等权」同方法论)。"""
-    files = sorted(glob.glob(os.path.join(stock_dir, "*.csv")))
+    """等权关注池基准:基准池全部 CSV 日收益等权均值(与 EP007「20币等权」同方法论)。
+
+    2026-12-18：改走 analysis.data_paths.find_stock_csv 的两湖查找
+    （基准池优先 → 全市场湖兜底），基准池缺失的票（003009/600343/688066 等
+    历史遗留）也能进基准，消除"只有 54 只里能凑齐的部分"的隐性裁剪。
+    """
+    from analysis.data_paths import STOCK_DATA_DIRS, find_stock_csv
+    files = []
+    for sym in sorted(_pool_symbols(stock_dir)):
+        p = find_stock_csv(sym, dirs=STOCK_DATA_DIRS)
+        if p:
+            files.append((sym, p))
     if not files:
         print(f"[ab] {stock_dir} 无股票 CSV,等权基准不可用", file=sys.stderr)
         sys.exit(1)
     px = {}
-    for f in files:
-        sym = os.path.basename(f).split("_")[0]
+    for sym, f in files:
         try:
             df = pd.read_csv(f, usecols=["date", "close"])
         except Exception as exc:
@@ -103,6 +113,20 @@ def load_benchmark_pool(stock_dir):
         sys.exit(1)
     P = pd.DataFrame(px).sort_index()
     return P.pct_change().mean(axis=1).dropna(), len(px)
+
+
+def _pool_symbols(stock_dir):
+    """基准池代码集合（从目录实际文件派生，不硬编码列表）。"""
+    from analysis.data_paths import symbol_of
+    syms = set()
+    if not stock_dir or not os.path.isdir(stock_dir):
+        return syms
+    for fn in os.listdir(stock_dir):
+        if fn.endswith(".csv"):
+            s = symbol_of(fn)
+            if s:
+                syms.add(s)
+    return syms
 
 
 def main():

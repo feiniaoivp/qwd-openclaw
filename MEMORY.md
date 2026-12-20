@@ -363,6 +363,20 @@ This file serves as your curated long-term memory, storing significant events, d
 *   **静默天数**：投资类语料自 10-06 后连续 **70 日静默**（含 10-31~11-29 门禁停摆期）。
 *   **归档**：`wiki/sources/investment-philosophy-2026-12-15.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
 
+### 2026-12-17 投资理念每日同步（no-op）
+*   **窗口**：12-16 19:30 → 12-17 19:30（严格 24h）。
+*   **扫描**：主源 0 篇投资类（75 篇总计，最新 mtime 10-16 非投资类，投资类最新 09-27），副源 0 篇 → 投资层 **0 篇增量**。
+*   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
+*   **静默天数**：投资类语料自 10-06 后连续 **72 日静默**（含 10-31~11-29 门禁停摆期）。
+*   **归档**：`wiki/sources/investment-philosophy-2026-12-17.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
+
+### 2026-12-18 投资理念每日同步（no-op）
+*   **窗口**：12-17 19:30 → 12-18 19:30（严格 24h）。
+*   **扫描**：主源 0 篇投资类（76 篇总计，24h 内仅 1 篇系统设计文档《OpenClaw 量化投资研究系统：可部署方案》，非投资方法论；投资类最新 mtime 仍为 09-27），副源 0 篇 → 投资层 **0 篇增量**。
+*   **对比**：新增规则 0 / 修正 0 / 冲突 0。体系 head 与量化参数均不变。
+*   **静默天数**：投资类语料自 10-06 后连续 **73 日静默**（含 10-31~11-29 门禁停摆期）。
+*   **归档**：`wiki/sources/investment-philosophy-2026-12-18.md`；长期记忆见 `memory/archive/investment-philosophy.md`.
+
 ### 2026-12-12~14 模型链深究 + cron re-pin（永久记忆，法证定案）
 *   **🔴 nvidia v4.1-flash 超时归因纠偏（12-14 05:50 法证）**：nvidia/deepseek-v4.1-flash 累计 1389 次 timeout **不是来自 fallback 链**（链 12-13 20:16 早已清空 nvidia），而是 **18 个 cron job 的 payload.model 被 pin 成 nvidia/deepseek-ai/deepseek-v4.1-flash**——日志 `isPrimary:true, requestedModel:nvidia/...` 是铁证。这些 job 每次先吃一次 nvidia 超时再被链首 GLM-5.3-Flash 兜住 → lastStatus ok 但纯浪费 timeout。**教训：上游失败归因前必须先区分「请求入口」——fallback 链 vs 被 pin 的 cron 直接请求；per-request requestedModel 归因会掩盖 cron 层直接 pin 的噪声。**
 *   **🔴 nvidia v4.1-flash = 410 Gone（已退役），非繁忙（12-14 05:58 补录）**：两天失败 status/code 全 410（例外 4×408），管线标 reason=timeout 是误导。**教训：管线标 reason 不等于真相，要读原始 status/code；退役模型永久移除，不按「繁忙」重试。**

@@ -35,6 +35,15 @@ import sys
 from collections import Counter
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+# 沙箱写点识别：共用 analysis.safe_write 的 SSOT 实现（2026-12-18）
+# 避免两个守卫各写一份判据导致口径分叉。
+from analysis.safe_write import is_sandbox_path as _is_sandbox_path  # noqa: E402
+from analysis.safe_write import sandbox_paths_in_tree as _sandbox_roots  # noqa: E402
+
 BASELINE_PATH = os.path.join(WORKSPACE, "data", "backup_guard_baseline.json")
 
 FILENAME_EXEMPT = ("fill_missing", "builder")
@@ -60,18 +69,30 @@ def scan_file(filepath):
         return []
 
     violations = []
+    sandbox_names = _sandbox_roots(tree)
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
         # 1) json.dump(...)
         if isinstance(node.func, ast.Attribute) and node.func.attr == "dump":
             if isinstance(node.func.value, ast.Name) and node.func.value.id == "json":
+                # json.dump(d, open(p,'w'))：内层 open 另行判定，此处不重复报
+                fp = node.args[1] if len(node.args) >= 2 else None
+                if (isinstance(fp, ast.Call) and isinstance(fp.func, ast.Name)
+                        and fp.func.id == "open" and fp.args
+                        and _is_sandbox_path(fp.args[0], sandbox_names)):
+                    continue
                 violations.append(f"L{node.lineno}: json.dump 缺少备份保护")
         # 2) open(..., 'w')
         if isinstance(node.func, ast.Name) and node.func.id == "open":
             if len(node.args) >= 2:
                 mode = node.args[1]
                 if isinstance(mode, ast.Constant) and mode.value == "w":
+                    # 结构化沙箱豁免（2026-12-18）：路径派生自 tempfile.mkdtemp/
+                    # TemporaryDirectory 的一次性临时目录 → 无需 .bak 备份。
+                    # 判据为 AST 数据流（变量名 + 路径派生），非文件名匹配。
+                    if _is_sandbox_path(node.args[0], sandbox_names):
+                        continue
                     violations.append(f"L{node.lineno}: open(..., 'w') 缺少备份保护")
     return violations
 
@@ -137,6 +158,32 @@ def selftest():
         # 非 'w' 模式 / 非 json.dump → 放过
         ('open("f.txt","a").write("v")\n', False),
         ('import json\njson.dumps({}, indent=2)\n', False),
+        # === 结构化沙箱豁免（2026-12-18）===
+        # tempfile.mkdtemp() 派生路径 → 放过
+        ('import os, tempfile\ntmp = tempfile.mkdtemp()\n'
+         'with open(os.path.join(tmp, "x.jsonl"), "w") as f:\n    f.write("a")\n', False),
+        # TemporaryDirectory() with-as → 放过
+        ('import os, tempfile\n'
+         'with tempfile.TemporaryDirectory() as tmp:\n'
+         '    with open(os.path.join(tmp, "x.json"), "w") as f:\n        f.write("a")\n', False),
+        # json.dump(d, open(sandbox)) → 放过
+        ('import os, json, tempfile\ntmp = tempfile.mkdtemp()\n'
+         'json.dump({"a": 1}, open(os.path.join(tmp, "x.json"), "w"))\n', False),
+        # 沙箱豁免不得过度：同文件内写生产路径 → 仍须报
+        ('import os, tempfile\ntmp = tempfile.mkdtemp()\n'
+         'with open(os.path.join(tmp, "x.jsonl"), "w") as f:\n    f.write("a")\n'
+         'with open("/prod/data/real.json", "w") as f:\n    f.write("b")\n', True),
+        # 变量名碰巧叫 tmp 但不是 tempfile 派生 → 仍须报
+        ('tmp = "some_production_path"\n'
+         'with open(tmp, "w") as f:\n    f.write("a")\n', True),
+        # 别名派生：l2 = os.path.join(tmp, "x.jsonl") 后 open(l2, 'w') → 放过
+        ('import os, tempfile\ntmp = tempfile.mkdtemp()\n'
+         'l2 = os.path.join(tmp, "ledger2.jsonl")\n'
+         'with open(l2, "w") as f:\n    f.write("a")\n', False),
+        # 别名不得过度：l2 派生自生产路径 → 仍须报
+        ('import os\nprod = "/prod/data"\n'
+         'l2 = os.path.join(prod, "ledger2.jsonl")\n'
+         'with open(l2, "w") as f:\n    f.write("a")\n', True),
     ]
     fails = []
     with tempfile.TemporaryDirectory() as td:

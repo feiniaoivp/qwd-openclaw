@@ -1,0 +1,159 @@
+{
+  "a16aa771-1816-4112-a90e-0913c6481faf": {
+    "id": "a16aa771-1816-4112-a90e-0913c6481faf",
+    "name": "weekly-backtest-pipeline",
+    "enabled": true,
+    "createdAtMs": 1794610189237,
+    "schedule": {
+      "kind": "cron",
+      "expr": "0 6 * * 6",
+      "tz": "Asia/Shanghai"
+    },
+    "sessionTarget": "isolated",
+    "wakeMode": "now",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "Run weekly backtest pipeline AND perform backup guard audit. If backup_guard fails, alert.",
+      "toolsAllow": [
+        "read",
+        "edit",
+        "write",
+        "apply_patch",
+        "exec",
+        "process",
+        "cron",
+        "image_generate",
+        "music_generate",
+        "video_generate",
+        "get_goal",
+        "create_goal",
+        "update_goal",
+        "skill_workshop",
+        "update_plan",
+        "sessions_list",
+        "sessions_history",
+        "sessions_send",
+        "sessions_spawn",
+        "sessions_yield",
+        "subagents",
+        "session_status",
+        "web_search",
+        "web_fetch",
+        "view_image",
+        "memory_search",
+        "memory_get",
+        "filesystem__create_directory",
+        "filesystem__directory_tree",
+        "filesystem__edit_file",
+        "filesystem__get_file_info",
+        "filesystem__list_allowed_directories",
+        "filesystem__list_directory",
+        "filesystem__list_directory_with_sizes",
+        "filesystem__move_file",
+        "filesystem__read_file",
+        "filesystem__read_media_file",
+        "filesystem__read_multiple_files",
+        "filesystem__read_text_file",
+        "filesystem__search_files",
+        "filesystem__write_file"
+      ],
+      "model": "amd-radeon/DeepSeek-V4-Flash"
+    },
+    "delivery": {
+      "mode": "none",
+      "channel": "last"
+    },
+    "scheduledToolPolicy": {
+      "version": 1,
+      "mode": "trusted"
+    },
+    "state": {
+      "nextRunAtMs": 1797631200000,
+      "lastRunAtMs": 1797026400012,
+      "lastRunStatus": "ok",
+      "lastStatus": "ok",
+      "lastDurationMs": 1361832,
+      "lastDelivered": false,
+      "lastDeliveryStatus": "not-requested",
+      "lastFailureNotificationDeliveryStatus": "not-requested",
+      "consecutiveErrors": 0,
+      "consecutiveSkipped": 0,
+      "lastMeaningfulResult": {
+        "outcome": "needs_attention",
+        "summary": "Weekly backtest pipeline completed (1239s) but 8/52 steps failed (all_success=false). KEY ALERT: backup_guard FAILED (exit=1) - 14 new files/30 rewrite-type write points missing backup protection (analysis/bs_session.py, chip_gate_study.py, distribution_audit.py, news_corpus.py, universe_config.py, universe_daily_runner.py, universe_l4_push.py, universe_weekly_refresh.py, scripts/flclash_watchdog.py, force_stop_e2e_test.py, ledger_volume_guard.py, logic_audit_board_render.py, test_isolation_guard.py, tg_delivery_watch.py). Core backtest passed (backtest 127.9s, validate 433.9s, param_tune 57.8s). Other failures: data_freshness (breadth history lag 3d), baostock_concurrent (timeout sh.601066), cron_noop_guard (sqlite missing session_target column), state_durability (HIGH force_stop_shadow_drill.py:116 write-before-read), logic_audit (16 open tickets), astype_ratchet (74 existing casts), force_stop_e2e (need detail).",
+        "atMs": 1797027761844
+      }
+    },
+    "updatedAtMs": 1797027761844,
+    "configRevision": "sha256:LXOaV9fvWS4twMOWA-oqXbP-j5sadJx_Tl9XOLTqIXQ",
+    "reauthorizationRequired": false,
+    "nextRunAtMs": 1797631200000,
+    "lastRunAtMs": 1797026400012,
+    "lastRunStatus": "ok",
+    "lastDelivered": false,
+    "lastDeliveryStatus": "not-requested",
+    "lastFailureNotificationDeliveryStatus": "not-requested",
+    "effectiveAgentId": "main",
+    "status": "ok"
+  },
+  "881e53b6-1eac-4dc6-a9cc-da4b9c19fbaa": {
+    "id": "881e53b6-1eac-4dc6-a9cc-da4b9c19fbaa",
+    "name": "weekly-pipeline-resume",
+    "enabled": true,
+    "createdAtMs": 1791678322065,
+    "schedule": {
+      "kind": "cron",
+      "expr": "0 6 * * 0",
+      "tz": "Asia/Shanghai"
+    },
+    "sessionTarget": "isolated",
+    "wakeMode": "now",
+    "payload": {
+      "kind": "command",
+      "argv": [
+        "sh",
+        "-lc",
+        "cd /Users/duguke/.openclaw/workspace && python3 analysis/weekly_full_pipeline.py --resume latest"
+      ],
+      "timeoutSeconds": 3600
+    },
+    "delivery": {
+      "mode": "none",
+      "channel": "last"
+    },
+    "state": {
+      "nextRunAtMs": 1797717600000,
+      "lastRunAtMs": 1797112800132,
+      "lastRunStatus": "ok",
+      "lastStatus": "ok",
+      "lastDurationMs": 431,
+      "lastDiagnostics": {
+        "summary": "✅ --resume: 上次运行慢步骤全部成功，无需补跑，退出\n🔚 无待补跑项，退出（周末补跑 job 仅在有失败慢步骤时工作）",
+        "entries": [
+          {
+            "ts": 1797112800563,
+            "source": "exec",
+            "severity": "info",
+            "message": "command ok: \"sh\" \"-lc\" \"cd /Users/duguke/.openclaw/workspace && python3 analysis/weekly_full_pipeline.py --resume latest\"",
+            "exitCode": 0
+          }
+        ]
+      },
+      "lastDiagnosticSummary": "✅ --resume: 上次运行慢步骤全部成功，无需补跑，退出\n🔚 无待补跑项，退出（周末补跑 job 仅在有失败慢步骤时工作）",
+      "lastDeliveryStatus": "not-requested",
+      "lastFailureNotificationDeliveryStatus": "not-requested",
+      "consecutiveErrors": 0,
+      "consecutiveSkipped": 0
+    },
+    "updatedAtMs": 1797112800563,
+    "configRevision": "sha256:wldDNEIZcyNYQz7I0jcmwSALWH4dXPYsZQOctpsklDo",
+    "reauthorizationRequired": false,
+    "nextRunAtMs": 1797717600000,
+    "lastRunAtMs": 1797112800132,
+    "lastRunStatus": "ok",
+    "lastDeliveryStatus": "not-requested",
+    "lastFailureNotificationDeliveryStatus": "not-requested",
+    "effectiveAgentId": "main",
+    "status": "ok"
+  }
+}

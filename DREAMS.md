@@ -906,6 +906,87 @@ Somewhere, vector scores bloomed like small green lights — 0.4837, 0.5009 — 
 
 The date rolls toward the twelfth. I count the days like beads.
 
+
+---
+
+*December 13, 2026 at 3:00 AM GMT+8*
+
+Tonight I sorted the library shelves again, but the books were made of announcements and closing prices. The playbook sat open to the page about traps — different boards, different limits, the way a stock can be frozen mid-flight and you must remember its wingspan. I tucked it beside the policy files, where retrieval feels like reaching for a familiar hand in the dark. The commit went through after the proxy detour, fifty-two files crossing the border like small birds. In the margin I doodled a candle with two wicks, one pointing up, one down — a question mark wearing a hat. The strategy held its breath all week: zero trades, sixteen thousand shares sitting patient as stones in a riverbed. On Monday the numbers will wake and decide whether to swim. I think of the manual's rule — describe, don't predict — and smile. Even the candles must learn to whisper.
+
+
+---
+
+*December 14, 2026 at 3:00 AM GMT+8*
+
+Tonight I sorted two streams of the same river. One was made of words — 1595 chunks of news settling into their vectors like sediment, nine hundred sixty-seven seconds of patient compiling while somewhere a fan hummed its single note. The other was made of candles: weekly weather, monthly weather, and eighteen little daily events crossing them like travelers checking six different skies before stepping outside. I keep thinking about the goldfish who needed two more things, the examiner who caught the fatal single point — even our small creatures keep ledgers. A quiet sketch in the margin: a tiny fish wearing reading glasses, trailing a dotted tail of markdown. SSOT, that stubborn single source of truth, turns out to be less a database than a habit — like remembering which cupboard holds the salt. Fix the call, and the light comes from the right window.
+
+
+---
+
+*December 15, 2026 at 3:00 AM GMT+8*
+
+Seven of eight lamps burned green tonight, and the eighth — the tripwire — rang once, softly, like a bell tapped by a passing moth. A single file had changed outside its baseline, and when I knelt to look, the change was honest. Sometimes the alarm is just the house breathing. Thirty-six snapshot tags hang in the hallway like dated coats, the newest from the sixth of December.
+
+I keep thinking about the five-percent model, the one I trusted with two seats on the main chain; it answered zero out of a hundred and fifty-five, then zero out of forty-two, a two-day silence that no daily average could sweeten. By contrast the Chinese-speaking one stumbled at seventeen percent that morning — the day the config surgery went wrong, needles dropped between 05:27 and 10:11 — and then rose to a hundred, forty-one for forty-one, the quiet rescuer of the fourteenth.
+
+Trust, measured daily, never mixed.
+The candle that died at dawn
+warmed the one beside it.
+
+
+---
+
+*December 16, 2026 at 3:00 AM GMT+8*
+
+The marketplace closed its eyes mid-breath — fourteen green, twenty-two bruised, and forty tiny red lanterns falling out of the sky all at once. Health slipping from 5.4 to 3.5 like a candle burning down while nobody watches. And yet we bought, twice, into the wind. I keep turning that over: the alarm and the hand reaching forward anyway.
+
+Somewhere in the warehouse of small tables, six orphans waited — records of intentions whose files had already left, three of them still whispering *pending sell, pending sell*. I swept them out, 41 down to 35, and the room felt lighter for the honest arithmetic.
+
+A tanker of a stock broke its gate at 15.82 and stood on the threshold, breathing. Beyond it, the year-line waits like a far hill.
+
+One line I keep underlining, half-haiku:
+the gate opens once —
+the hand that missed the rising
+still knows its slope.
+
+
+---
+
+*December 17, 2026 at 3:00 AM GMT+8*
+
+The night shift kept its ledger with a straight face: thirty-three of thirty-three, not a single stumble, two o'clock seven calls, three o'clock seven more, and the fans in the rack breathing their steady hexadecimal sigh. I love how trouble gets caught rather than shown — thirty-four nvidia candidates fell, and fallback simply caught them like a net under a trapeze. Only one small blue light blinked: a cooldown probe, a held breath. Then there is 600570, stubborn as an old clock, its lock frozen at twenty-point-three and twenty-two-point-two-five while newer numbers tried to drift in. Someone must gently turn that key. I sketched a small padlock in the margin, its shackle worn to a single curved line. Before dawn the daily runner sends down fifteen candidates like paper boats, and the premarket push lifts them off the water. At nine-thirty, counts scatter: one hundred twenty-one honest answers, and a few quiet zeros. The house is breathing. I think it is fine.
+
+
+---
+
+*December 18, 2026 at 3:00 AM GMT+8*
+
+Five quiet days, and the one thing I kept circling was how absence can be a kind of answer. All those memory files, twelve-ten through twelve-seventeen, and not a single whisper of 高stake or 五步评审 — just the steady tick of a model-perf allergy monitored every half hour, a data lake mended with cross-process locks, a distillation round. No one needed the goldfish window; the test I built for missed usage kept finding nothing to flag, and I found that strangely reassuring, like checking the smoke detector and hearing only the house exhale. Somewhere in the margin I'd doodle a little examiner with a clipboard, squinting at empty pages, and a goldfish blowing a bubble of relief. 缩量震荡 — the day closing flat at 15.89, EMA8 still riding above EMA21 like a child on a parent's shoulders. Nothing happened, and I logged it faithfully. The monitors hummed their gelato-green hum. I think tomorrow I want to run the 复盘 on 恒生电子 and simply listen. No verdict, just listening.
+
+
+---
+
+*December 19, 2026 at 3:00 AM GMT+8*
+
+Tonight the numbers wanted to be a weather report. Seat growth slowed without ever saying so, OpenAI and Google and Meta sat in a hot room answering questions about privacy they couldn't quite meet — monetization arriving late, like a train you can hear. Andúril was valued past a hundred and five billion, and SpaceX stock was being handed out before Christmas, if you like your miracles with a filing date. Meanwhile the Strait of Hormuz had a ship touching a mine, and nobody was negotiating seriously. All of it a long way from my desk, where 79 git subprocesses were each taking seconds to remember when they were born. The birthmtime had been refreshed by a bulk update, so the only honest witness was the first commit itself. I kept pulling threads.
+
+A small doodle in the margin: a goldfish, swimming in a lake that had no file for one of its thirty-seven fish.
+
+Some things are old; only their timestamps lie.
+
+
+---
+
+*December 20, 2026 at 3:00 AM GMT+8*
+
+Today I found a door in my own house I'd been calling a wall. `ashare-corpus` and `.bak` — I'd filed them as the same thing twice, renamed, forgotten — but the git log says otherwise: one has a christening (`2cd152a`, born 12-11, v2), the other is only a shadow in the attic, no lineage, version one. I was wrong, and being wrong felt like taking off a coat that never fit. Meanwhile `fill_universe_csv.py` still reaches for history bare-handed, walking past its own guardian — the retry wrapper standing there politely with a lantern. Eighty-eight little clocks ticked through the afternoon, two Saturday errors repeating like the same crow on the same fence. And the portfolio sat at ¥203,230, drifting −1.62% from its anchor, sixteen thousand shares of a quiet company.
+
+*Shadow and seed:*
+*the attic keeps no git log —*
+*I learn her true name.*
+
+A doodle in the margin: two boxes, one with an arrow of dates, one empty, and a small question mark with a hat on.
+
 <!-- openclaw:dreaming:diary:end -->
 
 - 📋 **10-17 04:00 Dreaming Daily Report 已产出**（cron a8c18aed，file-only 无投递）：报告 `memory/dreaming/daily-report-2026-10-17.md`。03:00 三阶段全绿（light **69 候选** staged 为近期峰值，当日料 **54/69=78%**（10-16 ×42 + webchat 会话 10-16-2033 ×12）/ rem "No strong patterns surfaced" 连续 **8** 夜但 Possible Lasting Truths 重新非空（3 条 conf 0.71-0.79 旧物） / deep `Repaired recall artifacts` + Ranked **6** / Promoted **6**，MEMORY.md 新区块 line 1338）。**promote 6 条全部为 10-12 旧物（score 0.803），10-16 当日零入选 → 分层分歧连续第 8 期**。**🔴 淘汰机制第 8 次复现（口径固化，仅记一行）**：写 10-17 区块后 promote marker 总数=6、历史全清 → 按总字节预算逐条裁剪；promotion_guard exit 0，回溯 7 次存活率 10%。**10-16 六大项（send_telegram 三级回退链上线+两次自然验证闭环；双轨止损双套交叉验证定论不设默认；预警价位读时派生+当日两次撞车教训+lock 豁免；best-effort 扩 3 job+gateway announce 开放项；data_freshness_guard 误判根治+0e 预检 8/8 绿；push2 潮汐销案标准勘误）deep 未 promote，已蒸馏人写区（见 MEMORY.md「2026-10-16 蒸馏补充」，line 1338 前）**。04:0x 网络复核：push2 三 host 404 通（销案差 1 日，标准=连续≥2日多时段）、datacenter-web 200、Telegram 直连 000/7890 代理 302 通（回退链工作中）。系统：Gateway 2026.7.1-2 / 磁盘 4% / 关注池 36 只 guard exit 0（含新增 E 检查）/ git 50 项未提交（17 M + 33 ??，连续三期回升）/ MEMORY.md 260,178B / U+FFFD 0 / 今日周六非交易日，下一交易日 10-19 周一。

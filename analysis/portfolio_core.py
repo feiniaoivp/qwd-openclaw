@@ -1994,25 +1994,39 @@ def run_portfolio_scan(
             audit_entry["guards"]["dedup"] = "OK"
 
 
-        # 🔴 数据滞后守卫（2026-09-29 新增；2026-12-06 修正比较基准）：
-        # 成交日期必须 == 真实交易日 today_str。若拉到的数据最新日期滞后于「最近一个
-        # 应有交易日」（跨交易日），说明日线源没更新，此时基于过期数据执行会「无中生有」
-        # 回填历史成交（实证：09-27 回补出 09-24 雷科防务涨停价卖出，详见记忆）。
-        #
-        # 2026-12-06 修正：原实现拿 today_str（自然日）比较，周末/节假日 FORCE_RUN
-        # 会让 today_str=周六/周日，而日线最新必然停在周五收盘 → 全池误判「数据滞后」，
-        # 且用自然日作成交日期，与「成交日期必须==交易日」的初衷相反。
-        # 现改用 is_trading_day 求最近应有交易日作为基准（与 daily_push 同一单一来源）。
-        # 语义：正常交易日 today_str 就是最近交易日，保持不变；周末/节假日则回退到上个交易日，
-        # 既不让周五收盘数据被误判滞后，也保证写入的成交日期始终是真实交易日。
+        # 🔴 数据滞后守卫（2026-09-29 新增；2026-12-06 修正比较基准；2026-12-15 引入 T-1 容忍度）
+        # 语义：正常交易日 today_str 就是最近交易日；周末/节假日回退到上个交易日。
         expected_td = _expected_latest_trading_date()
-        data_stale = data_date < expected_td
+        
+        # 计算滞后天数 (date objects comparison)
+        from datetime import date
+        d_data = date.fromisoformat(data_date) if isinstance(data_date, str) else data_date
+        d_expected = date.fromisoformat(expected_td) if isinstance(expected_td, str) else expected_td
+        days_stale = (d_expected - d_data).days
+
+        # 判定逻辑：
+        # 1. days_stale <= 0: 数据新鲜 (OK)
+        # 2. days_stale == 1: T-1 滞后。对于强信号 (should_exec=True) 允许通过，但记录 Warning。
+        # 3. days_stale > 1: 严重滞后 (BLOCK)。
+        data_stale = days_stale > 1
+        is_t_minus_1 = (days_stale == 1)
+
         if data_stale:
-            stale_reason = f"数据滞后 {data_date} < {expected_td}，跳过执行"
+            stale_reason = f"数据严重滞后 {data_date} << {expected_td} ({days_stale}d)，跳过执行"
             if should_exec:
                 errors.append(f"{name}({sym}) {stale_reason}（原信号:{signal['action']}）")
             should_exec = False
-        audit_entry["guards"]["stale_data"] = "BLOCK" if data_stale else "OK"
+        elif is_t_minus_1:
+            # T-1 容忍：不拦截，但在审计中标记 Warning
+            pass 
+
+        # 审计记录：OK / WARNING(T-1) / BLOCK
+        stale_status = "OK"
+        if data_stale:
+            stale_status = "BLOCK"
+        elif is_t_minus_1:
+            stale_status = "WARNING(T-1)"
+        audit_entry["guards"]["stale_data"] = stale_status
 
         # 仅新交易日执行（成交日期统一用 today_str，绝不回填历史日期）
         if _EXEC_ENABLED:

@@ -43,6 +43,7 @@ for _p in (WS, os.path.join(WS, "analysis")):
 
 # 交易日判定 SSOT：统一引用 analysis.service（2026-12-06 修复 trading_day_ssot_guard H1 违规，薄包装改名）
 from analysis.service import is_trading_day as _is_trading_day_ssot
+from analysis.safe_write import backup_atomic_write
 
 
 def is_trading_day_check(d) -> bool:
@@ -218,8 +219,7 @@ def _selftest():
         good_state = {"nav_history": [{"date": "2026-12-01", "nav": 100},
                                        {"date": expected.isoformat(), "nav": 101}]}
         good_path = os.path.join(tmp, "good_nav_state.json")
-        with open(good_path, "w") as f:
-            json.dump(good_state, f)
+        backup_atomic_write(good_path, good_state, ensure_ascii=True)
         orig_state = NAV_STATE_PATH
         try:
             globals()["NAV_STATE_PATH"] = good_path
@@ -233,8 +233,7 @@ def _selftest():
         stale_state = {"nav_history": [{"date": "2026-11-20", "nav": 100},
                                        {"date": "2026-12-01", "nav": 101}]}
         stale_path = os.path.join(tmp, "stale_nav_state.json")
-        with open(stale_path, "w") as f:
-            json.dump(stale_state, f)
+        backup_atomic_write(stale_path, stale_state, ensure_ascii=True)
         try:
             globals()["NAV_STATE_PATH"] = stale_path
             rc, msgs = check_nav_volume(now)

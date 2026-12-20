@@ -184,20 +184,29 @@ def check_breadth_history():
     latest = max(dates)
     now = datetime.datetime.now()
     today = now.date()
-    # 交易日盘后 19:00 前，当日数据不算预期；周末/非交易日回退到最近交易日
-    ref = today if (is_trading_day(today) and now.hour >= 19) else prev_trading_day(today)
-    if is_trading_day(today) and now.hour < 19 and today == ref:
-        ref = prev_trading_day(today)
-
+    # 🟠 口径修正（12-18）：breadth history 是**周更**产物（cron `breadth-data-lake-incremental`
+    # 排程 `0 6 * * 6`，周六 06:00 跑，早于当日收盘 → 拉到的是**上周五**收盘数据）。
+    # 原实现按「最近已收盘交易日」要求 → 每周必然误报滞后（12-18 实测：最新=12-11，误报「应至少为 12-18，滞后 7 天」；
+    # 12-12 那次恰好临界通过只是巧合）。
+    # 正确预期 = **最近一次周更跑完后应得的最新交易日**：
+    #   上次周更（周六 06:00）→ 当日收盘尚未发生 → 取该周六的**上一个交易日**（= 上周五）
+    #   下次周更（周六 06:00）→ 上周五收盘已完成 → 取该周六的**上一个交易日**
+    # 统一算法：取「最近一个已过去的周六 06:00」作为周更点，其对应的数据交易日 = 该周六的上一交易日。
+    # （口径计算抽到 _breadth_expected_ref，自测与主逻辑共用单点，避免两处分叉）
+    ref, weekly_run = _breadth_expected_ref(today, now.hour)
     if latest < ref:
         lag = (ref - latest).days
         print(
             f"❌ breadth history 滞后：最新条目={latest}，应至少为 {ref}（滞后 {lag} 天）\n"
             f"   文件: {BREADTH_PATH}\n"
-            f"   风险：周六 08:00 周更静默截断时回测链路无数据可用。"
+            f"   风险：周六 08:00 周更静默截断时回测链路无数据可用。\n"
+            f"   口径：breadth 为周更产物（cron `0 6 * * 6`），最近周更点={weekly_run}（周六），对应数据交易日={ref}"
         )
         return 1
-    print(f"✅ market_breadth_history.json: 最新交易日={latest} (OK, 预期≥{ref})")
+    print(
+        f"✅ market_breadth_history.json: 最新交易日={latest} "
+        f"(OK, 周更口径预期≥{ref}, 最近周更点={weekly_run})"
+    )
     return 0
 
 
@@ -240,5 +249,44 @@ def main():
     return breadth_rc
 
 
+# --- 自测（12-18 新增：防周更口径回归）---------------------------------------
+def _breadth_expected_ref(today: datetime.date, now_hour: int) -> datetime.date:
+    """抽出 breadth 周更口径计算（供自测复用）。
+
+    口径：breadth history 是周更产物（cron `0 6 * * 6`，周六 06:00 跑，早于当日收盘）
+    → 最近一个已过去的周六 06:00 为周更点，对应数据交易日 = 该周六的上一交易日。
+    """
+    weekly_run = today - datetime.timedelta(days=(today.weekday() - 5) % 7)
+    if weekly_run > today or (weekly_run == today and now_hour < 6):
+        weekly_run -= datetime.timedelta(days=7)
+    return prev_trading_day(weekly_run), weekly_run
+
+
+def _selftest() -> int:
+    cases = []
+    # 周五 12-18 → 最近周更点=12-12(周六) → 数据交易日=12-11(周五)
+    ref, wk = _breadth_expected_ref(datetime.date(2026, 12, 18), 22)
+    cases.append(("周五→上周五", ref == datetime.date(2026, 12, 11), f"ref={ref}"))
+    cases.append(("周更点=周六12-12", wk == datetime.date(2026, 12, 12), f"wk={wk}"))
+    # 周六 12-19 06:00 前 → 本次周更未跑 → 上周更点=12-12 → ref=12-11
+    ref, wk = _breadth_expected_ref(datetime.date(2026, 12, 19), 5)
+    cases.append(("周六凌晨→上周更点", wk == datetime.date(2026, 12, 12), f"wk={wk}"))
+    # 周六 12-19 06:00 后 → 本次周更已跑（周六早于收盘→拉到上周五）→ ref 仍=12-11
+    ref, wk = _breadth_expected_ref(datetime.date(2026, 12, 19), 6)
+    cases.append(("周六06点后→当日周更", wk == datetime.date(2026, 12, 19), f"wk={wk}"))
+    cases.append(("周六口径→周五数据", ref == datetime.date(2026, 12, 18), f"ref={ref}"))
+    # 周一 12-21 → 最近周更点=12-19(周六) → ref=12-18(周五)
+    ref, wk = _breadth_expected_ref(datetime.date(2026, 12, 21), 10)
+    cases.append(("周一→上周五", ref == datetime.date(2026, 12, 18), f"ref={ref}"))
+
+    passed = sum(1 for _, ok, _ in cases if ok)
+    for name, ok, detail in cases:
+        print(f"{'✅' if ok else '❌'} {name}: {detail}")
+    print(f"\n自测: {passed}/{len(cases)} 通过")
+    return 0 if passed == len(cases) else 1
+
+
 if __name__ == "__main__":
+    if "--selftest" in sys.argv:
+        sys.exit(_selftest())
     sys.exit(main())

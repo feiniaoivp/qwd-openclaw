@@ -13,11 +13,19 @@ Universe Filter 配置 — 单一事实来源（2026-11-09 用户拍板四层漏
 
 import os
 import sys
+import sys
+
+WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
 import json
 from dataclasses import dataclass, field, asdict
 from typing import Dict, List, Tuple, Any
 
 WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
+from analysis.safe_write import backup_atomic_write
 CONFIG_PATH = os.path.join(WORKSPACE, "data", "universe_filter_config.json")
 
 
@@ -167,8 +175,7 @@ class UniverseFilterConfig:
     def save(self):
         os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
         d = asdict(self)
-        with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-            json.dump(d, f, ensure_ascii=False, indent=2)
+        backup_atomic_write(CONFIG_PATH, d, indent=2, ensure_ascii=False)
 
     @classmethod
     def load(cls) -> "UniverseFilterConfig":

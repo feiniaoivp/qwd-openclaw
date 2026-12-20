@@ -1222,3 +1222,10 @@
 - cron_health_check exit0：alert 0、products_missing 空、数据源 4/4 OK（sina 实时/日线、baostock TTL≈1800s、akshare_finance），elapsed 17.6s。
 - 权益镜像 12-20 行在位：¥2,827,156（+4.71%）；FlClash PID 683 / Core 770，7890 端口开，代理 204，负载 1.76/1.90/1.94（uptime 18d10h）。
 - 与 07:18 心跳结论一致，no_change。
+
+## 07:48 心跳（2026-12-20）— 周末巡检全清（no_change）
+- 哨兵全绿：flclash watchdog 07:40 ok（PID 683/770，uptime 18d11h）；proxy_watchdog ok x19400（fail_streak=0，实测 generate_204=204）；intents 目录不存在，无悬空 PENDING/FILLED_UNVERIFIED。
+- 权益镜像 12-20 行在位：¥2,827,156（+4.71%，周日无市，与 12-19 持平）。
+- state-bookkeeping：lastChecks.heartbeat 原子 os.replace 更新（Δ≈1887s，18 top / 120 lastChecks 键），回读验证通过，无 tmp 残留。
+- 挂账不变：nvidia 410 死端点待用户拍板；data-lake-daily-incremental 挂 12-21 17:45 验收（未到期）。静默不推送。
+- 更新时间: 2026-12-20 07:48

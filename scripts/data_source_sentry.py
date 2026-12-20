@@ -160,10 +160,13 @@ def probe_baostock():
     """baostock 登录态 + 单票日线查询（600030 近 5 根）"""
     try:
         from analysis.bs_session import ensure_login
-        import baostock as bs
+        # 2026-12-18：改走 bs_session 封装层（内部 with _bs_lock 串行化）。
+        # baostock 的 socketutil 用全局单 socket，多线程裸调会报文串话
+        # → 2026-12-12 周流水线 baostock_concurrent 失败的真实根因（断言口径错，不是产品/网络问题）。
+        from analysis.bs_session import query_history_k_data_plus as _bs_query
         if not ensure_login():
             return False, "登录失败（ensure_login=False）"
-        rs = bs.query_history_k_data_plus(
+        rs = _bs_query(
             "sh.600030", "date,close",
             start_date="2026-10-28", end_date="2026-11-04",
             frequency="d", adjustflag="2")
@@ -205,7 +208,10 @@ def probe_baostock_concurrent(workers: int = 6, symbols: int = 6):
     import time
     try:
         from analysis.bs_session import ensure_login
-        import baostock as bs
+        # 2026-12-18：改走 bs_session 封装层（内部 with _bs_lock 串行化）。
+        # baostock socketutil 是全局单 socket，裸调并发必然报文串话
+        # → 12-12 周流水线此步失败的根因；生产所有查询都走封装层，仅压测脚本漏了。
+        from analysis.bs_session import query_history_k_data_plus as _bs_query
         if not ensure_login():
             return False, "登录失败（ensure_login=False）"
         
@@ -214,7 +220,7 @@ def probe_baostock_concurrent(workers: int = 6, symbols: int = 6):
         
         def query_one(sym):
             t0 = time.time()
-            rs = bs.query_history_k_data_plus(
+            rs = _bs_query(
                 sym, "date,close",
                 start_date="2026-10-28", end_date="2026-11-04",
                 frequency="d", adjustflag="2")

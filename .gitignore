@@ -173,3 +173,8 @@ data/ashare_corpus/raw/
 data/ashare_corpus/clean/
 data/ashare_corpus/index.db
 data/ashare_corpus/state.json
+
+# 运行时产物（2026-12-20：sentry .exit 达 276MB，禁入仓）
+logs/*.exit
+logs/*.log.exit
+data/*.lock

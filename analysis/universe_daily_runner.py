@@ -24,6 +24,7 @@ WORKSPACE = os.getenv("WORKSPACE", "/Users/duguke/.openclaw/workspace")
 for _p in (WORKSPACE, os.path.join(WORKSPACE, "analysis")):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+from analysis.safe_write import backup_atomic_write
 
 UNI_DIR = os.path.join(WORKSPACE, "data", "universe")
 
@@ -93,8 +94,7 @@ def main():
 
     # 3) 汇总落盘 + stdout JSON 块
     summary_path = os.path.join(UNI_DIR, f"daily_summary_{today}.json")
-    with open(summary_path, "w", encoding="utf-8") as f:
-        json.dump(summary, f, ensure_ascii=False, indent=2)
+    backup_atomic_write(summary_path, summary, indent=2, ensure_ascii=False)
     print("\n=====UNIVERSE_SUMMARY=====")
     print(json.dumps(summary, ensure_ascii=False))
     print("=====UNIVERSE_END=====")
