@@ -474,7 +474,12 @@ def consume_pending_for_symbol(ctx: dict, sym: str, name: str, pos: dict,
         return action, msg
 
     intent["status"] = "BLOCKED"
-    intent["block_reason"] = str(msg or "")[:200]
+    # 2026-12-20：执行器未成交时把同调用的 gate 链裁决回填进 block_reason
+    # （此前 fallback 文案无信息量——300124 连续两次 BLOCKED 无法诊断；
+    #   gate 裁决本就写在 audit_entry.guards，只需要带走）
+    _g = (audit_entry or {}).get("guards") or {}
+    _gsum = ",".join(f"{k}={v}" for k, v in _g.items() if v not in ("OK", "N/A"))
+    intent["block_reason"] = str(msg or (f"执行器未成交; gates: {_gsum}" if _gsum else "执行器未成交（原因未知）"))[:200]
     latest["_mutated"] = True
     if audit_entry is not None:
         audit_entry["guards"]["auto_exec"] = f"BLOCKED({action or 'None'})"
